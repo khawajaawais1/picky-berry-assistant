@@ -130,6 +130,7 @@ export function ModerationPage() {
     visibilityValue === 'visible' || visibilityValue === 'hidden'
       ? visibilityValue
       : '';
+  const selectedFlags = selected?.flags ?? [];
   const sort = searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest';
   const linkedReportId = searchParams.get('report_id') ?? '';
   const linkedReportValid = UUID.test(linkedReportId);
@@ -522,8 +523,8 @@ export function ModerationPage() {
                   <VisibilityBadge flags={selected.flags} />
                 </strong>
                 <small>
-                  {selected.flags.length > 0
-                    ? selected.flags.join(', ')
+                  {selectedFlags.length > 0
+                    ? selectedFlags.join(', ')
                     : 'No moderation flags'}
                 </small>
               </div>
