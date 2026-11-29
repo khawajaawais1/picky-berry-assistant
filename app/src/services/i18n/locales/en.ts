@@ -517,6 +517,8 @@ export const en = {
   'discover.analytics.species.one': '{species} · 1 report · {rating}',
   'discover.analytics.species.many': '{species} · {count} reports · {rating}',
   'discover.analytics.empty': 'No visits in the last {days} days.',
+  'discover.analytics.loading': 'Reading your recent activity…',
+  'discover.analytics.failed': 'Your recent activity could not be read.',
   'discover.season.note':
     'Queued reports are sent when you are online. Harvest rates use only reports with a recorded weight.',
   // Screen 13 · Account and offline · Downloads. The app's sync centre is the report queue, so the

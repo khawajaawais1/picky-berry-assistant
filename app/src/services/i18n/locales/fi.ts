@@ -479,6 +479,8 @@ export const fi: Record<TranslationKey, string> = {
   'discover.analytics.species.one': '{species} · 1 raportti · {rating}',
   'discover.analytics.species.many': '{species} · {count} raporttia · {rating}',
   'discover.analytics.empty': 'Ei käyntejä viimeisen {days} päivän aikana.',
+  'discover.analytics.loading': 'Luetaan viimeaikaista toimintaasi…',
+  'discover.analytics.failed': 'Viimeaikaista toimintaasi ei voitu lukea.',
   'discover.season.note':
     'Jonossa olevat raportit lähetetään, kun olet verkossa. Satotahti lasketaan vain punnituista raporteista.',
 
