@@ -23,32 +23,51 @@ export function useApi<T>(
       return;
     }
     let active = true;
+    let retryTimer: number | undefined;
     setState((current) => ({
       data: current.data,
       error: null,
       loading: true,
     }));
-    api<T>(path)
-      .then((data) => {
-        if (active) setState({ data, error: null, loading: false });
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setState({
-          data: null,
-          error:
-            error instanceof ApiError
-              ? error
-              : new ApiError(
-                  0,
-                  'UNKNOWN',
-                  error instanceof Error ? error.message : 'Request failed.',
-                ),
-          loading: false,
+
+    const load = (attempt: number) => {
+      api<T>(path)
+        .then((data) => {
+          if (active) setState({ data, error: null, loading: false });
+        })
+        .catch((error: unknown) => {
+          if (!active) return;
+          // A single retry smooths transient 5xx responses from the small API
+          // pool; a persistent failure still reaches the error state.
+          if (
+            attempt === 0 &&
+            error instanceof ApiError &&
+            [500, 502, 503, 504].includes(error.status)
+          ) {
+            retryTimer = window.setTimeout(() => {
+              if (active) load(attempt + 1);
+            }, 400);
+            return;
+          }
+          setState({
+            data: null,
+            error:
+              error instanceof ApiError
+                ? error
+                : new ApiError(
+                    0,
+                    'UNKNOWN',
+                    error instanceof Error ? error.message : 'Request failed.',
+                  ),
+            loading: false,
+          });
         });
-      });
+    };
+    load(0);
+
     return () => {
       active = false;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
   }, [path, reloadKey]);
 
