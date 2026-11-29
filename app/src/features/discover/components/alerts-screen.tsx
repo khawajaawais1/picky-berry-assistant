@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/atoms';
-import { StatusMessage } from '@/components/molecules';
+import { StatusMessage, TextAction } from '@/components/molecules';
 import { Screen } from '@/components/templates';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import type { ProfileApi } from '@/features/privacy';
@@ -94,6 +94,10 @@ export function AlertsScreen({
             {t(feed.isError ? 'discover.alert.readFailed' : 'common.loading')}
           </StatusMessage>
         )}
+
+        {feed.isError ? (
+          <TextAction label={t('error.retry')} onPress={() => void feed.refetch()} />
+        ) : null}
 
         {accountApi ? (
           <LiveAlertPreferences

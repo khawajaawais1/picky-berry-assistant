@@ -4,6 +4,8 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import { CONSENT_STORAGE_KEY } from '@/services/privacy-consent';
 import type { PositionFix, PositionHandlers, PositionSource } from '@/services/location';
+import { createSyncCoordinator } from '@/services/sync';
+import { addToVisitOutbox } from '@/services/visit-outbox';
 
 import type { ZonePolygon } from '../../domain/zone-containment';
 import type { SubmitOutcome, VisitsApi } from '../../services/visits-api';
@@ -148,6 +150,41 @@ describe('VisitTracker', () => {
     await view.unmount();
 
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds its waiting visits to every sync pass, and leaves the passes when it unmounts', async () => {
+    captureAppState();
+    const sync = createSyncCoordinator();
+    const { api, send } = recordingApi();
+    const view = await render(<VisitTracker api={api} sync={sync} zones={[ZONE]} />);
+    // A visit an earlier run left behind, found by a later pass rather than by the launch flush.
+    await waitFor(() => expect(AppState.addEventListener).toHaveBeenCalled());
+    await addToVisitOutbox({
+      clientId: '4cd7a7d4-e6da-4d4c-bdbf-000000000002',
+      zoneId: ZONE.id,
+      startedAt: '2026-08-03T09:00:00.000Z',
+      endedAt: '2026-08-03T09:40:00.000Z',
+    });
+
+    await act(async () => {
+      await sync.sync();
+    });
+
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ client_id: '4cd7a7d4-e6da-4d4c-bdbf-000000000002' }),
+    );
+
+    send.mockClear();
+    await view.unmount();
+    await addToVisitOutbox({
+      clientId: '4cd7a7d4-e6da-4d4c-bdbf-000000000003',
+      zoneId: ZONE.id,
+      startedAt: '2026-08-03T10:00:00.000Z',
+      endedAt: '2026-08-03T10:40:00.000Z',
+    });
+    await sync.sync();
+
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('reads no position without the picker’s consent', async () => {

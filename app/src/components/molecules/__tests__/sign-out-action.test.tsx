@@ -24,6 +24,16 @@ describe('SignOutAction', () => {
     ).toBeOnTheScreen();
   });
 
+  it('tells the screen when the confirmation opens, so it can bring it into view', async () => {
+    const onOpen = jest.fn();
+    await render(<SignOutAction onOpen={onOpen} onSignOut={async () => {}} />);
+
+    expect(onOpen).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
   it('announces the confirmation when it opens', async () => {
     await render(<SignOutAction onSignOut={async () => {}} />);
 

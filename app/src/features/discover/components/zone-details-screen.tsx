@@ -551,11 +551,16 @@ function InsightBlock({ insight, layer }: { insight: ZoneInsightState; layer: Sp
       ) : null}
       {range ? (
         <AppText tone="muted" variant="bodySmall">
-          {interpolate(t('discover.details.insight.history'), {
-            days: String(history.days),
-            high: String(range.high),
-            low: String(range.low),
-          })}
+          {range.low === range.high
+            ? interpolate(t('discover.details.insight.historyFlat'), {
+                days: String(history.days),
+                value: String(range.low),
+              })
+            : interpolate(t('discover.details.insight.history'), {
+                days: String(history.days),
+                high: String(range.high),
+                low: String(range.low),
+              })}
         </AppText>
       ) : null}
     </View>

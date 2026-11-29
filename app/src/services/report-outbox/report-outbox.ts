@@ -5,8 +5,7 @@ import { randomUUID } from 'expo-crypto';
 import type { ReportDatabase } from './database';
 import { reports, type NewReportRow, type ReportRow } from './schema';
 
-import type { VisitReport, YieldRating } from '../report-queue';
-import { validateReport } from '../report-queue';
+import { validateReport, type VisitReport, type YieldRating } from '../visit-report';
 
 /**
  * The report queue backed by SQLite/Drizzle (feature 6.9, offline mode).

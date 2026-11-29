@@ -60,4 +60,24 @@ describe('AlertsScreen', () => {
 
     expect(await screen.findByText('Alerts could not be read.')).toBeOnTheScreen();
   });
+
+  it('lets the picker try again after a failed read, as when the service was asleep', async () => {
+    const list = jest
+      .fn<Promise<typeof REASONING_ALERTS>, []>()
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValue(REASONING_ALERTS);
+    await renderAlerts({ alertsSource: { list } });
+
+    fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('Bilberry in Laajavuori 22')).toBeOnTheScreen();
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers no retry while the alerts are loading or drawn', async () => {
+    await renderAlerts();
+
+    expect(await screen.findByText('Bilberry in Laajavuori 22')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeOnTheScreen();
+  });
 });

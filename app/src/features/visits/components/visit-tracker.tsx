@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import type { PositionSource } from '@/services/location';
+import { appSync, type SyncCoordinator } from '@/services/sync';
 
 import type { VisitPolicy } from '../domain/visit-policy';
 import type { ZonePolygon } from '../domain/zone-containment';
@@ -31,6 +32,8 @@ export type VisitTrackerProps = {
   policy?: VisitPolicy;
   source?: PositionSource;
   nextVisitId?: () => string;
+  /** Where the visit outbox registers for sync passes. Defaults to the app's coordinator. */
+  sync?: Pick<SyncCoordinator, 'register'>;
 };
 
 function zoneNameOf(zoneId: string, zoneNames?: ReadonlyMap<string, string>): string {
@@ -42,6 +45,7 @@ export function VisitTracker({
   nextVisitId,
   policy,
   source,
+  sync = appSync,
   zoneNames,
   zones,
 }: VisitTrackerProps) {
@@ -52,6 +56,10 @@ export function VisitTracker({
     zones,
   });
   const { flush } = useVisitSync({ api, visits });
+
+  // Every sync pass sends the waiting visits first (feature 6.9): a report can name its visit,
+  // and the server knows a visit only once it is recorded.
+  useEffect(() => sync.register('visits', flush), [flush, sync]);
 
   const active = [...visits].reverse().find((visit) => visit.finalizedAt === null) ?? null;
   const lastFinalized = [...visits].reverse().find((visit) => visit.finalizedAt !== null) ?? null;

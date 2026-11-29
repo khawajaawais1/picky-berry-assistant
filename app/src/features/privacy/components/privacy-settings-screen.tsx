@@ -1,5 +1,5 @@
 import { Feather } from '@/components/atoms/app-icon';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 
 import { AppText } from '@/components/atoms';
@@ -11,7 +11,7 @@ import {
   SignOutAction,
   StatusMessage,
 } from '@/components/molecules';
-import { Screen } from '@/components/templates';
+import { Screen, type ScreenScrollHandle } from '@/components/templates';
 import { layout, spacing } from '@/constants/theme';
 import { useAppTheme, useColorSchemeName } from '@/hooks/use-app-theme';
 import { usePrivacyConsent } from '@/hooks/use-privacy-consent';
@@ -137,6 +137,12 @@ export function PrivacySettingsScreen({
 }: PrivacySettingsScreenProps) {
   const { colors } = useAppTheme();
   const { t } = useTranslation();
+  const scrollRef = useRef<ScreenScrollHandle>(null);
+  // The sign-out button is the last thing on the screen, so its confirmation grows downwards past
+  // the edge: scroll to the foot once it has laid out, or the user never sees what it asks.
+  const bringIntoView = () => {
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+  };
   const [themePreference, setThemePreferenceState] =
     useState<ThemePreference>(currentThemePreference());
   const { consent, error, loading, record } = usePrivacyConsent();
@@ -203,6 +209,7 @@ export function PrivacySettingsScreen({
 
   return (
     <Screen
+      scrollRef={scrollRef}
       edges={['top']}
       eyebrow={t('privacy.eyebrow')}
       onBack={onBack}
@@ -431,7 +438,9 @@ export function PrivacySettingsScreen({
           </StatusMessage>
         ) : null}
 
-        {onSignOut ? <SignOutAction onSignOut={onSignOut} testID="privacy-sign-out" /> : null}
+        {onSignOut ? (
+          <SignOutAction onOpen={bringIntoView} onSignOut={onSignOut} testID="privacy-sign-out" />
+        ) : null}
       </View>
     </Screen>
   );
