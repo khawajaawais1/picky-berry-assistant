@@ -209,18 +209,49 @@ export function createReportsApi({ client }: { client: ApiClient }): ReportsApi 
         rating: report.yieldRating,
         ...(amountL === null ? {} : { amount_l: amountL }),
       };
+      const parse = (body: unknown) => (isRecord(body) ? body : null);
+
+      // A visit the server rejected (too short, out of zone, ...) answers
+      // 422 VISIT_NOT_ELIGIBLE. The first attempt stored nothing, so we
+      // send the same rating once as zone feedback, keeping the submission id.
+      if (report.visitId) {
+        const visitResult = await client.request({
+          method: 'POST',
+          path: `/visits/${encodeURIComponent(report.visitId)}/feedback`,
+          body: { submission_id: report.clientId, ratings: [rating] },
+          parse,
+        });
+        if (visitResult.ok) return 'recorded';
+        if (visitResult.error.kind === 'invalid-response') return 'recorded';
+        const isIneligibleVisit =
+          visitResult.error.kind === 'http' &&
+          visitResult.error.status === 422 &&
+          visitResult.error.code === 'VISIT_NOT_ELIGIBLE';
+        if (isIneligibleVisit) {
+          const zoneResult = await client.request({
+            method: 'POST',
+            path: '/reports',
+            body: {
+              submission_id: report.clientId,
+              zone_id: report.zoneId,
+              ratings: [rating],
+            },
+            parse,
+          });
+          if (zoneResult.ok) return 'recorded';
+          if (zoneResult.error.kind === 'invalid-response') return 'recorded';
+          return failureVerdict(zoneResult.error) === 'refused' ? 'refused' : 'retry';
+        }
+        return failureVerdict(visitResult.error) === 'refused' ? 'refused' : 'retry';
+      }
+
       const result = await client.request({
         method: 'POST',
-        path: report.visitId
-          ? `/visits/${encodeURIComponent(report.visitId)}/feedback`
-          : '/reports',
-        body: report.visitId
-          ? { submission_id: report.clientId, ratings: [rating] }
-          : { submission_id: report.clientId, zone_id: report.zoneId, ratings: [rating] },
-        parse: (body) => (isRecord(body) ? body : null),
+        path: '/reports',
+        body: { submission_id: report.clientId, zone_id: report.zoneId, ratings: [rating] },
+        parse,
       });
       if (result.ok) return 'recorded';
-      // An invalid body after a 2xx still means the server has the report.
       if (result.error.kind === 'invalid-response') return 'recorded';
       return failureVerdict(result.error) === 'refused' ? 'refused' : 'retry';
     },
