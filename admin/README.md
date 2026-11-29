@@ -100,11 +100,13 @@ manifest, `npm run verify:smoke` environment and staging procedure.
 ### Vercel
 
 The console deploys to production **automatically when a change to `admin/` is merged into
-`main`**. `vercel.json` carries everything that can live in the repository:
+`main`**, and Vercel creates a preview deployment for every push to a pull request branch.
+`vercel.json` carries everything that can live in the repository:
 
 - build settings (Vite, `npm ci`, `npm run build`, output `dist/`), the SPA rewrite and the
   security headers;
-- `git.deploymentEnabled`: only `main` deploys; other branches and pull requests do not;
+- no `git.deploymentEnabled` restriction: Vercel's default deploys every branch, using `main`
+  as production and every other branch as a preview;
 - `ignoreCommand`: the build is skipped when nothing under `admin/` changed since the last
   deployment (`VERCEL_GIT_PREVIOUS_SHA`), so a server-only or docs-only merge does not redeploy.
   If that commit is not in Vercel's clone, the command errors and the build runs anyway.
