@@ -4,11 +4,17 @@ import { InternalJobsController } from './internal-jobs.controller';
 import { JobsRunnerService } from './jobs-runner.service';
 import { JobsService } from './jobs.service';
 import { MlJobsService } from './ml-jobs.service';
+import { PrivacyJobsService } from './privacy-jobs.service';
 
 @Module({
   imports: [MlModule],
   controllers: [InternalJobsController],
-  providers: [JobsService, JobsRunnerService, MlJobsService],
+  providers: [
+    JobsService,
+    JobsRunnerService,
+    MlJobsService,
+    PrivacyJobsService,
+  ],
   exports: [JobsService, JobsRunnerService],
 })
 export class JobsModule {}

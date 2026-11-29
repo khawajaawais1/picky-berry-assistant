@@ -34,6 +34,7 @@ describe('JobsRunnerService', () => {
           .fn()
           .mockRejectedValue(new Error('Report zone is missing')),
       } as unknown as MlJobsService,
+      { handle: jest.fn() } as never,
       { enqueue: jest.fn() } as never,
       {
         get: (_key: string, defaultValue: unknown) => defaultValue,
@@ -95,6 +96,7 @@ describe('JobsRunnerService', () => {
     const runner = new JobsRunnerService(
       { pool: { query } } as unknown as DbService,
       { handle: jest.fn() } as unknown as MlJobsService,
+      { handle: jest.fn() } as never,
       { enqueue: jest.fn() } as never,
       {
         get: (_key: string, defaultValue: unknown) => defaultValue,

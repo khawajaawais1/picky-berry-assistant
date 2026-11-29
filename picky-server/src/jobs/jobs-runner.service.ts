@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { PinoLogger } from 'nestjs-pino';
 import { DbService } from '../db/db.service';
 import { MlJobsService } from './ml-jobs.service';
+import { PrivacyJobsService } from './privacy-jobs.service';
 import { JobsService } from './jobs.service';
 
 export interface JobRunFailure {
@@ -31,6 +32,7 @@ export class JobsRunnerService {
   constructor(
     private readonly database: DbService,
     private readonly handlers: MlJobsService,
+    private readonly privacy: PrivacyJobsService,
     private readonly jobs: JobsService,
     private readonly config: ConfigService,
     private readonly logger: PinoLogger,
@@ -54,7 +56,11 @@ export class JobsRunnerService {
       const job = claimed.rows[0];
       if (!job) break;
       try {
-        await this.handlers.handle(job.type, job.payload);
+        if (job.type === 'purge_personal_data') {
+          await this.privacy.handle(job.payload);
+        } else {
+          await this.handlers.handle(job.type, job.payload);
+        }
         const completed = await this.database.pool.query<{
           complete_job: boolean;
         }>('SELECT complete_job($1, $2)', [job.id, workerId]);
