@@ -1,10 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useNetworkState } from 'expo-network';
 import type { ReactNode } from 'react';
 
+import { enqueuePhoto } from '@/services/photo-queue/photo-queue';
 import { enqueueReport } from '@/services/report-queue';
+import { flushReportQueue, type SendOutcome } from '@/services/reports';
+import { createSyncCoordinator } from '@/services/sync';
+import { addToVisitOutbox } from '@/services/visit-outbox';
 
 import { OfflineSyncScreen } from '../offline-sync-screen';
 
@@ -45,6 +49,31 @@ beforeEach(async () => {
 function CacheProvider({ children }: { children: ReactNode }) {
   const [client] = [new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })];
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+const VISIT = {
+  clientId: '4cd7a7d4-e6da-4d4c-bdbf-000000000001',
+  zoneId: 'zone-14',
+  startedAt: '2026-08-28T10:00:00.000Z',
+  endedAt: '2026-08-28T10:52:00.000Z',
+};
+
+function photo(id: string) {
+  return {
+    photoId: `4cd7a7d4-e6da-4d4c-bdbf-00000000001${id}`,
+    submissionId: '4cd7a7d4-e6da-4d4c-bdbf-000000000020',
+    uri: `file:///cache/photo-${id}.jpg`,
+    name: 'photo.jpg',
+    type: 'image/jpeg',
+    queuedAt: '2026-08-28T10:55:00.000Z',
+  };
+}
+
+/** A coordinator wired as the app wires it, with the reports queue sent through `send`. */
+function syncSending(send: jest.Mock<Promise<SendOutcome>>) {
+  const sync = createSyncCoordinator();
+  sync.register('reports', () => flushReportQueue({ send }));
+  return sync;
 }
 
 describe('OfflineSyncScreen', () => {
@@ -164,22 +193,121 @@ describe('OfflineSyncScreen', () => {
     await enqueueReport(REPORT);
     const send = jest.fn().mockResolvedValue('recorded');
 
-    await render(<OfflineSyncScreen reportsApi={{ send }} />, { wrapper: CacheProvider });
+    await render(<OfflineSyncScreen sync={syncSending(send)} />, { wrapper: CacheProvider });
     await fireEvent.press(await screen.findByRole('button', { name: 'Send now' }));
 
     expect(await screen.findByText('Nothing is waiting to sync.')).toBeOnTheScreen();
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ zoneId: 'zone-14' }));
+    expect(screen.getByText(/^Everything is sent · Last sync /)).toBeOnTheScreen();
   });
 
-  it('keeps the queue when the service cannot be reached', async () => {
+  it('keeps the queue when the service cannot be reached, and says it will go later', async () => {
     await enqueueReport(REPORT);
     const send = jest.fn().mockResolvedValue('retry');
 
-    await render(<OfflineSyncScreen reportsApi={{ send }} />, { wrapper: CacheProvider });
+    await render(<OfflineSyncScreen sync={syncSending(send)} />, { wrapper: CacheProvider });
     await fireEvent.press(await screen.findByRole('button', { name: 'Send now' }));
 
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('Waiting to sync · 1 report')).toBeOnTheScreen();
+    expect(
+      await screen.findByText(
+        'Not everything could be sent yet. It stays on this phone and is sent when you’re online.',
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByText(/^Last tried /)).toBeOnTheScreen();
+  });
+
+  it('counts the visits and photos waiting beside the reports, and offers to send them', async () => {
+    await addToVisitOutbox(VISIT);
+    await enqueuePhoto(photo('1'));
+    await enqueuePhoto(photo('2'));
+
+    await render(<OfflineSyncScreen sync={createSyncCoordinator()} />, {
+      wrapper: CacheProvider,
+    });
+
+    expect(await screen.findByText('1 visit waiting')).toBeOnTheScreen();
+    expect(screen.getByText('2 photos waiting for analysis')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Send now' })).toBeOnTheScreen();
+    expect(screen.queryByText('Nothing is waiting to sync.')).not.toBeOnTheScreen();
+  });
+
+  it('offers no way to send without the app’s sync', async () => {
+    await enqueueReport(REPORT);
+
+    await render(<OfflineSyncScreen />, { wrapper: CacheProvider });
+
+    expect(await screen.findByText('Waiting to sync · 1 report')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Send now' })).not.toBeOnTheScreen();
+  });
+
+  it('follows a pass that runs while it is open', async () => {
+    await enqueueReport(REPORT);
+    const sync = syncSending(jest.fn().mockResolvedValue('recorded'));
+
+    await render(<OfflineSyncScreen sync={sync} />, { wrapper: CacheProvider });
+    expect(await screen.findByText('Waiting to sync · 1 report')).toBeOnTheScreen();
+
+    // The shell's triggers run it: the connection came back.
+    await act(async () => {
+      await sync.sync();
+    });
+
+    expect(await screen.findByText('Nothing is waiting to sync.')).toBeOnTheScreen();
+  });
+
+  it('says so when the last pass could not read a queue, rather than calling it sent', async () => {
+    const sync = createSyncCoordinator();
+    sync.register('reports', async () => {
+      throw new Error('device storage is unreadable');
+    });
+    await sync.sync();
+
+    await render(<OfflineSyncScreen sync={sync} />, { wrapper: CacheProvider });
+
+    expect(
+      await screen.findByText('Some saved items could not be read on this phone. Try again.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/^Everything is sent/)).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Send now' })).toBeOnTheScreen();
+  });
+});
+
+describe('OfflineSyncScreen, the storage the offline data takes', () => {
+  it('says how much room the waiting photos and the zone scores take', async () => {
+    const measureStorage = jest.fn(async () => ({
+      photosBytes: 3.14 * 1024 * 1024,
+      zoneScoresBytes: 84 * 1024,
+    }));
+
+    await render(<OfflineSyncScreen measureStorage={measureStorage} />, {
+      wrapper: CacheProvider,
+    });
+
+    expect(await screen.findByText('Storage on this phone')).toBeOnTheScreen();
+    expect(screen.getByText('Photos waiting · 3.1 MB')).toBeOnTheScreen();
+    expect(screen.getByText('Zone scores for offline use · 84 KB')).toBeOnTheScreen();
+  });
+
+  it('says so when the storage could not be measured, rather than printing zero', async () => {
+    const measureStorage = jest.fn(async () => {
+      throw new Error('file system unavailable');
+    });
+
+    await render(<OfflineSyncScreen measureStorage={measureStorage} />, {
+      wrapper: CacheProvider,
+    });
+
+    expect(await screen.findByText('The storage used could not be measured.')).toBeOnTheScreen();
+    expect(screen.queryByText(/· 0 KB$/)).not.toBeOnTheScreen();
+  });
+
+  it('draws no storage card without a way to measure', async () => {
+    await render(<OfflineSyncScreen />, { wrapper: CacheProvider });
+
+    await screen.findByText('Nothing is waiting to sync.');
+    expect(screen.queryByText('Storage on this phone')).not.toBeOnTheScreen();
   });
 });
 

@@ -457,6 +457,20 @@ export const fi: Record<TranslationKey, string> = {
   'offline.row.chip': 'Jonossa · raportti',
   'offline.note': 'Tallennettu puhelimeen. Ne lähetetään vyöhykepalveluun heti, kun olet verkossa.',
   'offline.empty': 'Mitään ei odota synkronointia.',
+  'offline.waiting.visitsOne': '{count} käynti odottaa',
+  'offline.waiting.visitsMany': '{count} käyntiä odottaa',
+  'offline.waiting.photosOne': '{count} kuva odottaa analyysia',
+  'offline.waiting.photosMany': '{count} kuvaa odottaa analyysia',
+  'offline.sync.allSent': 'Kaikki lähetetty · Viimeisin synkronointi {time}',
+  'offline.sync.lastTried': 'Viimeksi yritetty {time}',
+  'offline.sync.notAllSent':
+    'Kaikkea ei voitu vielä lähettää. Tiedot pysyvät puhelimessa ja lähetetään, kun olet verkossa.',
+  'offline.sync.storageFailed':
+    'Joitakin tallennettuja tietoja ei voitu lukea puhelimesta. Yritä uudelleen.',
+  'offline.storage.title': 'Tallennustila puhelimessa',
+  'offline.storage.photos': 'Odottavat kuvat · {size}',
+  'offline.storage.zones': 'Vyöhykepisteet offline-käyttöön · {size}',
+  'offline.storage.failed': 'Käytettyä tallennustilaa ei voitu mitata.',
 
   // Screen 11. The eyebrow keeps the frame's own words and adds “KAUSIDEMO”, the same disclosure
   // frame 06's eyebrow carries about its map: the month's figures are the design's sample, not
@@ -817,7 +831,6 @@ export const fi: Record<TranslationKey, string> = {
   'discover.alert.notification.title': 'Marjahälytys: {species}',
   'discover.alert.readFailed': 'Hälytyksiä ei voitu lukea.',
   'offline.sending': 'Lähetetään…',
-  'offline.sendFailed': 'Raportteja ei voitu lähettää. Ne pysyvät puhelimessa.',
   'market.browse.empty': 'Marjoja ei ole juuri nyt myynnissä.',
   'market.readFailed': 'Markkinapaikkaa ei voitu lukea.',
   'market.card.sellerNew': '{name} · Uusi myyjä',

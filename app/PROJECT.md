@@ -2008,25 +2008,23 @@ rest. Recorded as a question rather than decided in code.
     navigation is the app shell (ADR-022). One harness finding: the Finnish context line ran
     to two lines where the frame draws one, so the Finnish states the reading alone.
 
-21. **Screen 13 (Downloads) is built in part: the sync centre is the queue, and nothing syncs.**
+21. **Screen 13 (Downloads) is built in part: the sync centre is real, the offline region is not.**
     The screen lists the reports this device is holding, with the frame's own heading, each row's
     own line and its chip — the answer to “how does the user get a copy?” that AGENTS.md §11 asks of
-    a stored field. Where the frame promises a retry it says what is true instead: the report is on
-    this phone and nothing has been sent, because there is no transport (ADR-005). Its **“You're
-    offline” status message** is real since 2026-10-10: the app reads the device's own network state
-    and draws the frame's sentence only when the device reports no reachable connection (ADR-025).
-    Its **downloaded region, cached tiles and forecast, storage meter, last-sync line and two actions
-    are drawn, and none of them is real**: since 2026-10-11 they are the design's own sample, named as
-    such on the screen itself — the eyebrow's season-demo disclosure and a sentence above the block
-    ([ADR-042](docs/adr/ADR-042-frame-13s-region-is-the-designs-sample.md)) — with the frame's figures
-    in one `DEMO_*` module, the meter's fill computed from the two numbers it prints, and neither
-    action claiming a role (there is still no tile cache, no forecast download, no storage measurement
-    and no transport: ADR-031 and known issue 30 record what has to be true first). Its core
-    navigation, as everywhere. One harness finding: the Finnish chip was clipped by the frame's
-    36 px chip height at the largest text size, so the chip's height is a floor now. Frame 14's own
-    **“Offline maps & sync” row is built with it** — it carries the queue's count and opens this
-    screen, so the reports a device is holding are reachable inside the app rather than only by
-    route.
+    a stored field — and, since 2026-11-30, the visits and photos waiting beside them. Everything
+    waiting is sent through the app's sync (`src/services/sync/`, feature 6.9): automatically when
+    the shell opens, when the connection returns and when the app comes back to the foreground, and
+    by the screen's **“Send now”**. Its **last-sync line** is real: “Everything is sent · Last
+    sync …” only after a pass that left every queue empty, “Last tried …” while something waits,
+    and a failure message when a pass could not read a queue; the pass is kept in memory only, so
+    nothing new is stored. Its **storage card** measures what the offline data takes on the phone
+    (the queued photos' files and the map's zone scores). Its **“You're offline” status message** is
+    real since 2026-10-10 (ADR-025). The frame's **downloaded region, cached tiles and forecast** are
+    not drawn: there is still no tile cache or forecast download (ADR-031, known issue 30), and both
+    need the backend (a hosted PMTiles file; a forecast endpoint). Its core navigation, as
+    everywhere. The Finnish chip's height is a floor since a harness finding at the largest text
+    size. Frame 14's own **“Offline maps & sync” row** carries the queue's count and opens this
+    screen.
 
 22. **Frames 15–18 are built, and nothing in the app can walk to them.** The four
     marketplace screens exist behind their routes and are measured like every other screen
