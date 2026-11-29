@@ -21,7 +21,7 @@ How to verify each row on staging and record the result: [../staging-verificatio
 
 | ID | Feature | Backend module(s) | App screens | Lead · co-owners | Sprint | Deep dive | Status |
 |----|---------|-------------------|-------------|------------------|--------|-----------|--------|
-| 6.1 | Accounts and roles (picker, admin; buyer reserved) | `accounts` | Login / register, consent | Hassan · Salman, Sabih | 1–2 | — | 🟡 app screens + secure API session · API ✅ auth, roles and consent · reset/verification mail via Resend merged, off until `MAIL_MODE=resend` is configured and the link has a destination |
+| 6.1 | Accounts and roles (picker, admin; buyer reserved) | `accounts` | Login / register, consent | Hassan · Salman, Sabih | 1–2 | — | 🟡 app screens + secure API session · API ✅ auth, roles and consent · reset/verification mail via Resend merged, off until `MAIL_MODE=resend` is configured; the API serves the link's landing page (ADR 0011), set `APP_PUBLIC_URL` to the API origin |
 | 6.2 | Live site map with yield score & confidence | `zones`, `prediction`, `ingest` | Map home, zone sheet, near me | Awais, Hassan, Salman, Remon · Asmer, Sabih | 1–2 | [6.2-live-site-map.md](6.2-live-site-map.md) | ✅ app (map-first, live location, API wired) · data 🟡 · API ✅ (endpoints + contracts) · job queue drained every 5 min by a workflow (needs `JOBS_*` secrets) |
 | 6.3 | GPS visit detection (arrive / pick / leave) | `visits` | Active visit | Salman · Hassan | 2 | — | ✅ app tracker (foreground, outbox, API wired) · API ✅ |
 | 6.4 | Feedback (rating, amount, photo) | `feedback`, `media` | Feedback | Hassan · Salman, Sabih, Remon (YOLO) | 2 | — | 🟡 app feedback + photo analysis (online only) · API ✅ reports/media · trust weighting 6.5 🟡 |

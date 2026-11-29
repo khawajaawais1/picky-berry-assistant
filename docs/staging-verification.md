@@ -19,7 +19,7 @@ a `fix/<you>/…` task, not a note.
 | **Pilot data**, not the 50-zone stub | `zones` has the pilot area; `zone_scores_current` has a row per zone and species |
 | A dedicated picker test account and an admin account | Never use real users |
 | Repository secrets for the scheduled workflows | `JOBS_API_BASE_URL`, `JOBS_RUN_TOKEN` (job drain); `BACKUP_*`, `AWS_*` (backup); `SMOKE_*` (smoke) |
-| Mail provider if you test password reset | `MAIL_MODE=resend`, `RESEND_API_KEY`, `MAIL_FROM`, and an `APP_PUBLIC_URL` the link can open |
+| Mail provider if you test password reset | `MAIL_MODE=resend`, `RESEND_API_KEY`, `MAIL_FROM`, and `APP_PUBLIC_URL` set to the API origin (it serves `/reset-password`, ADR 0011) |
 
 Automated checks to run first (each is read-only apart from signing in):
 
@@ -148,7 +148,7 @@ If all three run on demo day, every core feature is exercised.
 - **Zone analytics privacy.** Two leaks are documented in
   [backend-analytics-brief.md](../picky-server/docs/backend-analytics-brief.md) §4.4; do not read
   small-zone figures out loud as if they were anonymous.
-- **Password reset** works only when mail is configured and the link has a destination.
+- **Password reset** works only when mail is configured and `APP_PUBLIC_URL` is the API origin; open the link on the phone that has the app.
 
 ## 4. Sign-off
 
