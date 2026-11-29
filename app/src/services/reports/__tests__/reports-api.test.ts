@@ -72,6 +72,7 @@ describe('createReportsApi', () => {
         body: {
           submission_id: REPORT.clientId,
           ratings: [{ species: 'bilberry', rating: 4, amount_l: 1.3 }],
+          recorded_at: REPORT.recordedAt,
         },
       }),
     );
@@ -90,6 +91,7 @@ describe('createReportsApi', () => {
           submission_id: REPORT.clientId,
           zone_id: 'zone-a',
           ratings: [{ species: 'bilberry', rating: 4, amount_l: 1.3 }],
+          recorded_at: REPORT.recordedAt,
         },
       }),
     );
