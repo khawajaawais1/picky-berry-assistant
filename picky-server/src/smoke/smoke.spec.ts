@@ -6,28 +6,37 @@ type Handler = (req: IncomingMessage) => { status: number; body?: unknown };
 
 describe('runSmoke against a fake API', () => {
   let server: Server;
-  let handlers: Record<string, Handler>;
+  let handlers: Map<string, Handler>;
   let baseUrl: string;
 
   beforeEach(async () => {
-    handlers = {
-      'GET /health': () => ({ status: 200, body: { status: 'ok' } }),
-      'POST /auth/login': () => ({
-        status: 200,
-        body: { access_token: 'token-1' },
-      }),
-      'GET /zones': (req) => ({
-        status: req.headers.authorization === 'Bearer token-1' ? 200 : 401,
-        body: { type: 'FeatureCollection', features: [] },
-      }),
-      'GET /me/analytics': (req) => ({
-        status: req.headers.authorization === 'Bearer token-1' ? 200 : 401,
-        body: {},
-      }),
-    };
+    handlers = new Map<string, Handler>([
+      ['GET /health', () => ({ status: 200, body: { status: 'ok' } })],
+      [
+        'POST /auth/login',
+        () => ({
+          status: 200,
+          body: { access_token: 'token-1' },
+        }),
+      ],
+      [
+        'GET /zones',
+        (req) => ({
+          status: req.headers.authorization === 'Bearer token-1' ? 200 : 401,
+          body: { type: 'FeatureCollection', features: [] },
+        }),
+      ],
+      [
+        'GET /me/analytics',
+        (req) => ({
+          status: req.headers.authorization === 'Bearer token-1' ? 200 : 401,
+          body: {},
+        }),
+      ],
+    ]);
     server = createServer((req, res) => {
       const path = (req.url ?? '').split('?')[0].replace('/api/v1', '');
-      const handler = handlers[`${req.method} ${path}`];
+      const handler = handlers.get(`${req.method} ${path}`);
       const reply = handler ? handler(req) : { status: 404, body: {} };
       res.writeHead(reply.status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(reply.body ?? {}));
@@ -59,7 +68,7 @@ describe('runSmoke against a fake API', () => {
   });
 
   it('fails the run when the health check fails but still tries the rest', async () => {
-    handlers['GET /health'] = () => ({ status: 503 });
+    handlers.set('GET /health', () => ({ status: 503 }));
 
     const result = await runSmoke(options());
 
@@ -69,7 +78,7 @@ describe('runSmoke against a fake API', () => {
   });
 
   it('skips the authenticated steps when login fails', async () => {
-    handlers['POST /auth/login'] = () => ({ status: 401 });
+    handlers.set('POST /auth/login', () => ({ status: 401 }));
 
     const result = await runSmoke(options());
 
