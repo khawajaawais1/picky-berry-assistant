@@ -7,6 +7,7 @@ import { interpolate, useTranslation } from '@/services/i18n';
 
 import { formatAverageRating, formatStay } from '../domain/analytics-insights';
 import { AnalyticsMetric } from './analytics-metric';
+import { DailyChart } from './daily-chart';
 import { speciesLabelKey } from './species-copy';
 
 export type MyAnalyticsCardProps = {
@@ -64,6 +65,8 @@ export function MyAnalyticsCard({ analytics }: MyAnalyticsCardProps) {
               value={String(reports.count)}
             />
           </View>
+
+          <DailyChart days={analytics.daily} />
 
           {zonesVisited.top.length > 0 ? (
             <View className="w-full gap-xs">

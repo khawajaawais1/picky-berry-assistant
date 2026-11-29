@@ -39,6 +39,40 @@ describe('ZoneTrendsCard', () => {
     expect(card.getByText('Lingonberry · 1 report · –')).toBeOnTheScreen();
   });
 
+  it('draws the zone day by day, with a hidden day marked hidden', async () => {
+    await render(
+      <ZoneTrendsCard
+        analytics={{
+          ...ZONE,
+          daily: [
+            { date: '2026-11-01', visits: null, reports: null },
+            { date: '2026-11-02', visits: 4, reports: 2 },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByLabelText('1 Nov: hidden')).toBeOnTheScreen();
+    expect(screen.getByLabelText('2 Nov: 4 visits')).toBeOnTheScreen();
+  });
+
+  it('does not draw a day-by-day chart for a suppressed zone', async () => {
+    await render(
+      <ZoneTrendsCard
+        analytics={{
+          ...ZONE,
+          visits: { suppressed: true },
+          daily: [
+            { date: '2026-11-01', visits: null, reports: null },
+            { date: '2026-11-02', visits: null, reports: null },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.queryByTestId('daily-chart')).toBeNull();
+  });
+
   it('hides suppressed figures and says why, never printing a zero for them', async () => {
     await render(
       <ZoneTrendsCard
