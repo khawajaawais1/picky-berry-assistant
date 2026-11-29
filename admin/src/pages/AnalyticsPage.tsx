@@ -14,6 +14,11 @@ import {
 } from '../components/ui';
 import { formatNumber } from '../lib/format';
 import { useApi } from '../lib/useApi';
+import { api } from '../api/client';
+import { errorMessage } from '../lib/errors';
+import { useToast } from '../components/ui';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import type { EnqueueResult } from '../api/types';
 
 const RANGES = [7, 30, 90] as const;
 
@@ -26,8 +31,28 @@ export function AnalyticsPage() {
   const { data, error, loading, reload } = useApi<AnalyticsResponse>(
     `/admin/analytics?days=${days}`,
   );
+  const toast = useToast();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refreshAnalytics = async (reason: string) => {
+    setRefreshing(true);
+    try {
+      const result = await api<EnqueueResult>('/admin/analytics/refresh', {
+        method: 'POST',
+        body: { reason },
+      });
+      toast('good', `Refresh queued #${result.job_id}`);
+      setConfirmOpen(false);
+    } catch (cause) {
+      toast('bad', errorMessage(cause));
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
+    <>
     <div className="stack">
       <PageHeader
         eyebrow="Monitor"
@@ -50,6 +75,9 @@ export function AnalyticsPage() {
             </div>
             <Button onClick={reload} loading={loading}>
               Refresh
+            </Button>
+            <Button variant="primary" onClick={() => setConfirmOpen(true)}>
+              Refresh analytics
             </Button>
           </>
         }
@@ -252,5 +280,15 @@ export function AnalyticsPage() {
         </>
       )}
     </div>
+    <ConfirmDialog
+      open={confirmOpen}
+      title="Refresh analytics"
+      consequence="Recompute the analytics aggregates. The API deduplicates while a job is queued."
+      confirmLabel="Refresh analytics"
+      busy={refreshing}
+      onClose={() => setConfirmOpen(false)}
+      onConfirm={(reason) => void refreshAnalytics(reason)}
+    />
+    </>
   );
 }
