@@ -1,0 +1,157 @@
+# Staging verification runbook
+
+A core feature is **done** when its acceptance criteria pass on staging with pilot data
+([CONTRIBUTING.md](../CONTRIBUTING.md) §4). Nothing in the catalogue has been verified that way
+yet. This is the checklist for doing it, in order, with a place to write what happened.
+
+Record each result in the **Result** column (`pass`, `fail #issue`, `n/a` with a reason), date it,
+and only then change the feature's row in [features/README.md](features/README.md). A failure is
+a `fix/<you>/…` task, not a note.
+
+## 0. Before you start
+
+| Need | Check |
+|------|-------|
+| Deployed API (Vercel) and admin console | `GET <api>/health` returns 200 |
+| ML service (Render, **free plan sleeps after ~15 min**) | Call it once and wait for it to wake, or the first photo or score will time out |
+| Reasoning/push service (Render) | `GET <render>/health` returns 200 |
+| Supabase database with all `picky-server/migrations` applied | `npm run db:migrate` reports nothing to do |
+| **Pilot data**, not the 50-zone stub | `zones` has the pilot area; `zone_scores_current` has a row per zone and species |
+| A dedicated picker test account and an admin account | Never use real users |
+| Repository secrets for the scheduled workflows | `JOBS_API_BASE_URL`, `JOBS_RUN_TOKEN` (job drain); `BACKUP_*`, `AWS_*` (backup); `SMOKE_*` (smoke) |
+| Mail provider if you test password reset | `MAIL_MODE=resend`, `RESEND_API_KEY`, `MAIL_FROM`, and an `APP_PUBLIC_URL` the link can open |
+
+Automated checks to run first (each is read-only apart from signing in):
+
+```bash
+# API: health, login, zones, personal analytics (needs the smoke runner from PR #110)
+cd picky-server && SMOKE_BASE_URL=<api>/api/v1 SMOKE_EMAIL=<picker> SMOKE_PASSWORD=<pw> npm run smoke
+
+# Admin console: every route and the authorization matrix, with an evidence pack
+cd admin && npm run verify:smoke        # see admin/verification/README.md for the environment
+
+# Map load: p95 < 300 ms (feature 6.2 A1)
+k6 run picky-server/perf/zones.k6.js    # API_BASE_URL, API_TOKEN, SPECIES_CODE, CENTER_LAT, CENTER_LNG
+```
+
+## 1. Per-feature checks
+
+Criteria marked *(deep dive)* come from the feature's deep dive. The rest are checks derived from
+what the API and app implement, written here because those features have no deep dive; adjust
+them with the feature's owner.
+
+### 6.1 Accounts and roles
+
+| # | Check | How | Result |
+|---|-------|-----|--------|
+| 1 | Register with consent, then sign in; a request without consent is refused (`422 CONSENT_REQUIRED`) | App and `POST /auth/register` | |
+| 2 | A picker token gets `403` on every `/admin/*` route; no token gets `401` *(E5.1, E5.2)* | `admin` smoke authorization matrix | |
+| 3 | Refresh rotates the token; sign-out revokes it | `POST /auth/refresh`, `/auth/logout`, reuse the old token | |
+| 4 | Forgot password delivers a mail and the link sets a new password; old sessions are revoked | Needs mail configured (see §0) | |
+| 5 | Sign-in is throttled after 5 attempts a minute | Repeat a wrong password | |
+
+### 6.2 Live site map *(deep dive: [6.2-live-site-map.md](features/6.2-live-site-map.md))*
+
+| # | Check | How | Result |
+|---|-------|-----|--------|
+| A1 | Map under 3 s on 4G; `GET /zones` p95 under 300 ms | Device on a throttled connection; the k6 run above | |
+| A2 | Every zone and species has a score | SQL: zones without a `zone_scores_current` row for a species | |
+| A3 | Five colour bands, faded low confidence, legend | Eyes on a device | |
+| A4 | Zone sheet shows at least two reasons | Open several zones | |
+| A5 | Species switch under 1 s | Device | |
+| A6 | Works offline after one online session | Airplane mode after loading and downloading the snapshot | |
+| A7 | Scores update daily, and within 5 minutes of a trusted report | Submit a report, wait for the job drain, re-read the zone | |
+| A8 | iOS 16+ and Android 10+ | One device of each | |
+
+### 6.3 GPS visit detection
+
+| # | Check | How | Result |
+|---|-------|-----|--------|
+| 1 | Arrive, stay, leave in a real zone with the app open produces one accepted visit | Walk it; `GET /visits` | |
+| 2 | Retrying the same visit does not duplicate it | Resend with the same `Idempotency-Key` | |
+| 3 | Visits are **foreground only** (no background tracking, ADR-056): confirm the app says so | Privacy settings text | |
+| 4 | An unsent visit survives an app restart and sends when online | Airplane mode, finish a visit, restart, reconnect | |
+
+### 6.4 Feedback (rating, amount, photo)
+
+| # | Check | How | Result |
+|---|-------|-----|--------|
+| 1 | Report with rating and litres saves and appears in `/me/reports` | App | |
+| 2 | Resubmitting with the same `submission_id` does not duplicate | API | |
+| 3 | A photo is analysed and the count shown; saving without a photo still works | Online; then offline (analysis is online only) | |
+| 4 | Feedback for an ineligible visit is kept as zone feedback | Report after a rejected visit | |
+
+### 6.5 Validation and trust weighting
+
+| # | Check | How | Result |
+|---|-------|-----|--------|
+| 1 | Agreeing reports raise a user's trust; outliers and flagged reports do not move scores | Seed several reports, run the drain, read the zone score | |
+| 2 | An admin-hidden report disappears from public reads, scores and analytics, and comes back on restore | Admin moderation page | |
+| 3 | Trust is read-only in the console (editing is deferred, [ADR 0008](decisions/0008-defer-trust-editor-and-verdicts.md)) | Admin user detail | |
+
+### 6.6 Yield prediction
+
+| # | Check | How | Result |
+|---|-------|-----|--------|
+| 1 | The nightly `score_zones_daily` job completes and `analytics_refresh` advances | Admin jobs page | |
+| 2 | The live ML service answers (`ML_MODE=live`) and the model beats the phenology baseline on held-out data | Admin ML health card; compare in `ml/` | |
+| 3 | A scoring failure shows as a failed job, not a silent gap | Stop the ML service once and run the job | |
+
+### 6.7 Reasoning and push alerts *(deep dive: [6.7-reasoning-push-alerts.md](features/6.7-reasoning-push-alerts.md))*
+
+| # | Check | How | Result |
+|---|-------|-----|--------|
+| A1 | Daily job runs at 06:00 Helsinki; alert rows by 06:10 | `alert_rules_log.run_at`, `status = ok` | |
+| A2 | `GET /api/v1/alerts?as_of=2026-08-15` is non-empty | curl | |
+| A3 | Each alert has `ruleId`, `ruleVersion`, `sentence`, `score`, `confidence`, `zoneId` | JSON shape | |
+| A4 | A push reaches a test **Android** device (iOS is out for the demo, [ADR 0009](decisions/0009-skip-ios-push-for-demo.md)) | Firebase console receipt | |
+| A5 | At most 2 alerts per user per day; no repeat within 3 days for a zone and species; none from 21:00 to 07:00 | `push_log` | |
+| A6 | Low-confidence alerts are never pushed | `push_log` | |
+| A7 | Tapping the notification opens the right zone card | Device | |
+
+### 6.8 Analytics
+
+| # | Check | How | Result |
+|---|-------|-----|--------|
+| 1 | `/me/analytics` totals match the picker's own visits and reports | Compare with `GET /visits`, `/me/reports` | |
+| 2 | A zone with fewer than 3 contributors shows `suppressed: true` and no counts | Zone with 1 or 2 pickers | |
+| 3 | No response contains a user id, email or nickname | Search a zone response | |
+| 4 | The daily chart marks hidden days and the app shows them as hidden | Device | |
+| 5 | After hiding a report, the zone analytics refresh within minutes | Admin hide, watch `as_of` | |
+
+### 6.9 Offline mode and privacy
+
+| # | Check | How | Result |
+|---|-------|-----|--------|
+| 1 | Export returns profile, consents, devices, visits and reports | `POST /me/export` | |
+| 2 | Delete account revokes tokens, then the purge job anonymises reports and visits (Flow C) | Delete a test account; run the drain | |
+| 3 | Data older than 12 months is purged nightly | Insert an old row in a test database and run `purge_personal_data` | |
+| 4 | Backups exist, are no more than 30 days old and restore | `backup` workflow run and its restore check | |
+| 5 | Reports queued offline send once, in order, when the connection returns | Airplane mode | |
+
+## 2. End-to-end flows
+
+| Flow | Steps | Result |
+|------|-------|--------|
+| A: one visit, forest to map | Visit, feedback with a photo, sync, detection, trust, score, map | |
+| B: morning alert | Data, prediction, reasoning, throttle, push | |
+| C: delete my account | Tokens revoked, purge job, data anonymised | |
+
+If all three run on demo day, every core feature is exercised.
+
+## 3. Known risks to check on the day
+
+- **ML on a sleeping free Render plan.** Wake it before a demo, or photo analysis (60 s timeout)
+  and scoring (20 s) fail on the first call.
+- **Job queue.** Without the `jobs-drain` workflow's secrets, queued recomputes wait for the
+  daily 03:00 UTC cron.
+- **Zone analytics privacy.** Two leaks are documented in
+  [backend-analytics-brief.md](../picky-server/docs/backend-analytics-brief.md) §4.4; do not read
+  small-zone figures out loud as if they were anonymous.
+- **Password reset** works only when mail is configured and the link has a destination.
+
+## 4. Sign-off
+
+| Date | Environment | Verified by | Features passed | Features failed |
+|------|-------------|-------------|-----------------|-----------------|
+| | | | | |
