@@ -71,6 +71,34 @@ export class ReportsService {
         message: 'Each species may appear only once per submission.',
       });
     }
+
+    let recordedAt: Date | null = null;
+    if (input.recorded_at) {
+      const parsed = new Date(input.recorded_at);
+      if (Number.isNaN(parsed.getTime())) {
+        throw new UnprocessableEntityException({
+          error: 'RECORDED_AT_INVALID',
+          message: 'The recorded time is not a valid date.',
+        });
+      }
+      const now = new Date();
+      if (parsed.getTime() > now.getTime()) {
+        throw new UnprocessableEntityException({
+          error: 'RECORDED_AT_INVALID',
+          message: 'The recorded time cannot be in the future.',
+        });
+      }
+      const windowDays = this.config.get<number>('REPORT_WINDOW_DAYS', 28);
+      const cutoff = new Date(now.getTime() - windowDays * 24 * 60 * 60 * 1000);
+      if (parsed.getTime() < cutoff.getTime()) {
+        throw new UnprocessableEntityException({
+          error: 'RECORDED_AT_INVALID',
+          message: 'The recorded time is outside the report window.',
+        });
+      }
+      recordedAt = parsed;
+    }
+
     const client = await this.database.pool.connect();
     try {
       await client.query('BEGIN');
@@ -212,7 +240,7 @@ export class ReportsService {
           `INSERT INTO reports
              (user_id, zone_id, species, rating, visit_id, submission_id,
               amount_l, flags, recorded_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
            ON CONFLICT DO NOTHING
            RETURNING id, user_id, zone_id, species, rating, visit_id,
                      submission_id, amount_l, created_at, recorded_at`,
@@ -225,6 +253,7 @@ export class ReportsService {
             input.submission_id,
             rating.amount_l ?? null,
             reportFlags,
+            recordedAt ?? new Date(),
           ],
         );
         if (!inserted.rows[0]) {
@@ -369,12 +398,21 @@ export class ReportsService {
 
     const minutes = visits.rows.map((visit) => Number(visit.duration_s) / 60);
     const stayHours = minutes.reduce((sum, value) => sum + value, 0) / 60;
-    const harvests = reports.rows.filter((row) => row.amount_kg !== null);
-    const harvestedKg = harvests.reduce(
+    const kgHarvests = reports.rows.filter((row) => row.amount_kg !== null && row.amount_kg !== undefined);
+    const lHarvests = reports.rows.filter((row) => row.amount_l !== null && row.amount_l !== undefined);
+    const harvestedKg = kgHarvests.reduce(
       (sum, row) => sum + Number(row.amount_kg),
       0,
     );
-    const harvestMinutes = harvests.reduce(
+    const harvestedL = lHarvests.reduce(
+      (sum, row) => sum + Number(row.amount_l),
+      0,
+    );
+    const kgHarvestMinutes = kgHarvests.reduce(
+      (sum, row) => sum + (row.minutes ?? 0),
+      0,
+    );
+    const lHarvestMinutes = lHarvests.reduce(
       (sum, row) => sum + (row.minutes ?? 0),
       0,
     );
@@ -384,6 +422,12 @@ export class ReportsService {
     ]);
     const medianMinutes = median(minutes);
 
+    const harvestReports = reports.rows.filter(
+      (row) =>
+        (row.amount_kg !== null && row.amount_kg !== undefined) ||
+        (row.amount_l !== null && row.amount_l !== undefined),
+    );
+
     return {
       year,
       visit_count: visits.rows.length,
@@ -392,14 +436,21 @@ export class ReportsService {
       stay_hours: round1(stayHours),
       median_minutes: medianMinutes === null ? null : Math.round(medianMinutes),
       harvested_kg: round1(harvestedKg),
+      harvested_l: round1(harvestedL),
       kg_per_hour:
-        harvestMinutes > 0 ? round1(harvestedKg / (harvestMinutes / 60)) : null,
-      harvest_by_report: harvests.map((row) => ({
+        kgHarvestMinutes > 0 ? round1(harvestedKg / (kgHarvestMinutes / 60)) : null,
+      l_per_hour:
+        lHarvestMinutes > 0 ? round1(harvestedL / (lHarvestMinutes / 60)) : null,
+      harvest_by_report: harvestReports.map((row) => ({
         report_id: row.id,
         zone_id: row.zone_id,
         zone_name: row.zone_name,
         species: row.species,
         kilograms: kilograms(row.amount_kg),
+        litres:
+          row.amount_l === null || row.amount_l === undefined
+            ? null
+            : Number(row.amount_l),
         recorded_at: new Date(row.recorded_at ?? row.created_at).toISOString(),
       })),
     };
