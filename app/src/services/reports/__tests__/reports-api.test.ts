@@ -58,14 +58,9 @@ describe('createReportsApi', () => {
         method: 'POST',
         path: '/reports',
         body: {
-          client_id: REPORT.clientId,
+          submission_id: REPORT.clientId,
           zone_id: 'zone-a',
-          species: 'bilberry',
-          rating: 4,
-          minutes: 52,
-          recorded_at: REPORT.recordedAt,
-          amount_kg: 1.3,
-          visit_id: REPORT.visitId,
+          ratings: [{ species: 'bilberry', rating: 4, amount_l: 1.3 }],
         },
       }),
     );

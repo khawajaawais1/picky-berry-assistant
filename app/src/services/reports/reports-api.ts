@@ -184,19 +184,20 @@ export function createReportsApi({ client }: { client: ApiClient }): ReportsApi 
   return {
     async send(report) {
       if (!report.clientId) return 'refused';
-      const amountKg = parseKilograms(report.amountText);
+      const amountL = parseKilograms(report.amountText);
       const result = await client.request({
         method: 'POST',
         path: '/reports',
         body: {
-          client_id: report.clientId,
+          submission_id: report.clientId,
           zone_id: report.zoneId,
-          species: report.speciesId,
-          rating: report.yieldRating,
-          minutes: report.minutes,
-          recorded_at: report.recordedAt,
-          ...(amountKg === null ? {} : { amount_kg: amountKg }),
-          ...(report.visitId ? { visit_id: report.visitId } : {}),
+          ratings: [
+            {
+              species: report.speciesId,
+              rating: report.yieldRating,
+              ...(amountL === null ? {} : { amount_l: amountL }),
+            },
+          ],
         },
         parse: (body) => (isRecord(body) ? body : null),
       });
