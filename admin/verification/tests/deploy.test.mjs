@@ -253,9 +253,34 @@ test('the expected API base comes from the configured health endpoint', () => {
   const config = resolveDeployConfig({
     ADMIN_URL: 'https://admin.example.com',
     API_HEALTH_URL: 'https://api.example.com/api/v1/health',
+    ADMIN_TEST_EMAIL: 'verify-admin@example.com',
+    ADMIN_TEST_PASSWORD: 'dedicated-test-password',
   });
   assert.equal(config.apiHealthUrl, 'https://api.example.com/api/v1/health');
   assert.equal(config.expectedApiBaseUrl, 'https://api.example.com/api/v1');
+  assert.deepEqual(config.testAccount, {
+    email: 'verify-admin@example.com',
+    password: 'dedicated-test-password',
+  });
+});
+
+test('the authenticated smoke requires dedicated account environment variables', () => {
+  assert.throws(
+    () =>
+      resolveDeployConfig({
+        ADMIN_URL: 'https://admin.example.com',
+        ADMIN_TEST_PASSWORD: 'dedicated-test-password',
+      }),
+    /ADMIN_TEST_EMAIL/,
+  );
+  assert.throws(
+    () =>
+      resolveDeployConfig({
+        ADMIN_URL: 'https://admin.example.com',
+        ADMIN_TEST_EMAIL: 'verify-admin@example.com',
+      }),
+    /ADMIN_TEST_PASSWORD/,
+  );
 });
 
 test('the built deployment ID must match the deployment that triggered the check', () => {
@@ -340,6 +365,8 @@ test('the post-deploy workflow is driven by Vercel deployment metadata', () => {
   assert.match(workflow, /client_payload\.id/);
   assert.match(workflow, /vercel\/repository-dispatch\/actions\/status@v1/);
   assert.match(workflow, /EXPECTED_DEPLOYMENT_ID/);
+  assert.match(workflow, /ADMIN_TEST_EMAIL/);
+  assert.match(workflow, /ADMIN_TEST_PASSWORD/);
   assert.doesNotMatch(workflow, /workflow_dispatch/);
   assert.doesNotMatch(workflow, /inputs\.admin_url/);
 });

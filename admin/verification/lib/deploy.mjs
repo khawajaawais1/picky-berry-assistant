@@ -93,6 +93,10 @@ export function resolveDeployConfig(env = process.env, { cwd = DEFAULT_ADMIN_DIR
     expectedApiBaseUrl: apiBaseUrlFromHealthUrl(apiHealthUrl),
     bypassSecret: env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim() || null,
     expectedDeploymentId: env.EXPECTED_DEPLOYMENT_ID?.trim() || null,
+    testAccount: {
+      email: required(env, 'ADMIN_TEST_EMAIL'),
+      password: required(env, 'ADMIN_TEST_PASSWORD'),
+    },
     cwd,
   };
 }

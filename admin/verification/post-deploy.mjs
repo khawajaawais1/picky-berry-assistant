@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { assertBrowserSignIn } from './lib/browser.mjs';
+import { assertAuthenticatedAdmin, assertBrowserSignIn } from './lib/browser.mjs';
 import {
   assertApiHealth,
   assertBuildApiBase,
@@ -147,6 +147,18 @@ async function main() {
       assertBrowserSignIn({
         adminUrl: config.adminUrl,
         apiHealthUrl: requireBuiltApiHealthUrl(),
+        bypassSecret: config.bypassSecret,
+      }),
+    ),
+  );
+
+  results.push(
+    await verify('authenticated admin login, session and logout', () =>
+      assertAuthenticatedAdmin({
+        adminUrl: config.adminUrl,
+        credentials: config.testAccount,
+        protectedPath: '/operations',
+        protectedHeading: 'Operations',
         bypassSecret: config.bypassSecret,
       }),
     ),

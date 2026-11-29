@@ -165,13 +165,17 @@ One-time setup in the Vercel project:
    came from, and the check fails closed.
 2. Add the repository variable `VERCEL_ADMIN_PROJECT_ID` with the admin project's `prj_…` ID. The
    workflow ignores production events from other Vercel projects in this repository.
-3. Optionally set the repository variable `ADMIN_API_HEALTH_URL`; otherwise the smoke uses the
+3. Create a dedicated admin account for this check, not a person's admin account (in
+   `picky-server`, `npm run make-admin -- <email>`), and add the repository secrets
+   `ADMIN_TEST_EMAIL` and `ADMIN_TEST_PASSWORD`. The authenticated browser smoke signs in as
+   this account through the real form and signs out again.
+4. Optionally set the repository variable `ADMIN_API_HEALTH_URL`; otherwise the smoke uses the
    production API health endpoint already documented in `deploy.mjs`. Its origin and path define
    the required built API base, and the smoke derives the health probe from the build's own base.
-4. In **Settings → Build and Deployment → Deployment Checks**, add a GitHub check named
+5. In **Settings → Build and Deployment → Deployment Checks**, add a GitHub check named
    `Vercel - picky-admin: post-deploy smoke`. Keep automatic production aliasing enabled. Until
    that check is selected, the workflow result is visible but does not block promotion.
-5. Merge the workflow to the default branch. GitHub only runs `repository_dispatch` workflows from
+6. Merge the workflow to the default branch. GitHub only runs `repository_dispatch` workflows from
    the default branch.
 
 The workflow runs for production deployments only; preview deployments are not gated. For local
@@ -180,6 +184,8 @@ debugging, run the same command with explicit values:
 ```bash
 ADMIN_URL=https://<deployed-console> \
 API_HEALTH_URL=https://picky-berry-assistant.vercel.app/api/v1/health \
+ADMIN_TEST_EMAIL=<dedicated-admin-email> \
+ADMIN_TEST_PASSWORD=<dedicated-admin-password> \
 EXPECTED_BUILD_SHA=$(git rev-parse HEAD) \
 EXPECTED_DEPLOYMENT_ID=<dpl_...> \
 VERCEL_AUTOMATION_BYPASS_SECRET=<bypass-secret> \
@@ -195,8 +201,11 @@ expected content type, and that the CSP and security headers from `vercel.json` 
 the API health fetch and the browser CORS probe use the health URL derived from the build's
 `api_base_url`, so a wrong API path fails even when the origin is correct. It then loads the real
 sign-in form in Chromium, fails on CSP console violations, and proves an API health request from
-the admin origin passes CORS. Install the browser once locally with
-`npx playwright install chromium`.
+the admin origin passes CORS. The authenticated browser smoke then signs in as the dedicated
+`ADMIN_TEST_EMAIL` account, verifies the tab-scoped `sessionStorage` session survives a reload,
+checks that no auth material was copied to `localStorage` or cookies, loads the protected
+`/operations` route, and signs out. It fails if any of those session or cookie properties regress.
+Install the browser once locally with `npx playwright install chromium`.
 
 The check also executes the actual Vercel `ignoreCommand` with a missing previous SHA and expects
 exit `1` (build), then with an unchanged tree and expects exit `0` (skip). The same regression test

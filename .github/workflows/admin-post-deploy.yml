@@ -84,6 +84,8 @@ jobs:
         env:
           ADMIN_URL: ${{ steps.deployment.outputs.admin_url }}
           API_HEALTH_URL: ${{ vars.ADMIN_API_HEALTH_URL || 'https://picky-berry-assistant.vercel.app/api/v1/health' }}
+          ADMIN_TEST_EMAIL: ${{ secrets.ADMIN_TEST_EMAIL }}
+          ADMIN_TEST_PASSWORD: ${{ secrets.ADMIN_TEST_PASSWORD }}
           EXPECTED_BUILD_SHA: ${{ github.event.client_payload.git.sha }}
           EXPECTED_DEPLOYMENT_ID: ${{ github.event.client_payload.id }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
