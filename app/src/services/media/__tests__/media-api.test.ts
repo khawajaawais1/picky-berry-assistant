@@ -72,6 +72,72 @@ describe('createMediaApi', () => {
     if (!result.ok) expect(result.error.kind).toBe('http');
   });
 
+  it('maps a network failure', async () => {
+    const fetchImpl = jest.fn(async () => {
+      throw new Error('boom');
+    });
+    const api = createMediaApi({
+      baseUrl: 'http://api.test',
+      tokens: { accessToken: async () => 'token', refresh: async () => 'token' },
+      fetchImpl: fetchImpl as unknown as any,
+    });
+    const form = new FormData();
+    const result = await api.analyze({
+      photoId: '00000000-0000-4000-8000-000000000001',
+      submissionId: '00000000-0000-4000-8000-000000000002',
+      form,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.kind).toBe('network');
+  });
+
+  it('maps an http refusal with its code', async () => {
+    const fetchImpl = jest.fn(async () => ({
+      ok: false,
+      status: 409,
+      json: async () => ({ error: { code: 'SUBMISSION_CONFLICT' }, request_id: 'r1' }),
+    }));
+    const api = createMediaApi({
+      baseUrl: 'http://api.test',
+      tokens: { accessToken: async () => 'token', refresh: async () => 'token' },
+      fetchImpl: fetchImpl as unknown as any,
+    });
+    const form = new FormData();
+    const result = await api.analyze({
+      photoId: '00000000-0000-4000-8000-000000000001',
+      submissionId: '00000000-0000-4000-8000-000000000002',
+      form,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok && result.error.kind === 'http') {
+      expect(result.error.code).toBe('SUBMISSION_CONFLICT');
+      expect(result.error.requestId).toBe('r1');
+    }
+  });
+
+  it('maps an unreadable success body', async () => {
+    const fetchImpl = jest.fn(async () => ({
+      ok: true,
+      status: 201,
+      json: async () => {
+        throw new Error('bad');
+      },
+    }));
+    const api = createMediaApi({
+      baseUrl: 'http://api.test',
+      tokens: { accessToken: async () => 'token', refresh: async () => 'token' },
+      fetchImpl: fetchImpl as unknown as any,
+    });
+    const form = new FormData();
+    const result = await api.analyze({
+      photoId: '00000000-0000-4000-8000-000000000001',
+      submissionId: '00000000-0000-4000-8000-000000000002',
+      form,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.kind).toBe('invalid-response');
+  });
+
   it('returns unauthenticated without a token', async () => {
     const fetchImpl = jest.fn();
     const api = createMediaApi({
