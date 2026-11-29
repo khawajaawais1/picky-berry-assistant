@@ -122,15 +122,17 @@ export function OperationsPage() {
   // The API runs a small database pool; firing all four reads together can
   // exhaust it and turn Overview into a 500. Load the overview first, then the
   // lighter checks, queue and alert reads.
-  const overviewSettled = !overview.loading;
+  const overviewSettled = overview.data !== null || overview.error !== null;
   const health = useApi<OperationsHealth>(
     overviewSettled ? '/admin/operations/health' : null,
   );
-  const healthSettled = overviewSettled && !health.loading;
+  const healthSettled =
+    overviewSettled && (health.data !== null || health.error !== null);
   const running = useApi<JobsResponse>(
     healthSettled ? '/admin/jobs?status=running&page_size=100' : null,
   );
-  const runningSettled = healthSettled && !running.loading;
+  const runningSettled =
+    healthSettled && (running.data !== null || running.error !== null);
   const alertHistory = useApi<OperationsAlertsResponse>(
     runningSettled ? '/admin/operations/alerts?limit=10' : null,
   );
@@ -290,7 +292,7 @@ export function OperationsPage() {
       >
         {health.error ? (
           <ErrorState error={health.error} onRetry={health.reload} />
-        ) : health.loading && !health.data ? (
+        ) : !health.data ? (
           <Loading label="Checking the pipeline…" />
         ) : checks.length === 0 ? (
           <EmptyState title="No checks returned">
@@ -328,7 +330,7 @@ export function OperationsPage() {
       >
         {alertHistory.error ? (
           <ErrorState error={alertHistory.error} onRetry={alertHistory.reload} />
-        ) : alertHistory.loading && !alertHistory.data ? (
+        ) : !alertHistory.data ? (
           <Loading label="Reading alert deliveries…" />
         ) : alerts.length === 0 ? (
           <EmptyState title="No alert deliveries yet">
@@ -424,6 +426,8 @@ export function OperationsPage() {
         >
           {running.error ? (
             <ErrorState error={running.error} onRetry={running.reload} />
+          ) : !running.data ? (
+            <Loading label="Reading running jobs…" />
           ) : runningJobs.length === 0 ? (
             <EmptyState title="No job is running">
               The worker is idle. Queued work will appear in the queue.
