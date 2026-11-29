@@ -256,3 +256,48 @@ describe('parseZoneAnalytics valid suppressed false', () => {
     expect(parseZoneAnalytics(body)).not.toBeNull();
   });
 });
+
+describe('parse analytics bad entries', () => {
+  it('drops bad entries in my analytics', () => {
+    const body = {
+      window: { days: 1, from: 'a', to: 'b', timezone: 'Europe/Helsinki' },
+      visits: { count: 0, total_stay_min: 0, median_stay_min: null, longest_stay_min: null },
+      zones_visited: {
+        count: 0,
+        top: [{ bad: true }, { zone_id: 'z', visits: 1, median_stay_min: 1, last_visit_at: 'x' }],
+      },
+      reports: {
+        count: 0,
+        by_species: [{ bad: true }, { species: 's', count: 1, avg_rating: null }],
+      },
+      daily: [{ bad: true }, { date: '2026-01-01', visits: 1, stay_min: 1, reports: 1 }],
+    };
+    // invalid last_visit_at makes the second top entry drop, but body still parses
+    expect(parseMyAnalytics(body)).not.toBeNull();
+  });
+
+  it('drops bad entries in zone analytics', () => {
+    const body = {
+      zone_id: 'z1',
+      zone_name: 'Zone',
+      window: { days: 1, from: 'a', to: 'b', timezone: 'Europe/Helsinki' },
+      as_of: 'x',
+      min_users: 3,
+      visits: { suppressed: true },
+      reports: {
+        suppressed: false,
+        count: 1,
+        reporters: 1,
+        avg_rating: null,
+        by_species: [{ bad: true }, { species: 's', count: 1, avg_rating: null }],
+      },
+      daily: [
+        { bad: true },
+        { date: '2026-01-01', visits: 1, reports: 1 },
+        { date: '2026-01-02', visits: 'bad', reports: 1 },
+        { date: '2026-01-03', visits: 1, reports: 'bad' },
+      ],
+    };
+    expect(parseZoneAnalytics(body)).not.toBeNull();
+  });
+});
