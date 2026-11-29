@@ -10,9 +10,9 @@ suite.
 | #   | Phase                    | Endpoints                                                                                          | Replaces                                                    | Status      |
 | --- | ------------------------ | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------- |
 | 0   | Transport                | (all)                                                                                              | nothing; new `src/services/api/`                            | Done        |
-| 1   | Auth and session         | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/verify-email`        | stand-in session port, in-memory store → secure store      | Done        |
+| 1   | Auth and session         | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` (verify-email not adopted, ADR-073) | stand-in session port, in-memory store → secure store      | Done        |
 | 2   | Zones                    | `GET /zones` (bbox + species); `/zones/near` remains server-only under the no-live-coordinate rule | `testZoneSource` behind the `ZoneSource` port               | Done        |
-| 3   | Zone details             | `GET /zones/{id}`, `/zones/{id}/explanation`, `/zones/{id}/history`, `GET /species`                | screen 07's sample outlook and reports                      | Done        |
+| 3   | Zone details             | `GET /zones/{id}`, `/zones/{id}/explanation`, `/zones/{id}/history` (species list kept in app, ADR-073) | screen 07's sample outlook and reports                      | Done        |
 | 4   | Visits                   | `POST /visits` (idempotent `client_id`), `GET /visits`                                             | local-only visit lifecycle; outbox flush                    | Done        |
 | 5   | Account and privacy      | `GET/PATCH/DELETE /me`, `PATCH /me/privacy`, `POST /me/export`, `POST /me/devices`                 | privacy screens' local state, your-data export              | Done        |
 | 6   | Offline                  | `GET /zones/snapshot` (full and incremental)                                                       | downloads screen's stand-in                                 | Done        |
