@@ -398,8 +398,12 @@ export class ReportsService {
 
     const minutes = visits.rows.map((visit) => Number(visit.duration_s) / 60);
     const stayHours = minutes.reduce((sum, value) => sum + value, 0) / 60;
-    const kgHarvests = reports.rows.filter((row) => row.amount_kg !== null && row.amount_kg !== undefined);
-    const lHarvests = reports.rows.filter((row) => row.amount_l !== null && row.amount_l !== undefined);
+    const kgHarvests = reports.rows.filter(
+      (row) => row.amount_kg !== null && row.amount_kg !== undefined,
+    );
+    const lHarvests = reports.rows.filter(
+      (row) => row.amount_l !== null && row.amount_l !== undefined,
+    );
     const harvestedKg = kgHarvests.reduce(
       (sum, row) => sum + Number(row.amount_kg),
       0,
@@ -438,9 +442,13 @@ export class ReportsService {
       harvested_kg: round1(harvestedKg),
       harvested_l: round1(harvestedL),
       kg_per_hour:
-        kgHarvestMinutes > 0 ? round1(harvestedKg / (kgHarvestMinutes / 60)) : null,
+        kgHarvestMinutes > 0
+          ? round1(harvestedKg / (kgHarvestMinutes / 60))
+          : null,
       l_per_hour:
-        lHarvestMinutes > 0 ? round1(harvestedL / (lHarvestMinutes / 60)) : null,
+        lHarvestMinutes > 0
+          ? round1(harvestedL / (lHarvestMinutes / 60))
+          : null,
       harvest_by_report: harvestReports.map((row) => ({
         report_id: row.id,
         zone_id: row.zone_id,
