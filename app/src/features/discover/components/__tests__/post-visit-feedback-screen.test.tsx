@@ -195,12 +195,15 @@ describe('PostVisitFeedbackScreen', () => {
 
     await render(<PostVisitFeedbackScreen visit={VISIT} onSave={onSave} />);
     await fireEvent.press(screen.getByRole('radio', { name: 'Lots' }));
-    await fireEvent.changeText(screen.getByLabelText('Harvested amount · optional'), ' 1.3 kg ');
+    await fireEvent.changeText(
+      screen.getByLabelText('Harvested amount in litres · optional'),
+      ' 1.3 l ',
+    );
     await fireEvent.press(screen.getByRole('button', { name: 'Save report offline' }));
 
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith({
-      amountText: '1.3 kg',
+      amountText: '1.3 l',
       minutes: 52,
       recordedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
       speciesId: 'lingonberry',
