@@ -61,15 +61,15 @@ picky-berry-assistant/
 
 | Folder | Status |
 |--------|--------|
-| `app/` | ✅ Expo app: every v1 design screen, 120 suites / 1195 tests, layout + accessibility + native bundle + coverage + secret-scan CI; MapLibre draws the pilot stub's zones — a basemap and the zone service are next ([`app/README.md`](app/README.md)) |
+| `app/` | ✅ Expo app: every v1 design screen, 189 suites / 1,708 tests, layout + accessibility + native bundle + coverage + secret-scan CI; MapLibre draws the pilot stub's zones — a basemap and the zone service are next ([`app/README.md`](app/README.md)) |
 | `admin/` | 🟡 E5 operator console: admin API in `picky-server` plus a React SPA for server-side operations health, coverage, zones, queue, moderation triage, accounts, audit investigation, analytics and an API lab; not yet run against pilot data ([`admin/README.md`](admin/README.md)) |
 | `data/` | ✅ Pipelines for 6.2 + 28 tests; 50 stub zones committed; the real backfill and bucket upload are not run |
-| `docker/` | 🟡 Postgres 17 + PostGIS + h3 image and dev compose defined; no CI build |
+| `docker/` | ✅ Postgres 17 + PostGIS + h3 image and the ML image, with a dev compose; CI builds both and checks the Postgres extensions ([.github/workflows/docker.yml](.github/workflows/docker.yml)) |
 | `ml/` | ✅ v1 models + `berry_ml` package + reference API, 24 tests — see [ml/API.md](ml/API.md) for wiring it into the backend |
-| `ontology/` | 🟡 v1 vocabulary + two SPARQL rules, loaded and validated by the backend's `reasoning` module (37 backend + ontology tests); no job or `alerts` table yet ([`ontology/README.md`](ontology/README.md)) |
+| `ontology/` | ✅ v1 vocabulary + two SPARQL rules, loaded and validated by the backend's `reasoning` module (37 backend + ontology tests); the daily reasoning job writes the `alerts` table (migration `0007_alerts.sql`); not yet run on staging ([`ontology/README.md`](ontology/README.md)) |
 | `picky-server/` | ✅ NestJS API with 15 migrations, unit and PostGIS e2e tests, OpenAPI contracts in `docs/openapi/` ([`picky-server/README.md`](picky-server/README.md)) |
 | `backend/` | ✅ Python `reasoning` and `push` modules, deployed on Render; `ingest` is a README only |
-| `deploy/` | ⬜ README only: no production compose, backup or restore test yet |
+| `deploy/` | 🟡 Supabase backup and restore-test scripts, the job-drain and ML keep-warm scripts, each with a test suite and a workflow, but none has run against the real project (secrets not set); the original single-VM plan (production compose, Caddy) is not built |
 
 Sprint plan and first deliverables (due 3 Nov): [docs/sprints.md](docs/sprints.md).
 
