@@ -61,7 +61,7 @@ describe('parseZoneAnalytics', () => {
         count: 5,
         reporters: 3,
         avg_rating: 4.2,
-        by_species: [{ species: 'bilberry', count: 5, avg_rating: 4.2 }],
+        by_species: [{ species: 'bilberry', reports: 5, avg_rating: 4.2 }],
       },
       daily: [{ date: '2026-11-10', visits: null, reports: 2 }],
     };
@@ -69,7 +69,11 @@ describe('parseZoneAnalytics', () => {
     expect(parsed).not.toBeNull();
     expect(parsed!.zoneId).toBe('z1');
     expect(parsed!.visits).toMatchObject({ suppressed: true });
-    expect(parsed!.reports).toMatchObject({ suppressed: false, count: 5 });
+    expect(parsed!.reports).toMatchObject({
+      suppressed: false,
+      count: 5,
+      bySpecies: [{ species: 'bilberry', count: 5, avgRating: 4.2 }],
+    });
     expect(parsed!.daily[0]).toMatchObject({ date: '2026-11-10', visits: null, reports: 2 });
   });
 

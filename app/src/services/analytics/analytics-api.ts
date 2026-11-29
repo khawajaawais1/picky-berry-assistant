@@ -217,7 +217,8 @@ export function parseZoneAnalytics(body: unknown): ZoneAnalytics | null {
       ? reports.by_species.flatMap((entry) => {
           if (!isRecord(entry)) return [];
           const species = str(entry.species);
-          const c = num(entry.count);
+          // A zone's per-species rows count under `reports`; the caller's own use `count`.
+          const c = num(entry.reports);
           if (!species || c === null) return [];
           return [
             {
