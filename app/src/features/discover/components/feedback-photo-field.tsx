@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { AppButton, AppText } from '@/components/atoms';
 import { StatusMessage, TextAction } from '@/components/molecules';
+import { spacing } from '@/constants/theme';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useAnalyzePhoto, type PhotoAnalysisFailure } from '@/hooks/use-analyze-photo';
 import { interpolate, useTranslation, type Translation } from '@/services/i18n';
@@ -116,13 +117,15 @@ export function FeedbackPhotoField({
       </View>
 
       {photos.length < MAX_FEEDBACK_PHOTOS ? (
+        // Half the row each, with the design's own inset trimmed so “Choose photo” holds one
+        // line at the design's text size; at 200 % both labels wrap and the button grows.
         <View className="w-full flex-row gap-gap">
           <AppButton
             busy={picking}
             icon={<Feather color={colors.accent} name="camera" size={18} />}
             label={t('report.photo.take')}
             onPress={() => void pick('camera')}
-            style={{ flex: 1 }}
+            style={{ flex: 1, paddingHorizontal: spacing.sm }}
             testID="report-photo-take"
             variant="secondary"
           />
@@ -131,7 +134,7 @@ export function FeedbackPhotoField({
             icon={<Feather color={colors.accent} name="image" size={18} />}
             label={t('report.photo.choose')}
             onPress={() => void pick('library')}
-            style={{ flex: 1 }}
+            style={{ flex: 1, paddingHorizontal: spacing.sm }}
             testID="report-photo-choose"
             variant="secondary"
           />
