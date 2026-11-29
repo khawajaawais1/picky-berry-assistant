@@ -7,10 +7,11 @@
 > (§9) and "next" (§11) is deliberate: the panel operates what the API already stores, and does
 > not invent the modules that do not exist yet.
 
-**Scope decision (2026-11-29):** the owner kept trust-changing verdicts, the trust editor, zone
-geometry authoring and media review out of E5. They remain blocked on 6.5/ADR-009, a zone
-geometry design and a media store with image bytes. The delivered admin scope is the v1 panel,
-admin API, audit trail and report visibility control.
+**Scope decision (2026-11-29, updated):** trust-changing verdicts and the trust editor are now in
+E5 (ADR 0012, which supersedes 0008). Zone geometry authoring and media review stay out: they
+remain blocked on a zone geometry design and a media store with image bytes. The delivered admin
+scope is the v1 panel, admin API, audit trail, report visibility control, trust editor and
+confirm/reject verdicts.
 
 All in-scope build work (phases 0–6e, 8a, 8c and 8d) is complete. Phase 7 is an operational
 sign-off against staging and the deployed console; phase 8b is the owner-deferred scope above.
@@ -67,15 +68,14 @@ The panel answers three questions:
 | E5.14 | The shell shows whether the API origin is local, staging or production, plus the console build SHA and API version; destructive actions on production require typed confirmation | Unit tests for origin classification and typed confirmation; local smoke for the rendered provenance; live production review remains in phase 7 |
 | E5.15 | The moderation drawer and audit screen show each report visibility verdict's actor, reason and before/after flags; report is an audit target and its audit entry links back to the report | API e2e for exact target filters and history; Vitest for the drawer, audit target link and transition rendering |
 
-**Not in this feature:** zone geometry authoring, trust-score editing (ADR-009 requires a
-versioned, auditable rule that does not exist yet), moderation verdicts that change trust (6.5
-owns those validation rules), media review (the media module is unbuilt), push-alert authoring,
+**Not in this feature:** zone geometry authoring, media review (the media module is unbuilt), push-alert authoring,
 marketplace operations, user impersonation, automated moderation, and localisation of the panel
 (operator surface ships in English; FI/EN remains the field app's contract).
 
 Report **visibility** is in this feature: an admin can add or remove the `admin_hidden` flag so
 a bad report leaves public reads, analytics and scoring. That action is audited and does not
-change the reporter's trust; it is not a 6.5 verdict.
+change the reporter's trust. The trust editor (`PATCH /admin/users/:id/trust`) and the
+`confirm`/`reject` verdicts are the audited, fixed-delta way to change it (ADR 0012).
 
 ## 2. Dependencies
 
@@ -87,7 +87,7 @@ change the reporter's trust; it is not a 6.5 verdict.
 | D4 | `reports` / `visits` tables and their read/submit API | Hassan | Activity reads | seed scores; insert report/visit rows for local checks | ✅ tables + report API |
 | D5 | `audit_log` | Hassan / Salman | Audit trail | migrations `0010`, `0011` in this branch | ✅ this branch |
 | D6 | Live API origin + CORS for the admin origin | Sabih / Hassan | Deployed panel | local Vite proxy | ✅ `CORS_ORIGINS` allow-list |
-| D7 | Zone validation/moderation rules (6.5) | Hassan | Trust edits and validation verdicts | report visibility works from existing flags; trust views stay read-only | ⬜ |
+| D7 | Zone validation/moderation rules (6.5) | Hassan | Trust edits and validation verdicts | report visibility, trust editor and confirm/reject verdicts built (ADR 0012); not yet verified on staging | 🟡 |
 
 ## 3. Architecture
 
