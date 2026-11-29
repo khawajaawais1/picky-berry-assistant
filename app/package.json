@@ -87,5 +87,20 @@
     "prettier": "^3.10.1",
     "tailwindcss": "^3.4.19",
     "typescript": "~6.0.3"
+  },
+  "expo": {
+    "install": {
+      "exclude": [
+        "expo",
+        "expo-crypto",
+        "expo-dev-client",
+        "expo-location",
+        "expo-network",
+        "expo-notifications",
+        "expo-router",
+        "expo-splash-screen",
+        "jest-expo"
+      ]
+    }
   }
 }

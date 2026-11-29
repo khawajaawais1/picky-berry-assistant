@@ -15,11 +15,17 @@ export class ReportsReadError extends Error {
 
 export type ReportTrust = 'trusted' | 'unverified';
 
+/**
+ * What a picker said they harvested, in the unit the server stored it in: feedback sent on the
+ * current contract carries litres (`amount_l`), reports from before it carry kilograms.
+ */
+export type ReportAmount = { value: number; unit: 'kg' | 'L' };
+
 export type ZoneReport = {
   id: string;
   species: string;
   rating: number;
-  amountKg: number | null;
+  amount: ReportAmount | null;
   minutes: number | null;
   trust: ReportTrust;
   recordedAt: string;
@@ -39,7 +45,7 @@ export type OwnReport = {
   zoneName: string | null;
   species: string;
   rating: number;
-  amountKg: number | null;
+  amount: ReportAmount | null;
   minutes: number | null;
   recordedAt: string;
 };
@@ -101,7 +107,7 @@ function parseZoneReport(value: unknown): ZoneReport | null {
     id,
     species,
     rating,
-    amountKg: num(value.amount_kg),
+    amount: parseAmount(value),
     minutes: num(value.minutes),
     trust: value.trust === 'trusted' ? 'trusted' : 'unverified',
     recordedAt,
@@ -121,6 +127,13 @@ export function parseZoneReportPage(body: unknown): ZoneReportPage | null {
   };
 }
 
+function parseAmount(value: Record<string, unknown>): ReportAmount | null {
+  const litres = num(value.amount_l);
+  if (litres !== null) return { value: litres, unit: 'L' };
+  const kilograms = num(value.amount_kg);
+  return kilograms === null ? null : { value: kilograms, unit: 'kg' };
+}
+
 function parseOwnReport(value: unknown): OwnReport | null {
   if (!isRecord(value)) return null;
   const id = str(value.id);
@@ -137,7 +150,7 @@ function parseOwnReport(value: unknown): OwnReport | null {
     zoneName: str(value.zone_name),
     species,
     rating,
-    amountKg: num(value.amount_kg),
+    amount: parseAmount(value),
     minutes: num(value.minutes),
     recordedAt,
   };

@@ -18,7 +18,8 @@ export type VisitHistoryEntry = {
   zoneName: string;
   speciesId: string;
   date: string;
-  minutes: number;
+  /** How long the visit lasted, or `null` when the API holds no length for it. */
+  minutes: number | null;
   amountText: string;
   status: VisitSyncStatus;
   recordedAt: string;
@@ -136,10 +137,13 @@ export function visitHistoryRows(
 
 /**
  * The row's own line: “28 Aug · 52 min · 1.3 kg”, as the frame prints it, with the harvest left
- * out when the picker recorded none. The weight is their own typed text, never reformatted.
+ * out when the picker recorded none and the length left out when it is unknown. The weight is
+ * their own typed text, never reformatted.
  */
 export function historyRowMeta(row: VisitHistoryEntry): string {
-  return [row.date, `${row.minutes} min`, row.amountText].filter((part) => part !== '').join(' · ');
+  return [row.date, row.minutes === null ? '' : `${row.minutes} min`, row.amountText]
+    .filter((part) => part !== '')
+    .join(' · ');
 }
 
 /**
@@ -170,7 +174,7 @@ export function syncedHistoryRows(
     clientId: string | null;
     zoneName: string | null;
     species: string;
-    amountKg: number | null;
+    amount: { value: number; unit: string } | null;
     minutes: number | null;
     recordedAt: string;
   }[],
@@ -180,9 +184,12 @@ export function syncedHistoryRows(
   return reports
     .filter((report) => report.clientId === null || !queuedIds.has(report.clientId))
     .map((report) => ({
-      amountText: report.amountKg === null ? '' : `${formatDecimal(report.amountKg, locale)} kg`,
+      amountText:
+        report.amount === null
+          ? ''
+          : `${formatDecimal(report.amount.value, locale)} ${report.amount.unit}`,
       date: formatShortDate(report.recordedAt, locale),
-      minutes: report.minutes ?? 0,
+      minutes: report.minutes,
       recordedAt: report.recordedAt,
       speciesId: report.species,
       status: 'synced',

@@ -14,7 +14,7 @@ const PAGE: ZoneReportPage = {
       id: 'r1',
       species: 'bilberry',
       rating: 4,
-      amountKg: 1.3,
+      amount: { value: 1.3, unit: 'L' },
       minutes: 52,
       trust: 'trusted',
       recordedAt: '2026-08-28T10:55:00.000Z',
@@ -23,7 +23,7 @@ const PAGE: ZoneReportPage = {
       id: 'r2',
       species: 'lingonberry',
       rating: 2,
-      amountKg: null,
+      amount: null,
       minutes: null,
       trust: 'unverified',
       recordedAt: '2026-08-27T09:00:00.000Z',
@@ -45,7 +45,7 @@ describe('ZoneReportsScreen', () => {
     expect(screen.getByTestId('zone-reports-count')).toHaveTextContent(
       '2 reports in the last 7 days',
     );
-    expect(screen.getByText('28 Aug · Rating 4 / 5 · 1.3 kg')).toBeOnTheScreen();
+    expect(screen.getByText('28 Aug · Rating 4 / 5 · 1.3 L')).toBeOnTheScreen();
     expect(screen.getByText('Trusted')).toBeOnTheScreen();
     expect(screen.getByText('27 Aug · Rating 2 / 5')).toBeOnTheScreen();
     expect(screen.getByText('Unverified')).toBeOnTheScreen();

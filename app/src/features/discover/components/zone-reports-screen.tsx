@@ -103,11 +103,11 @@ function ReportRow({ report, index }: { report: ZoneReport; index: number }) {
     yield: String(report.rating),
   };
   const meta =
-    report.amountKg === null
+    report.amount === null
       ? interpolate(t('discover.zoneReports.row.metaNoAmount'), values)
       : interpolate(t('discover.zoneReports.row.meta'), {
           ...values,
-          amount: `${formatDecimal(report.amountKg, locale)} kg`,
+          amount: `${formatDecimal(report.amount.value, locale)} ${report.amount.unit}`,
         });
   const trusted = report.trust === 'trusted';
 
