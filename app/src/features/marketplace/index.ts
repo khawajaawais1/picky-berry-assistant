@@ -6,6 +6,10 @@ export {
   MarketBrowseScreen,
   type MarketBrowseScreenProps,
 } from './components/market-browse-screen';
+export {
+  MarketplaceUnavailable,
+  type MarketplaceUnavailableProps,
+} from './components/marketplace-unavailable';
 export { MarketChatScreen, type MarketChatScreenProps } from './components/market-chat-screen';
 export {
   MarketListingScreen,

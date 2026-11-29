@@ -1,25 +1,14 @@
-import { router, useCanGoBack, useLocalSearchParams } from 'expo-router';
+import { router, useCanGoBack } from 'expo-router';
 
-import { appMarketApi, MarketOrderScreen } from '@/features/marketplace';
+import { MarketplaceUnavailable } from '@/features/marketplace';
 
 /**
  * Screen 18 · Marketplace · Order: the order form for `?listing=`, or the order `?order=` names.
- * A placed order replaces the form, so going back does not reopen a form already sent.
+ * A placed order replaces the form, so going back does not reopen a form already sent. Paused: the API no longer
+ * serves `/market/*`, so the route shows `MarketplaceUnavailable` (remaining-work-plan, task 1).
  */
 export default function MarketOrderRoute() {
   const canGoBack = useCanGoBack();
-  const { listing, order } = useLocalSearchParams<{ listing?: string; order?: string }>();
 
-  return (
-    <MarketOrderScreen
-      listingId={listing}
-      marketApi={appMarketApi}
-      onBack={canGoBack ? () => router.back() : undefined}
-      onMessageSeller={(id) =>
-        router.push({ pathname: '/marketplace-chat', params: { listing: id } })
-      }
-      onPlaced={(id) => router.replace({ pathname: '/marketplace-order', params: { order: id } })}
-      orderId={order}
-    />
-  );
+  return <MarketplaceUnavailable onBack={canGoBack ? () => router.back() : undefined} />;
 }

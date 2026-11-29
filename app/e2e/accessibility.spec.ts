@@ -326,21 +326,14 @@ test.describe('the zone screen’s wiring in the built web app', () => {
 });
 
 /**
- * The planned marketplace, end to end in the built app: the browse screen's search really narrows
- * the list, the card it leaves opens the listing, the listing reaches the seller's thread, and the
- * thread reaches the order it is about (frames 15–18).
+ * The marketplace while it is paused (remaining-work-plan, task 1): the API serves no `/market/*`,
+ * so the profile offers no way in, and each of the four routes — reachable only by a deep link now
+ * — draws the same unavailable message and asks the network for nothing.
  *
- * It is also where two of the marketplace's own rules are checked on a real page: the four screens
- * are **outside the app shell** (their frames draw no navigation bar), and the thread's composer
- * and the order's provider actions are drawn without claiming a role — nothing sends a message and
- * nothing holds a payment, so nothing may announce a control that cannot act.
+ * The four screens are still **outside the app shell**: their frames draw no navigation bar.
  */
 test.describe('the marketplace in the built web app', () => {
-  test('searches, opens the listing, and carries it through the thread to the order', async ({
-    page,
-  }) => {
-    // The marketplace needs an account: sign in against the faked service, then go in through
-    // the profile's own row.
+  test('offers no way in from the profile', async ({ page }) => {
     await fakeAccountService(page);
     await page.goto('/sign-in');
     await page.getByRole('textbox', { name: 'Email address' }).fill('aino@example.fi');
@@ -348,39 +341,32 @@ test.describe('the marketplace in the built web app', () => {
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(/\/discover$/);
     await page.getByRole('tab', { name: 'Profile' }).click();
-    await page.getByRole('button', { name: /^Berry marketplace/ }).click();
 
-    await expect(page).toHaveURL(/\/marketplace$/);
-    await expect(page.getByText('Fresh bilberries')).toBeVisible();
-    await expect(page.getByText('Wild lingonberries')).toBeVisible();
-
-    await page.getByLabel('Berries near Jyväskylä').fill('lingon');
-    await expect(page.getByText('Fresh bilberries')).toHaveCount(0);
-    await expect(page.getByText('Browse 1 local listing')).toBeVisible();
-    await expectTreeReadable(page, '/marketplace, with the search narrowed');
-    await page.getByLabel('Berries near Jyväskylä').fill('');
-
-    await page.getByRole('button', { name: 'Open Fresh bilberries' }).click();
-    await expect(page).toHaveURL(/\/marketplace-listing\?/);
-    await expect(page.getByText('Bilberry · 20 kg available')).toBeVisible();
-    await expectTreeReadable(page, '/marketplace-listing, opened from the card');
-
-    await page.getByRole('button', { name: 'Contact Matti L.' }).click();
-    await expect(page).toHaveURL(/\/marketplace-chat\?/);
-    await page.getByRole('textbox', { name: 'Write a message…' }).fill('Still available?');
-    await page.getByRole('button', { name: 'Send message' }).click();
-    await expect(page.getByText('Still available?')).toBeVisible();
-    await expectTreeReadable(page, '/marketplace-chat, after sending');
-
-    await page.getByRole('button', { name: 'Order berries' }).click();
-    await expect(page).toHaveURL(/\/marketplace-order\?/);
-    await page.getByRole('textbox', { name: 'How many kilograms?' }).fill('2');
-    await page.getByRole('button', { name: 'Reserve berries' }).click();
-
-    await expect(page.getByText('Reserved · waiting for the seller')).toBeVisible();
-    await expect(page.getByTestId('market-order-total')).toHaveText('€16');
-    await expectTreeReadable(page, '/marketplace-order, after reserving');
+    await expect(page.getByRole('button', { name: /^Offline maps & sync/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Berry marketplace/ })).toHaveCount(0);
   });
+
+  for (const path of [
+    '/marketplace',
+    '/marketplace-listing',
+    '/marketplace-chat',
+    '/marketplace-order',
+  ]) {
+    test(`${path} says the marketplace is unavailable and asks the API for nothing`, async ({
+      page,
+    }) => {
+      const marketCalls: string[] = [];
+      page.on('request', (request) => {
+        if (request.url().includes('/api/v1/market')) marketCalls.push(request.url());
+      });
+
+      await page.goto(path);
+
+      await expect(page.getByText('The marketplace isn’t available right now.')).toBeVisible();
+      await expectTreeReadable(page, `${path}, paused`);
+      expect(marketCalls).toEqual([]);
+    });
+  }
 
   test('draws no core navigation, which the marketplace frames do not draw', async ({ page }) => {
     await page.goto('/marketplace');
@@ -444,7 +430,7 @@ test.describe('the visit flow in the built web app', () => {
     // queue's own count.
     await page.goto('/privacy-settings');
     await expect(page.getByTestId('privacy-sync-row')).toContainText('1 queued');
-    await page.getByRole('button', { name: 'Offline maps & sync' }).click();
+    await page.getByRole('button', { name: /^Offline maps & sync/ }).click();
     await expect(page).toHaveURL(/\/downloads$/);
 
     await expectTreeReadable(page, '/downloads, reached from the settings row');

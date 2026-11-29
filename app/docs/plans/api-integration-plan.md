@@ -48,3 +48,7 @@ suite.
 10. Resolved without transmitting position: visit tracking selects the 20 nearest polygons locally
     from `GET /zones` and rebuilds the set after 2 km. It does not call `/zones/near`, because doing
     so would put the foreground fix in a request query and violate the app's no-live-coordinate rule.
+11. Paused: picky-server `b0273fa` removed the marketplace module, so `/market/*` is gone. The
+    Privacy settings row no longer offers the marketplace, and the four `marketplace*` routes show
+    a “not available” message instead of calling the API. The screens stay in
+    `features/marketplace` until the team decides where the marketplace is served from.

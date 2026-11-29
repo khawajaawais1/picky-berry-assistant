@@ -833,43 +833,45 @@ const SCREENS: readonly Screen[] = [
     ],
   },
   {
-    // No session: the listings cannot be read, and the screen offers to try again.
+    // Paused (remaining-work-plan, task 1): the API serves no `/market/*`, so every marketplace
+    // route draws the same unavailable message, and calls nothing.
     name: '15 · Marketplace · Browse',
     path: '/marketplace',
     anchor: 'market.eyebrow.browse',
     copy: [
       { what: 'the eyebrow', key: 'market.eyebrow.browse' },
       { what: 'the screen title', key: 'market.title.browse' },
-      { what: 'the read failure', key: 'market.readFailed', maxLines: 2 },
-      { what: 'the retry action', key: 'discover.map.retry' },
+      { what: 'the unavailable line', key: 'market.unavailable', maxLines: 2 },
     ],
   },
   {
     name: '16 · Marketplace · Listing detail',
     path: '/marketplace-listing',
-    anchor: 'market.eyebrow.listing',
+    anchor: 'market.eyebrow.browse',
     copy: [
-      { what: 'the eyebrow', key: 'market.eyebrow.listing' },
-      { what: 'the unknown-listing line', key: 'market.listing.unknown', maxLines: 2 },
+      { what: 'the eyebrow', key: 'market.eyebrow.browse' },
+      { what: 'the screen title', key: 'market.title.browse' },
+      { what: 'the unavailable line', key: 'market.unavailable', maxLines: 2 },
     ],
   },
   {
     name: '17 · Marketplace · Seller chat',
     path: '/marketplace-chat',
-    anchor: 'market.eyebrow.chat',
+    anchor: 'market.eyebrow.browse',
     copy: [
-      { what: 'the eyebrow', key: 'market.eyebrow.chat', maxLines: 2 },
-      { what: 'the unknown-listing line', key: 'market.listing.unknown', maxLines: 2 },
+      { what: 'the eyebrow', key: 'market.eyebrow.browse' },
+      { what: 'the screen title', key: 'market.title.browse' },
+      { what: 'the unavailable line', key: 'market.unavailable', maxLines: 2 },
     ],
   },
   {
     name: '18 · Marketplace · Order',
     path: '/marketplace-order',
-    anchor: 'market.eyebrow.order',
+    anchor: 'market.eyebrow.browse',
     copy: [
-      { what: 'the eyebrow', key: 'market.eyebrow.order' },
-      { what: 'the screen title', key: 'market.order.form.title' },
-      { what: 'the unknown-listing line', key: 'market.listing.unknown', maxLines: 2 },
+      { what: 'the eyebrow', key: 'market.eyebrow.browse' },
+      { what: 'the screen title', key: 'market.title.browse' },
+      { what: 'the unavailable line', key: 'market.unavailable', maxLines: 2 },
     ],
   },
   {

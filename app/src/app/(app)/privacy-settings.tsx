@@ -25,6 +25,10 @@ import { signOut } from '@/services/sign-out';
  * that failure and nothing navigates on it; when the call resolves, the user is back at the app's
  * front door — the welcome screen — because a signed-out app has no screen of its own yet
  * (PROJECT.md, known issue 23: there is still no sign-in screen).
+ *
+ * The berry marketplace row is not offered: the API no longer serves `/market/*`, and a row
+ * that opens a screen which can only fail is worse than no row (docs/plans/remaining-work-plan.md,
+ * task 1). The screen draws the row only when it is given `onOpenMarketplace`.
  */
 export default function PrivacySettingsRoute() {
   return (
@@ -32,7 +36,6 @@ export default function PrivacySettingsRoute() {
       accountApi={appAccountApi}
       onOpenAccountSecurity={() => router.push('/account-security')}
       onOpenLanguage={() => router.push('/language')}
-      onOpenMarketplace={() => router.push('/marketplace')}
       onOpenSavedSpots={() => router.push('/saved-spots')}
       onOpenSync={() => router.push('/downloads')}
       onOpenTermsPrivacy={() => router.push('/terms-privacy')}
