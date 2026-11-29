@@ -61,11 +61,10 @@ export function DailyChart({
               accessible
               key={day.date}
               style={
+                // A masked block reads as withheld data; an outline would read as a full bar.
                 bar.hidden
                   ? {
-                      backgroundColor: 'transparent',
-                      borderColor: colors.border,
-                      borderWidth: 1,
+                      backgroundColor: colors.accentMuted,
                       flex: 1,
                       height: CHART_HEIGHT,
                       marginHorizontal: 1,

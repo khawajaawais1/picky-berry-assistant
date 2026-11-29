@@ -44,7 +44,8 @@ describe('DailyChart', () => {
     );
 
     const hidden = screen.getByTestId('daily-bar-0');
-    expect(hidden).toHaveStyle({ height: 44, borderWidth: 1, backgroundColor: 'transparent' });
+    // A masked block, not an outline: a full-height outline would read as the tallest bar.
+    expect(hidden).toHaveStyle({ height: 44, backgroundColor: '#EAECFA' });
     expect(screen.getByLabelText('1 Nov: hidden')).toBeOnTheScreen();
     expect(screen.getByLabelText('2 Nov: 3 visits')).toBeOnTheScreen();
   });
