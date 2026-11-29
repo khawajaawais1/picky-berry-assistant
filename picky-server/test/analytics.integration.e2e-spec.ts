@@ -477,4 +477,25 @@ describe('Analytics API against PostGIS (integration)', () => {
       .set('Authorization', `Bearer ${pickerToken}`)
       .expect(422);
   });
+
+  it('serves zone figures for the 7, 30 and 90 day windows only', async () => {
+    const server = app.getHttpServer();
+    for (const days of [7, 30, 90]) {
+      const response = await request(server)
+        .get(`/api/v1/analytics/zones/${ZONE_ID}`)
+        .query({ days })
+        .set('Authorization', `Bearer ${pickerToken}`)
+        .expect(200);
+      expect((response.body as { window: { days: number } }).window.days).toBe(
+        days,
+      );
+    }
+    for (const days of [1, 29, 31, 91]) {
+      await request(server)
+        .get(`/api/v1/analytics/zones/${ZONE_ID}`)
+        .query({ days })
+        .set('Authorization', `Bearer ${pickerToken}`)
+        .expect(422);
+    }
+  });
 });
