@@ -179,8 +179,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Hide or restore a report
-         * @description Hiding adds the `admin_hidden` flag and removes the report from public reads, analytics and scoring until it is restored. Restoring removes that flag; other moderation flags are left untouched. This route does not change reporter trust. The change and its reason are written to the audit log, and score and analytics refreshes are queued when visibility changes. Read the trail with `GET /admin/audit?target_type=report&target_id={id}`.
+         * Hide, restore, confirm or reject a report
+         * @description `confirm` and `reject` are trust verdicts (ADR 0012): `confirm` raises the reporter's trust by 0.05, `reject` lowers it by 0.10 and hides the report. Both need a reason of at least 10 characters, judge a report once (`409 REPORT_ALREADY_JUDGED`) and refuse a report whose reporter was anonymised (`409 REPORT_HAS_NO_REPORTER`). They never change a rating. Hiding adds the `admin_hidden` flag and removes the report from public reads, analytics and scoring until it is restored. Restoring removes that flag; other moderation flags are left untouched. This route does not change reporter trust. The change and its reason are written to the audit log, and score and analytics refreshes are queued when visibility changes. Read the trail with `GET /admin/audit?target_type=report&target_id={id}`.
          */
         post: operations["setAdminReportVerdict"];
         delete?: never;
@@ -261,6 +261,26 @@ export interface paths {
          * @description Refuses to remove the caller's own admin role with `409 SELF_DEMOTION_NOT_ALLOWED`.
          */
         patch: operations["updateAdminUserRole"];
+        trace?: never;
+    };
+    "/admin/users/{id}/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set an account's trust
+         * @description Sets trust to a value from 0 to 1 (ADR 0012). The reason is required (at least 10 characters) and is written to the audit log with the value before and after. The zones the account recently reported in are queued for a score recompute. Setting the current value changes nothing.
+         */
+        patch: operations["updateAdminUserTrust"];
         trace?: never;
     };
     "/admin/analytics": {
@@ -508,7 +528,7 @@ export interface components {
         };
         AdminReportVerdictRequest: {
             /** @enum {string} */
-            verdict: "hide" | "restore";
+            verdict: "hide" | "restore" | "confirm" | "reject";
             /** @description Written to the audit log. */
             reason: string;
         };
@@ -521,6 +541,15 @@ export interface components {
             /** @description Recompute job, or null when visibility did not change. */
             job_id: number | null;
             deduplicated: boolean;
+            /**
+             * @description Present on trust verdicts only.
+             * @enum {string}
+             */
+            verdict?: "confirm" | "reject";
+            /** @description Present on trust verdicts only. */
+            trust_before?: number;
+            /** @description Present on trust verdicts only. */
+            trust_after?: number;
         };
         AdminUser: {
             /** Format: uuid */
@@ -1104,6 +1133,49 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Validation"];
+        };
+    };
+    updateAdminUserTrust: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+                "X-Admin-Production-Confirmation"?: components["parameters"]["ProductionConfirmation"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    trust: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new trust */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        trust: number;
+                        previous_trust: number;
+                        /** @description Score recomputes queued for the zones the account reported in. */
+                        recompute_jobs: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Validation"];
         };
     };

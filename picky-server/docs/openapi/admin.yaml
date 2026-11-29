@@ -325,8 +325,13 @@ paths:
     post:
       operationId: setAdminReportVerdict
       tags: [admin]
-      summary: Hide or restore a report
+      summary: Hide, restore, confirm or reject a report
       description: >-
+        `confirm` and `reject` are trust verdicts (ADR 0012): `confirm` raises the
+        reporter's trust by 0.05, `reject` lowers it by 0.10 and hides the report.
+        Both need a reason of at least 10 characters, judge a report once
+        (`409 REPORT_ALREADY_JUDGED`) and refuse a report whose reporter was
+        anonymised (`409 REPORT_HAS_NO_REPORTER`). They never change a rating.
         Hiding adds the `admin_hidden` flag and removes the report from public
         reads, analytics and scoring until it is restored. Restoring removes
         that flag; other moderation flags are left untouched. This route does
@@ -495,6 +500,53 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Validation' }
+  /admin/users/{id}/trust:
+    patch:
+      operationId: updateAdminUserTrust
+      tags: [admin]
+      summary: Set an account's trust
+      description: >-
+        Sets trust to a value from 0 to 1 (ADR 0012). The reason is required (at
+        least 10 characters) and is written to the audit log with the value
+        before and after. The zones the account recently reported in are queued
+        for a score recompute. Setting the current value changes nothing.
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - $ref: '#/components/parameters/ProductionConfirmation'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [trust, reason]
+              properties:
+                trust: { type: number, minimum: 0, maximum: 1 }
+                reason: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        '200':
+          description: The new trust
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, trust, previous_trust, recompute_jobs]
+                properties:
+                  id: { type: string, format: uuid }
+                  trust: { type: number }
+                  previous_trust: { type: number }
+                  recompute_jobs:
+                    type: integer
+                    description: Score recomputes queued for the zones the account reported in.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Validation' }
   /admin/analytics:
     get:
@@ -886,7 +938,7 @@ components:
       type: object
       required: [verdict, reason]
       properties:
-        verdict: { type: string, enum: [hide, restore] }
+        verdict: { type: string, enum: [hide, restore, confirm, reject] }
         reason:
           type: string
           minLength: 3
@@ -905,6 +957,12 @@ components:
           nullable: true
           description: Recompute job, or null when visibility did not change.
         deduplicated: { type: boolean }
+        verdict:
+          type: string
+          enum: [confirm, reject]
+          description: Present on trust verdicts only.
+        trust_before: { type: number, description: Present on trust verdicts only. }
+        trust_after: { type: number, description: Present on trust verdicts only. }
     AdminUser:
       type: object
       properties:
