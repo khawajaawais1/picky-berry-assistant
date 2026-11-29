@@ -6,7 +6,7 @@ import type { MyAnalytics } from '@/services/analytics';
 import { interpolate, useTranslation } from '@/services/i18n';
 
 import { formatAverageRating, formatStay } from '../domain/analytics-insights';
-import { AnalyticsMetric } from './analytics-metric';
+import { AnalyticsMetric, AnalyticsMetricRow } from './analytics-metric';
 import { DailyChart } from './daily-chart';
 import { speciesLabelKey } from './species-copy';
 
@@ -41,7 +41,7 @@ export function MyAnalyticsCard({ analytics }: MyAnalyticsCardProps) {
         </AppText>
       ) : (
         <>
-          <View className="w-full flex-row gap-gap">
+          <AnalyticsMetricRow>
             <AnalyticsMetric
               label={t('discover.analytics.metric.visits')}
               testID="my-analytics-visits"
@@ -52,8 +52,8 @@ export function MyAnalyticsCard({ analytics }: MyAnalyticsCardProps) {
               testID="my-analytics-stay"
               value={formatStay(visits.totalStayMin)}
             />
-          </View>
-          <View className="w-full flex-row gap-gap">
+          </AnalyticsMetricRow>
+          <AnalyticsMetricRow>
             <AnalyticsMetric
               label={t('discover.analytics.metric.median')}
               testID="my-analytics-median"
@@ -64,7 +64,7 @@ export function MyAnalyticsCard({ analytics }: MyAnalyticsCardProps) {
               testID="my-analytics-reports"
               value={String(reports.count)}
             />
-          </View>
+          </AnalyticsMetricRow>
 
           <DailyChart days={analytics.daily} />
 
