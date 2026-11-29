@@ -13,12 +13,12 @@ a `fix/<you>/…` task, not a note.
 | Need | Check |
 |------|-------|
 | Deployed API (Vercel) and admin console | `GET <api>/health` returns 200 |
-| ML service (Render, **free plan sleeps after ~15 min**) | Call it once and wait for it to wake, or the first photo or score will time out |
+| ML service (Render, **free plan sleeps after ~15 min**) | Call it once and wait for it to wake, or the first photo or score will time out. The `ml-keep-warm` workflow does this every 10 minutes once `ML_SERVICE_URL` is a repository secret |
 | Reasoning/push service (Render) | `GET <render>/health` returns 200 |
 | Supabase database with all `picky-server/migrations` applied | `npm run db:migrate` reports nothing to do |
 | **Pilot data**, not the 50-zone stub | `zones` has the pilot area; `zone_scores_current` has a row per zone and species |
 | A dedicated picker test account and an admin account | Never use real users |
-| Repository secrets for the scheduled workflows | `JOBS_API_BASE_URL`, `JOBS_RUN_TOKEN` (job drain); `BACKUP_*`, `AWS_*` (backup); `SMOKE_*` (smoke) |
+| Repository secrets for the scheduled workflows | `JOBS_API_BASE_URL`, `JOBS_RUN_TOKEN` (job drain); `BACKUP_*`, `AWS_*` (backup); `SMOKE_*` (smoke); `ML_SERVICE_URL` (keep-warm) |
 | Mail provider if you test password reset | `MAIL_MODE=resend`, `RESEND_API_KEY`, `MAIL_FROM`, and `APP_PUBLIC_URL` set to the API origin (it serves `/reset-password`, ADR 0011) |
 
 Automated checks to run first (each is read-only apart from signing in):
@@ -146,7 +146,7 @@ If all three run on demo day, every core feature is exercised.
   and scoring (20 s) fail on the first call.
 - **Job queue.** Without the `jobs-drain` workflow's secrets, queued recomputes wait for the
   daily 03:00 UTC cron.
-- **Zone analytics privacy.** Two leaks are documented in
+- **Zone analytics privacy.** One residual leak is documented in
   [backend-analytics-brief.md](../picky-server/docs/backend-analytics-brief.md) §4.4; do not read
   small-zone figures out loud as if they were anonymous.
 - **Password reset** works only when mail is configured and `APP_PUBLIC_URL` is the API origin; open the link on the phone that has the app.

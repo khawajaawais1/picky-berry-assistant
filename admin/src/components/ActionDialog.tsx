@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   CONSOLE_ENVIRONMENT,
   PRODUCTION_CONFIRMATION,
@@ -15,6 +15,9 @@ export function ActionDialog({
   reasonLabel = 'Reason',
   reasonHint = 'This is written to the audit log.',
   requireReason = true,
+  minReasonLength = 3,
+  extraValid = true,
+  children,
   destructive = false,
   environment = CONSOLE_ENVIRONMENT,
   tone = 'danger',
@@ -30,6 +33,12 @@ export function ActionDialog({
   reasonLabel?: string;
   reasonHint?: string;
   requireReason?: boolean;
+  /** Shortest reason accepted; the API's own minimum for the action. */
+  minReasonLength?: number;
+  /** False while the extra fields in `children` are not valid. */
+  extraValid?: boolean;
+  /** Extra fields the action needs, drawn above the reason. */
+  children?: ReactNode;
   destructive?: boolean;
   environment?: AppEnvironment;
   tone?: 'danger' | 'primary' | 'default';
@@ -95,7 +104,7 @@ export function ActionDialog({
 
   if (!open) return null;
 
-  const reasonReady = !requireReason || reason.trim().length >= 3;
+  const reasonReady = !requireReason || reason.trim().length >= minReasonLength;
   const confirmationReady =
     !needsProductionConfirmation ||
     confirmation.trim().toLowerCase() === PRODUCTION_CONFIRMATION;
@@ -144,6 +153,8 @@ export function ActionDialog({
           </div>
         ) : null}
 
+        {children}
+
         {requireReason ? (
           <Field label={reasonLabel} htmlFor={reasonId} hint={reasonHint}>
             <textarea
@@ -187,9 +198,15 @@ export function ActionDialog({
             Cancel
           </Button>
           <Button
-            variant={tone === 'danger' ? 'danger' : tone === 'primary' ? 'primary' : 'default'}
+            variant={
+              tone === 'danger'
+                ? 'danger'
+                : tone === 'primary'
+                  ? 'primary'
+                  : 'default'
+            }
             loading={busy}
-            disabled={!reasonReady || !confirmationReady}
+            disabled={!reasonReady || !confirmationReady || !extraValid}
             onClick={() =>
               onConfirm(
                 reason.trim(),

@@ -61,7 +61,9 @@ npm run build
 ```
 
 `npm test` runs the Vitest/Testing Library harness. `npm run verify:test` runs the node:test
-suite for the staging verification kit and the Vercel missing-previous-SHA regression guard.
+suite for the staging verification kit, the protected-admin bypass scoping regression, and the
+Vercel missing-previous-SHA regression guard. The browser regression needs Chromium; install it
+once locally with `npx playwright install chromium`.
 `npm run openapi:check` regenerates `src/api/schema.d.ts` from the server's `admin.yaml` and
 fails if the committed file differs; CI also runs it when either the admin app or the contract
 changes. `npm run build` writes a static bundle to `dist/`. `vercel.json` rewrites unknown paths
@@ -75,6 +77,8 @@ by `GET /health`. The environment is derived from the resolved API origin, not a
 loopback/private hosts are **Local**, staging/preview hosts are **Staging**, and any other deployed
 host is **Production**. The build SHA comes from `VITE_BUILD_SHA`, then the Vercel/GitHub commit
 SHA, then local git HEAD, injected by `vite.config.ts`. Vercel supplies its commit SHA automatically.
+The same build emits `version.json` with `build_sha`, `version` and `api_base_url`; the API base is
+the exact `__ADMIN_API_BASE__` value the client uses, not a separately maintained copy.
 
 Privileged mutations (report hide, role change, session revoke, job retry, analytics refresh,
 score recompute and mutating Feature lab requests) require typing `production` when the target is
@@ -149,16 +153,23 @@ Run this after a Vercel deployment:
 ```bash
 ADMIN_URL=https://<deployed-console> \
 API_HEALTH_URL=https://picky-berry-assistant.vercel.app/api/v1/health \
+EXPECTED_BUILD_SHA=$(git rev-parse HEAD) \
 VERCEL_AUTOMATION_BYPASS_SECRET=<bypass-secret> \
 npm run verify:deploy
 ```
 
 The bypass secret is only needed when Vercel Deployment Protection is enabled. Without it, the
 sign-in page redirects to Vercel SSO and the check reports that protection is active. The check
-verifies that `/sign-in` serves the built console, that the CSP and security headers from
-`vercel.json` are present, and that the API health response has `status=ok` and `db=ok`. It also
-executes the actual Vercel `ignoreCommand` with a missing previous SHA and expects exit `1`
-(build), then with an unchanged tree and expects exit `0` (skip). The same regression test also
+verifies that `/sign-in` serves the built console, that `/version.json` reports the expected
+commit and an `api_base_url` whose origin matches `API_HEALTH_URL`, that every
+script/stylesheet/image referenced by the sign-in page returns its expected content type, and
+that the CSP and security headers from `vercel.json` are present. It then loads
+the real sign-in form in Chromium, fails on CSP console violations, and proves an API health
+request from the admin origin passes CORS. Install the browser once locally with
+`npx playwright install chromium`.
+
+The check also executes the actual Vercel `ignoreCommand` with a missing previous SHA and expects
+exit `1` (build), then with an unchanged tree and expects exit `0` (skip). The same regression test
 builds a temporary depth-1 clone, as Vercel does, and covers an unset previous SHA and a root
 commit; it runs in `npm run verify:test`, so reverting to the raw `git diff` fails CI instead of
 failing a production deployment.

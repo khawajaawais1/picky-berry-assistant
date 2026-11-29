@@ -291,7 +291,7 @@ export function TrustBadge({ value }: { value: number }) {
   const tone: Tone = value >= 0.7 ? 'good' : value >= 0.5 ? 'neutral' : 'warn';
   return (
     <Badge tone={tone}>
-      <span title="Server-side trust score; read-only until feature 6.5">
+      <span title="Server-side trust score; an admin can set it from the account page">
         {value.toFixed(2)}
       </span>
     </Badge>

@@ -25,3 +25,9 @@ Local development uses `../docker-compose.dev.yml` (Postgres + MinIO), not this 
 * `backups/restore-test.sh` — restores the newest dump into `RESTORE_DATABASE_URL` and fails if `users` or `zones` is empty; refuses to run against the live `DATABASE_URL`.
 * `backups/test/run.sh` — behaviour tests with fake `pg_dump`, `aws`, `pg_restore` and `psql`; run with `bash deploy/backups/test/run.sh`.
 * Supabase's own daily backups (paid plans) are separate; this is the copy the team controls.
+
+## ml/ (keep the free ML service awake)
+
+* `ml/keep-warm.sh` — calls `GET $ML_SERVICE_URL/api/v1/ml/health` (retrying once) so Render's free plan does not sleep. A sleeping service makes the first photo analysis (60 s limit) or score (20 s) fail. Secrets: `ML_SERVICE_URL`, optional `ML_API_KEY`.
+* `ml/test/run.sh` — behaviour tests with a fake `curl`; run with `bash deploy/ml/test/run.sh`.
+* Run by [.github/workflows/ml-keep-warm.yml](../.github/workflows/ml-keep-warm.yml) every 10 minutes (a target, GitHub may delay it). It does nothing until the secrets exist.
