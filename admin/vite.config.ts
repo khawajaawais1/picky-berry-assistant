@@ -9,7 +9,11 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
  * to this target so the console never makes a cross-origin request.
  */
 function resolveApiBase(env: Record<string, string>): string {
-  return (env.VITE_API_BASE_URL?.trim() || '/api/v1').replace(/\/+$/, '');
+  const raw = (env.VITE_API_BASE_URL?.trim() || '/api/v1').replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(raw)) return raw;
+  const url = new URL(raw);
+  if (!url.pathname || url.pathname === '/') url.pathname = '/api/v1';
+  return url.href.replace(/\/+$/, '');
 }
 
 const SAME_ORIGIN_API_BASE = '/api/v1';
