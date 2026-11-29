@@ -19,7 +19,7 @@ a `fix/<you>/…` task, not a note.
 | **Pilot data**, not the 50-zone stub | `zones` has the pilot area; `zone_scores_current` has a row per zone and species |
 | A dedicated picker test account and an admin account | Never use real users |
 | Repository secrets for the scheduled workflows | `JOBS_API_BASE_URL`, `JOBS_RUN_TOKEN` (job drain); `BACKUP_*`, `AWS_*` (backup); `SMOKE_*` (smoke) |
-| Mail provider if you test password reset | `MAIL_MODE=resend`, `RESEND_API_KEY`, `MAIL_FROM`, and an `APP_PUBLIC_URL` the link can open |
+| Mail provider if you test password reset | `MAIL_MODE=resend`, `RESEND_API_KEY`, `MAIL_FROM`, and `APP_PUBLIC_URL` set to the API origin (it serves `/reset-password`, ADR 0011) |
 
 Automated checks to run first (each is read-only apart from signing in):
 
@@ -87,7 +87,8 @@ them with the feature's owner.
 |---|-------|-----|--------|
 | 1 | Agreeing reports raise a user's trust; outliers and flagged reports do not move scores | Seed several reports, run the drain, read the zone score | |
 | 2 | An admin-hidden report disappears from public reads, scores and analytics, and comes back on restore | Admin moderation page | |
-| 3 | Trust is read-only in the console (editing is deferred, ADR 0008 (`docs/decisions/`)) | Admin user detail | |
+| 3 | An admin sets a user's trust with a reason (≥10 chars); the audit row shows before and after; the zone score recomputes with the new weight (ADR 0012) | Admin user detail, `GET /admin/audit?action=user.trust` | |
+| 4 | `confirm` raises and `reject` lowers the reporter's trust by 0.05 / 0.10, `reject` hides the report, and a second verdict on the same report is refused | Admin moderation page | |
 
 ### 6.6 Yield prediction
 
@@ -148,7 +149,7 @@ If all three run on demo day, every core feature is exercised.
 - **Zone analytics privacy.** Two leaks are documented in
   [backend-analytics-brief.md](../picky-server/docs/backend-analytics-brief.md) §4.4; do not read
   small-zone figures out loud as if they were anonymous.
-- **Password reset** works only when mail is configured and the link has a destination.
+- **Password reset** works only when mail is configured and `APP_PUBLIC_URL` is the API origin; open the link on the phone that has the app.
 
 ## 4. Sign-off
 

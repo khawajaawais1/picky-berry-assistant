@@ -1,6 +1,6 @@
 # ADR 0008 – Defer the trust editor and trust-changing verdicts
 
-* **Status:** proposed · **Date:** 2026-11-29 · **Deciders:** Remon (team to confirm) · **Feature(s):** 6.5, E5
+* **Status:** superseded by [ADR 0012](0012-admin-trust-editor-and-verdicts.md) · was proposed · **Date:** 2026-11-29 · **Deciders:** Remon (team to confirm) · **Feature(s):** 6.5, E5
 
 ## Context
 Trust updates, fraud flags and consensus run automatically (6.5). Admins can hide or restore a

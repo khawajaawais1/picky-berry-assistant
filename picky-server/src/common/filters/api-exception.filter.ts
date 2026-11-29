@@ -17,6 +17,7 @@ type AuditedRequest = Omit<Request, 'body'> & {
     role?: unknown;
     zone_id?: unknown;
     verdict?: unknown;
+    trust?: unknown;
   };
 };
 
@@ -51,22 +52,29 @@ function failedAttemptOf(
   const jobMatch = path.match(/\/admin\/jobs\/([^/]+)\/retry/);
   const reportVerdictMatch = path.match(/\/admin\/reports\/([^/]+)\/verdict/);
   const isRoleChange = path.endsWith('/role');
+  const isTrustEdit = path.endsWith('/trust');
+  const isTrustVerdict =
+    body.verdict === 'confirm' || body.verdict === 'reject';
   const isRevoke = path.endsWith('/revoke-sessions');
   const isRetry = path.endsWith('/retry');
   const isRecompute = path.endsWith('/scores/recompute');
   const isReportVerdict = reportVerdictMatch !== null;
 
   const action = isReportVerdict
-    ? 'report.visibility'
-    : isRetry
-      ? 'job.retry'
-      : isRevoke
-        ? 'user.sessions_revoke'
-        : isRoleChange
-          ? 'user.role'
-          : isRecompute
-            ? 'scores.recompute'
-            : `admin.${method.toLowerCase()}`;
+    ? isTrustVerdict
+      ? 'report.verdict'
+      : 'report.visibility'
+    : isTrustEdit
+      ? 'user.trust'
+      : isRetry
+        ? 'job.retry'
+        : isRevoke
+          ? 'user.sessions_revoke'
+          : isRoleChange
+            ? 'user.role'
+            : isRecompute
+              ? 'scores.recompute'
+              : `admin.${method.toLowerCase()}`;
   const targetType = userMatch
     ? 'user'
     : jobMatch
@@ -92,6 +100,7 @@ function failedAttemptOf(
     code,
   };
   if (typeof body.verdict === 'string') detail.requested_verdict = body.verdict;
+  if (typeof body.trust === 'number') detail.requested_trust = body.trust;
   if (typeof body.role === 'string') detail.requested_role = body.role;
   if (typeof body.zone_id === 'string') detail.zone_id = body.zone_id;
 

@@ -16,6 +16,12 @@ import { ReportVerdict } from './dto/report-verdict.dto';
 import { todayInHelsinki } from '../common/dates';
 import { ReportsQueryDto } from './dto/reports-query.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
+import {
+  MIN_TRUST_REASON_LENGTH,
+  clampTrust,
+  trustAfterVerdict,
+  type TrustVerdict,
+} from './trust-policy';
 import { UsersQueryDto } from './dto/users-query.dto';
 import { ZoneSort, ZonesQueryDto } from './dto/zones-query.dto';
 import type { OperationsHealth } from './operations-health';
@@ -869,6 +875,17 @@ export class AdminService {
     ip: string | null = null,
     userAgent: string | null = null,
   ): Promise<Record<string, unknown>> {
+    if (verdict === 'confirm' || verdict === 'reject') {
+      return this.judgeReport(
+        reportId,
+        verdict,
+        reason,
+        actorId,
+        requestId,
+        ip,
+        userAgent,
+      );
+    }
     const client = await this.database.pool.connect();
     try {
       await client.query('BEGIN');
@@ -962,6 +979,248 @@ export class AdminService {
         admin_hidden: nextFlags.includes(ADMIN_HIDDEN_FLAG),
         job_id: job?.job_id ?? null,
         deduplicated: job?.deduplicated ?? false,
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /** Seeds a trust row at the neutral default, then reads it under a row lock. */
+  private async lockTrust(client: PoolClient, userId: string): Promise<number> {
+    await client.query(
+      `INSERT INTO user_trust (user_id, trust)
+       VALUES ($1, 0.5) ON CONFLICT (user_id) DO NOTHING`,
+      [userId],
+    );
+    const row = await client.query<{ trust: number }>(
+      'SELECT trust FROM user_trust WHERE user_id = $1 FOR UPDATE',
+      [userId],
+    );
+    return clampTrust(Number(row.rows[0]?.trust ?? 0.5));
+  }
+
+  private requireTrustReason(reason: string): string {
+    const trimmed = reason?.trim() ?? '';
+    if (trimmed.length < MIN_TRUST_REASON_LENGTH) {
+      throw new UnprocessableEntityException(
+        `A reason of at least ${MIN_TRUST_REASON_LENGTH} characters is required.`,
+      );
+    }
+    return trimmed;
+  }
+
+  /**
+   * A `confirm` or `reject` verdict (ADR 0012): moves the reporter's trust by a fixed amount and,
+   * for `reject`, hides the report. A report is judged once, and never edited.
+   */
+  private async judgeReport(
+    reportId: string,
+    verdict: TrustVerdict,
+    rawReason: string,
+    actorId: string,
+    requestId: string,
+    ip: string | null,
+    userAgent: string | null,
+  ): Promise<Record<string, unknown>> {
+    const reason = this.requireTrustReason(rawReason);
+    const client = await this.database.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const found = await client.query<{
+        id: string;
+        zone_id: string;
+        species: string;
+        user_id: string | null;
+        flags: string[];
+      }>(
+        `SELECT id, zone_id, species, user_id, flags
+         FROM reports WHERE id = $1 FOR UPDATE`,
+        [reportId],
+      );
+      const report = found.rows[0];
+      if (!report) throw new NotFoundException('Report not found.');
+      if (!report.user_id) {
+        throw new ConflictException({
+          error: 'REPORT_HAS_NO_REPORTER',
+          message: 'The reporter of this report was anonymised.',
+        });
+      }
+      const judged = await client.query(
+        `SELECT 1 AS one FROM audit_log
+         WHERE action = 'report.verdict' AND target_id = $1
+           AND outcome = 'success' LIMIT 1`,
+        [reportId],
+      );
+      if (judged.rows.length > 0) {
+        throw new ConflictException({
+          error: 'REPORT_ALREADY_JUDGED',
+          message: 'This report already has a verdict.',
+        });
+      }
+
+      const before = await this.lockTrust(client, report.user_id);
+      const after = trustAfterVerdict(before, verdict);
+      await client.query(
+        'UPDATE user_trust SET trust = $2, updated_at = now() WHERE user_id = $1',
+        [report.user_id, after],
+      );
+
+      const flags = report.flags ?? [];
+      let nextFlags = flags;
+      if (verdict === 'reject' && !flags.includes(ADMIN_HIDDEN_FLAG)) {
+        const updated = await client.query<{ flags: string[] }>(
+          `UPDATE reports SET flags = array_append(flags, $2::text)
+           WHERE id = $1 RETURNING flags`,
+          [reportId, ADMIN_HIDDEN_FLAG],
+        );
+        nextFlags = updated.rows[0]?.flags ?? [...flags, ADMIN_HIDDEN_FLAG];
+      }
+      const visibilityChanged =
+        (flags.length === 0) !== (nextFlags.length === 0);
+
+      const job = await this.jobs.enqueue(
+        'recompute_zone_score',
+        { zone_id: report.zone_id, species: report.species },
+        `recompute:${report.zone_id}:${report.species}`,
+        client,
+      );
+      if (visibilityChanged) {
+        await this.jobs.enqueue(
+          'refresh_analytics',
+          {},
+          'refresh_analytics',
+          client,
+        );
+      }
+
+      await this.recordAudit(
+        client,
+        actorId,
+        'report.verdict',
+        'report',
+        reportId,
+        {
+          verdict,
+          zone_id: report.zone_id,
+          species: report.species,
+          job_id: job.job_id,
+          deduplicated: job.deduplicated,
+        },
+        requestId,
+        {
+          before: { trust: before, hidden: flags.length > 0 },
+          after: { trust: after, hidden: nextFlags.length > 0 },
+          reason,
+          ip,
+          userAgent,
+        },
+      );
+      await client.query('COMMIT');
+      return {
+        id: report.id,
+        verdict,
+        trust_before: before,
+        trust_after: after,
+        flags: nextFlags,
+        hidden: nextFlags.length > 0,
+        admin_hidden: nextFlags.includes(ADMIN_HIDDEN_FLAG),
+        job_id: job.job_id,
+        deduplicated: job.deduplicated,
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Sets a user's trust by hand (ADR 0012). Audited with before and after, and the zones the user
+   * recently reported in are queued for a recompute, since scoring reads trust at that moment.
+   */
+  async setUserTrust(
+    userId: string,
+    trust: number,
+    rawReason: string,
+    actorId: string,
+    requestId: string,
+    ip: string | null = null,
+    userAgent: string | null = null,
+  ): Promise<Record<string, unknown>> {
+    const reason = this.requireTrustReason(rawReason);
+    const next = clampTrust(trust);
+    const client = await this.database.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const found = await client.query<{ id: string; email: string }>(
+        `SELECT id, email FROM users
+         WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
+        [userId],
+      );
+      const user = found.rows[0];
+      if (!user) throw new NotFoundException('Account not found.');
+
+      const before = await this.lockTrust(client, userId);
+      if (before === next) {
+        await client.query('COMMIT');
+        return {
+          id: userId,
+          trust: before,
+          previous_trust: before,
+          recompute_jobs: 0,
+        };
+      }
+
+      await client.query(
+        'UPDATE user_trust SET trust = $2, updated_at = now() WHERE user_id = $1',
+        [userId, next],
+      );
+      const pairs = await client.query<{ zone_id: string; species: string }>(
+        `SELECT DISTINCT zone_id, species FROM reports
+         WHERE user_id = $1 AND cardinality(flags) = 0
+           AND created_at >= now() - interval '60 days'
+         LIMIT 200`,
+        [userId],
+      );
+      for (const pair of pairs.rows) {
+        await this.jobs.enqueue(
+          'recompute_zone_score',
+          { zone_id: pair.zone_id, species: pair.species },
+          `recompute:${pair.zone_id}:${pair.species}`,
+          client,
+        );
+      }
+      await this.recordAudit(
+        client,
+        actorId,
+        'user.trust',
+        'user',
+        userId,
+        {
+          email: user.email,
+          from: before,
+          to: next,
+          recompute_jobs: pairs.rows.length,
+        },
+        requestId,
+        {
+          before: { trust: before },
+          after: { trust: next },
+          reason,
+          ip,
+          userAgent,
+        },
+      );
+      await client.query('COMMIT');
+      return {
+        id: userId,
+        trust: next,
+        previous_trust: before,
+        recompute_jobs: pairs.rows.length,
       };
     } catch (error) {
       await client.query('ROLLBACK');
