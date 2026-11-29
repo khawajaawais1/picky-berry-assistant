@@ -149,16 +149,22 @@ Run this after a Vercel deployment:
 ```bash
 ADMIN_URL=https://<deployed-console> \
 API_HEALTH_URL=https://picky-berry-assistant.vercel.app/api/v1/health \
+EXPECTED_BUILD_SHA=$(git rev-parse HEAD) \
 VERCEL_AUTOMATION_BYPASS_SECRET=<bypass-secret> \
 npm run verify:deploy
 ```
 
 The bypass secret is only needed when Vercel Deployment Protection is enabled. Without it, the
 sign-in page redirects to Vercel SSO and the check reports that protection is active. The check
-verifies that `/sign-in` serves the built console, that the CSP and security headers from
-`vercel.json` are present, and that the API health response has `status=ok` and `db=ok`. It also
-executes the actual Vercel `ignoreCommand` with a missing previous SHA and expects exit `1`
-(build), then with an unchanged tree and expects exit `0` (skip). The same regression test also
+verifies that `/sign-in` serves the built console, that `/version.json` reports the expected
+commit, that every script/stylesheet/image referenced by the sign-in page returns its expected
+content type, and that the CSP and security headers from `vercel.json` are present. It then loads
+the real sign-in form in Chromium, fails on CSP console violations, and proves an API health
+request from the admin origin passes CORS. Install the browser once locally with
+`npx playwright install chromium`.
+
+The check also executes the actual Vercel `ignoreCommand` with a missing previous SHA and expects
+exit `1` (build), then with an unchanged tree and expects exit `0` (skip). The same regression test
 builds a temporary depth-1 clone, as Vercel does, and covers an unset previous SHA and a root
 commit; it runs in `npm run verify:test`, so reverting to the raw `git diff` fails CI instead of
 failing a production deployment.
