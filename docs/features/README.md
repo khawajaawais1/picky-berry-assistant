@@ -37,7 +37,7 @@ deep dive is still the gate before the service behind a screen is built.
 | E2 | Video analysis & fraud checks | media pipeline + job queue; `reports.flags` | 4 | ⬜ |
 | E3 | Rewards, tiers, badge | trust + visit/report history stored | 4 | ⬜ |
 | E4 | Safety: route back & SOS | phone keeps the GPS track locally → offline route back | 4 | ⬜ |
-| E5 | Admin & verification tools | `admin` role, `/admin/*`, `audit_log` | 3–4 | 🟡 [v1 panel + admin API complete](E5-admin-tools.md); report hide/restore ✅, staging verification pending, trust/geometry/media intentionally out |
+| E5 | Admin & verification tools | `admin` role, `/admin/*`, `audit_log` | 3–4 | 🟡 [all in-scope work complete](E5-admin-tools.md); staging verification pending, trust/geometry/media intentionally out |
 
 ## Future developments — not in the course scope
 

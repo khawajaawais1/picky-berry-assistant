@@ -17,11 +17,11 @@ API contract: [`../picky-server/docs/openapi/admin.yaml`](../picky-server/docs/o
 | Zones | search by name/H3/id, filter by species, sort, open a zone |
 | Zone detail | scores with confidence and ripeness, 30-day history, stored explanation, species fit, reports, visits, jobs |
 | Queue | filter jobs, read payloads and errors, inspect worker/lease/heartbeat and stuck state, retry a finished job, optional live refresh |
-| Moderation | triage reports by rating, reporter trust, age, species and zone; hide or restore a report with an audited reason (visibility only, never trust) |
+| Moderation | triage reports by rating, reporter trust, age, species and zone; read each report's visibility history; hide or restore with an audited reason (visibility only, never trust) |
 | Accounts | search accounts, see trust and activity, change a role (audited), open an account |
 | Account detail | identity, trust, active sessions, reports, visits and audit; revoke sessions with a reason |
 | Feature lab | send any API request with the admin token, presets, recompute/retry actions |
-| Audit log | search every privileged mutation or refusal by actor, action, target, request id or outcome; inspect reason and before/after evidence |
+| Audit log | search every privileged mutation or refusal by actor, action, target, request id or outcome; inspect reason and before/after evidence; open a report target directly from its visibility history |
 
 ## Requirements
 
@@ -66,6 +66,19 @@ suite for the staging verification kit. `npm run openapi:check` regenerates
 CI also runs it when either the admin app or the contract changes. `npm run build` writes a
 static bundle to `dist/`. `vercel.json` rewrites unknown paths to `index.html`, so the
 client-side routes work on a static host.
+
+## Target environment and deploy provenance
+
+The shell shows the target environment next to the console build SHA and the API version returned
+by `GET /health`. The environment is derived from the resolved API origin, not a separate flag:
+loopback/private hosts are **Local**, staging/preview hosts are **Staging**, and any other deployed
+host is **Production**. The build SHA comes from `VITE_BUILD_SHA`, then the Vercel/GitHub commit
+SHA, then local git HEAD, injected by `vite.config.ts`. Vercel supplies its commit SHA automatically.
+
+Privileged mutations (report hide, role change, session revoke, job retry, analytics refresh,
+score recompute and mutating Feature lab requests) require typing `production` when the target is
+Production. Local and staging keep the existing confirmation (and the audit reason where the
+action requires one).
 
 The generated schema is committed. New endpoint types should alias it directly; the older
 hand-written interfaces remain because several response schemas are still
@@ -144,7 +157,8 @@ ever compiled into it.
   (ADR-010), and none is shown here.
 - **Audit.** Recompute, job retry, role changes and session revocation write `audit_log` in the
   same transaction, with reason, before/after state and outcome. The audit screen exposes the
-  request id and evidence, and filters by actor, action, outcome and request id. Rejected
+  request id and evidence, and filters by actor, action, target, outcome and request id. Report
+  visibility entries link back to the exact report in moderation. Rejected
   `403`/`409` privileged attempts are recorded by the API; the database trigger makes audit rows
   append-only.
 - **Static-host headers.** `vercel.json` sends a strict Content-Security-Policy (scripts, styles,
@@ -153,8 +167,9 @@ ever compiled into it.
   `nosniff`, `no-referrer`, HSTS and a deny-all Permissions-Policy. A host other than Vercel must
   send the same headers. The bundle has no inline scripts or styles, so the policy needs no
   `unsafe-inline`.
-- **Read-only by design.** Report verdicts and trust edits belong to features 6.5 and 6.3; the
-  panel labels them as unavailable rather than inventing a rule.
+- **Trust is read-only by design.** Report visibility is implemented and audited without writing
+  trust. Trust-changing verdicts and trust edits belong to features 6.5 and 6.3; the panel labels
+  them as unavailable rather than inventing a rule.
 
 ## Layout
 
