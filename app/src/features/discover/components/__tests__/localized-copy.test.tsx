@@ -108,6 +108,17 @@ describe('the discover screen on a Finnish device', () => {
     expect(screen.getByText('Mikään alue ei vastaa hakua')).toBeOnTheScreen();
   });
 
+  it('names the place in Finnish when the zone list is empty', async () => {
+    await render(<DiscoverScreen zoneSource={{ list: async () => [] }} />, {
+      wrapper: QueryProvider,
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Näytä alueluettelo' }));
+
+    expect(await screen.findByTestId('zone-list-status')).toHaveTextContent(
+      'Ei vielä pisteytettyjä alueita: Jyväskylä',
+    );
+  });
+
   it('reads the remaining berries in Finnish when a chip is turned off', async () => {
     await render(<DiscoverScreen zoneSource={testZoneSource} />, { wrapper: QueryProvider });
     await screen.findByText('Sato 70 / 100');
