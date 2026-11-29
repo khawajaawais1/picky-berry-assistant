@@ -467,6 +467,18 @@ export const fi: Record<TranslationKey, string> = {
   'discover.season.recorded.empty': 'Palvelu ei ole vielä tallentanut käyntejä.',
   'discover.season.recorded.loading': 'Kysytään vyöhykepalvelulta…',
   'discover.season.recorded.failed': 'Vyöhykepalvelu ei vastannut.',
+  'discover.analytics.title': 'Viimeiset {days} päivää',
+  'discover.analytics.metric.visits': 'Käynnit',
+  'discover.analytics.metric.stay': 'Aika alueilla',
+  'discover.analytics.metric.median': 'Käynnin mediaani',
+  'discover.analytics.metric.reports': 'Raportit',
+  'discover.analytics.topZones': 'Käydyimmät alueet',
+  'discover.analytics.zone.one': '{zone} · 1 käynti',
+  'discover.analytics.zone.many': '{zone} · {count} käyntiä',
+  'discover.analytics.bySpecies': 'Raporttisi marjoittain',
+  'discover.analytics.species.one': '{species} · 1 raportti · {rating}',
+  'discover.analytics.species.many': '{species} · {count} raporttia · {rating}',
+  'discover.analytics.empty': 'Ei käyntejä viimeisen {days} päivän aikana.',
   'discover.season.note':
     'Jonossa olevat raportit lähetetään, kun olet verkossa. Satotahti lasketaan vain punnituista raporteista.',
 

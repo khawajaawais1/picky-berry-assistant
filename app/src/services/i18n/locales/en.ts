@@ -504,6 +504,19 @@ export const en = {
   'discover.season.recorded.empty': 'The service has recorded no visits yet.',
   'discover.season.recorded.loading': 'Asking the zone service…',
   'discover.season.recorded.failed': 'The zone service could not answer.',
+  // The rolling analytics card (`GET /me/analytics`): the last N Helsinki days, not the season.
+  'discover.analytics.title': 'Last {days} days',
+  'discover.analytics.metric.visits': 'Visits',
+  'discover.analytics.metric.stay': 'Time in zones',
+  'discover.analytics.metric.median': 'Median stay',
+  'discover.analytics.metric.reports': 'Reports',
+  'discover.analytics.topZones': 'Most visited zones',
+  'discover.analytics.zone.one': '{zone} · 1 visit',
+  'discover.analytics.zone.many': '{zone} · {count} visits',
+  'discover.analytics.bySpecies': 'Your reports by berry',
+  'discover.analytics.species.one': '{species} · 1 report · {rating}',
+  'discover.analytics.species.many': '{species} · {count} reports · {rating}',
+  'discover.analytics.empty': 'No visits in the last {days} days.',
   'discover.season.note':
     'Queued reports are sent when you are online. Harvest rates use only reports with a recorded weight.',
   // Screen 13 · Account and offline · Downloads. The app's sync centre is the report queue, so the
