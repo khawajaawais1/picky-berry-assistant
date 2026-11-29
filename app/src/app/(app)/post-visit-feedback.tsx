@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { PostVisitFeedbackScreen } from '@/features/discover';
 import { clearLastFinalized, useVisitSession, type VisitSessionVisit } from '@/features/visits';
+import { appMediaApi, expoPhotoCapture, expoPhotoResizer } from '@/services/media';
 import { enqueueReport } from '@/services/report-queue';
 import { appReportsApi, flushReportQueue } from '@/services/reports';
 
@@ -38,6 +39,11 @@ export default function PostVisitFeedbackRoute() {
       onBack={() => {
         clearLastFinalized();
         router.replace('/discover');
+      }}
+      photos={{
+        capture: expoPhotoCapture,
+        mediaApi: appMediaApi,
+        resize: expoPhotoResizer,
       }}
       onSave={async (report) => {
         await enqueueReport(report);

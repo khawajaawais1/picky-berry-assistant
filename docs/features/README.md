@@ -22,7 +22,7 @@ deep dive is still the gate before the service behind a screen is built.
 | 6.1 | Accounts and roles (picker, admin; buyer reserved) | `accounts` | Login / register, consent | Hassan · Salman, Sabih | 1–2 | — | 🟡 app screens (stand-in session) · API ⬜ |
 | 6.2 | Live site map with yield score & confidence | `zones`, `prediction`, `ingest` | Map home, zone sheet, near me | Awais, Hassan, Salman, Remon · Asmer, Sabih | 1–2 | [6.2-live-site-map.md](6.2-live-site-map.md) | ✅ app (map-first, live location, API wired) · data 🟡 · API ✅ (endpoints + contracts) |
 | 6.3 | GPS visit detection (arrive / pick / leave) | `visits` | Active visit | Salman · Hassan | 2 | — | ✅ app tracker (foreground, outbox, API wired) · API ✅ |
-| 6.4 | Feedback (rating, amount, photo) | `feedback`, `media` | Feedback | Hassan · Salman, Sabih, Remon (YOLO) | 2 | — | 🟡 app feedback screen + device queue (no transport) · API ⬜ |
+| 6.4 | Feedback (rating, amount, photo) | `feedback`, `media` | Feedback | Hassan · Salman, Sabih, Remon (YOLO) | 2 | — | 🟡 app feedback + photo analysis (online only) · API ✅ reports/media · trust weighting 6.5 ⬜ |
 | 6.5 | Validation and trust weighting | `trust` | — (shows in scores) | Hassan · Remon | 2 | — | ⬜ |
 | 6.6 | Yield prediction (phenology baseline → XGBoost) | `prediction`, `ingest` | Zone sheet (why) | Remon · Awais | 2–3 | — | ⬜ |
 | 6.7 | Reasoning and explainable push alerts | `reasoning` | Alerts inbox | Asmer · Sabih (FCM), Hassan | 3 | [6.7-reasoning-push-alerts.md](6.7-reasoning-push-alerts.md) | ✅ backend deployed (Render) · DB migrated · 74 tests · FCM creds uploaded (Android) · app deep-link wired · iOS skipped |

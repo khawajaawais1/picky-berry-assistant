@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { randomUUID } from 'expo-crypto';
+import { newUuid } from '@/utils/uuid';
 
 /**
  * The queue of visit reports waiting to reach the server — frame 10's “Save report offline”.
@@ -193,17 +193,6 @@ export async function readReportQueue(): Promise<VisitReport[]> {
  * Appends a report to the queue and hands back the queue as it now stands. A write that
  * fails rejects: a screen must never tell the picker their report was kept when it wasn't.
  */
-/** A version-4 UUID: the platform's, or one built here where the platform gives none. */
-function newClientId(): string {
-  const platform = randomUUID();
-  if (typeof platform === 'string' && platform !== '') return platform;
-
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = Math.floor(Math.random() * 16);
-    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-  });
-}
-
 export async function enqueueReport(report: VisitReport): Promise<VisitReport[]> {
   validateReport(report);
 
@@ -217,7 +206,7 @@ export async function enqueueReport(report: VisitReport): Promise<VisitReport[]>
   } catch {
     const queued = [
       ...(await readReportQueue()),
-      { ...report, clientId: report.clientId ?? newClientId() },
+      { ...report, clientId: report.clientId ?? newUuid() },
     ];
     await AsyncStorage.setItem(REPORT_QUEUE_STORAGE_KEY, JSON.stringify(queued));
     return queued;
