@@ -25,6 +25,7 @@ import { AuditQueryDto } from './dto/audit-query.dto';
 import { JobsQueryDto } from './dto/jobs-query.dto';
 import { MapQueryDto } from './dto/map-query.dto';
 import { RecomputeDto } from './dto/recompute.dto';
+import { ReportVerdictDto } from './dto/report-verdict.dto';
 import { RetryJobDto } from './dto/retry-job.dto';
 import { ReportsQueryDto } from './dto/reports-query.dto';
 import { RevokeSessionsDto } from './dto/revoke-sessions.dto';
@@ -139,6 +140,28 @@ export class AdminController {
     @Query() query: ReportsQueryDto,
   ): Promise<Record<string, unknown>> {
     return this.admin.listReports(query);
+  }
+
+  @Post('reports/:id/verdict')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  setReportVerdict(
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 422 }))
+    reportId: string,
+    @Body() body: ReportVerdictDto,
+    @Req() request: AdminRequest,
+  ): Promise<Record<string, unknown>> {
+    const meta = requestMetaOf(request);
+    return this.admin.setReportVerdict(
+      reportId,
+      body.verdict,
+      body.reason,
+      request.user.id,
+      requestIdOf(request),
+      meta.ip,
+      meta.userAgent,
+    );
   }
 
   @Get('users')

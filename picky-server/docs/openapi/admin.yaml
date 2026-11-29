@@ -250,6 +250,12 @@ paths:
             schema: { type: integer, minimum: 1, maximum: 90 },
           }
         - {
+            name: visibility,
+            in: query,
+            description: Filter by moderation flags; all is the default,
+            schema: { type: string, enum: [all, visible, hidden], default: all },
+          }
+        - {
             name: sort,
             in: query,
             schema: { type: string, enum: [newest, oldest], default: newest },
@@ -273,6 +279,39 @@ paths:
                   total: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
+  /admin/reports/{id}/verdict:
+    post:
+      operationId: setAdminReportVerdict
+      tags: [admin]
+      summary: Hide or restore a report
+      description: >-
+        Hiding adds the `admin_hidden` flag and removes the report from public
+        reads, analytics and scoring until it is restored. Restoring removes
+        that flag; other moderation flags are left untouched. This route does
+        not change reporter trust. The change and its reason are written to
+        the audit log, and score and analytics refreshes are queued when
+        visibility changes.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminReportVerdictRequest' }
+      responses:
+        '200':
+          description: The report's new visibility
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminReportVerdictResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Validation' }
   /admin/users:
     get:
@@ -732,7 +771,40 @@ components:
         user_nickname: { type: string, nullable: true }
         user_deleted: { type: boolean }
         trust: { type: number }
+        flags:
+          type: array
+          items: { type: string }
+          description: Moderation flags; any flag excludes the report from public reads.
+        hidden:
+          type: boolean
+          description: True when at least one moderation flag is present.
+        admin_hidden:
+          type: boolean
+          description: True when an administrator hid the report.
         created_at: { type: string, format: date-time }
+    AdminReportVerdictRequest:
+      type: object
+      required: [verdict, reason]
+      properties:
+        verdict: { type: string, enum: [hide, restore] }
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Written to the audit log.
+    AdminReportVerdictResult:
+      type: object
+      required: [id, flags, hidden, admin_hidden, job_id, deduplicated]
+      properties:
+        id: { type: string, format: uuid }
+        flags: { type: array, items: { type: string } }
+        hidden: { type: boolean }
+        admin_hidden: { type: boolean }
+        job_id:
+          type: integer
+          nullable: true
+          description: Recompute job, or null when visibility did not change.
+        deduplicated: { type: boolean }
     AdminUser:
       type: object
       properties:

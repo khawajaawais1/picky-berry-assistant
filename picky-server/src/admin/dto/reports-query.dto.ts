@@ -54,4 +54,8 @@ export class ReportsQueryDto extends PaginationDto {
   @IsOptional()
   @IsIn(['newest', 'oldest'])
   sort: 'newest' | 'oldest' = 'newest';
+
+  @IsOptional()
+  @IsIn(['all', 'visible', 'hidden'])
+  visibility?: 'all' | 'visible' | 'hidden';
 }

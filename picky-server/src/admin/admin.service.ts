@@ -12,6 +12,7 @@ import { AnalyticsQueryDto } from './dto/analytics-query.dto';
 import { AuditQueryDto } from './dto/audit-query.dto';
 import { JobsQueryDto } from './dto/jobs-query.dto';
 import { RecomputeDto } from './dto/recompute.dto';
+import { ReportVerdict } from './dto/report-verdict.dto';
 import { todayInHelsinki } from '../common/dates';
 import { ReportsQueryDto } from './dto/reports-query.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
@@ -31,6 +32,7 @@ const ZONE_ORDER: Record<ZoneSort, string> = {
 
 const LEASE_FALLBACK_MS = 5 * 60 * 1000;
 const STUCK_AFTER_MS = 2 * 60 * 1000;
+const ADMIN_HIDDEN_FLAG = 'admin_hidden';
 
 interface ZoneOverviewRow extends QueryResultRow {
   zones_total: number;
@@ -132,6 +134,7 @@ interface ZoneReportRow extends QueryResultRow {
   user_nickname: string | null;
   user_deleted: boolean | null;
   trust: number;
+  flags: string[];
   created_at: Date;
 }
 
@@ -186,6 +189,7 @@ interface ReportRow extends QueryResultRow {
   user_nickname: string | null;
   user_deleted: boolean | null;
   trust: number;
+  flags: string[];
   created_at: Date;
 }
 
@@ -224,6 +228,7 @@ interface UserReportRow extends QueryResultRow {
   zone_h3: string;
   species: string;
   rating: number;
+  flags: string[];
   created_at: Date;
 }
 
@@ -756,7 +761,9 @@ export class AdminService {
         `SELECT r.id, r.species, r.rating, r.visit_id, r.user_id,
                 u.email AS user_email, u.nickname AS user_nickname,
                 (u.deleted_at IS NOT NULL) AS user_deleted,
-                COALESCE(t.trust, 0.5)::float8 AS trust, r.created_at
+                COALESCE(t.trust, 0.5)::float8 AS trust,
+                r.flags,
+                r.created_at
          FROM reports r
          LEFT JOIN users u ON u.id = r.user_id
          LEFT JOIN user_trust t ON t.user_id = r.user_id
@@ -821,6 +828,9 @@ export class AdminService {
         user_nickname: report.user_nickname,
         user_deleted: Boolean(report.user_deleted),
         trust: Number(report.trust),
+        flags: report.flags ?? [],
+        hidden: (report.flags ?? []).length > 0,
+        admin_hidden: (report.flags ?? []).includes(ADMIN_HIDDEN_FLAG),
         created_at: asIso(report.created_at),
       })),
       visits: visits.rows.map((visit) => ({
@@ -982,6 +992,10 @@ export class AdminService {
     const minRating = query.min_rating ?? null;
     const maxRating = query.max_rating ?? null;
     const maxTrust = query.max_trust ?? null;
+    const visibility =
+      query.visibility === 'visible' || query.visibility === 'hidden'
+        ? query.visibility
+        : null;
     const since = query.days
       ? new Date(Date.now() - query.days * 24 * 60 * 60 * 1000)
       : null;
@@ -992,7 +1006,10 @@ export class AdminService {
                       AND ($3::int IS NULL OR r.rating >= $3)
                       AND ($4::int IS NULL OR r.rating <= $4)
                       AND ($5::float8 IS NULL OR COALESCE(t.trust, 0.5) <= $5)
-                      AND ($6::timestamptz IS NULL OR r.created_at >= $6)`;
+                      AND ($6::timestamptz IS NULL OR r.created_at >= $6)
+                      AND ($7::text IS NULL
+                        OR ($7 = 'visible' AND cardinality(r.flags) = 0)
+                        OR ($7 = 'hidden' AND cardinality(r.flags) > 0))`;
     const filterParams = [
       species,
       zoneId,
@@ -1000,6 +1017,7 @@ export class AdminService {
       maxRating,
       maxTrust,
       since,
+      visibility,
     ];
 
     const [total, rows] = await Promise.all([
@@ -1015,14 +1033,16 @@ export class AdminService {
                 r.species, r.rating, r.user_id,
                 u.email AS user_email, u.nickname AS user_nickname,
                 (u.deleted_at IS NOT NULL) AS user_deleted,
-                COALESCE(t.trust, 0.5)::float8 AS trust, r.created_at
+                COALESCE(t.trust, 0.5)::float8 AS trust,
+                r.flags,
+                r.created_at
          FROM reports r
          JOIN zones z ON z.id = r.zone_id
          LEFT JOIN users u ON u.id = r.user_id
          LEFT JOIN user_trust t ON t.user_id = r.user_id
          ${filter}
          ORDER BY r.created_at ${order}
-         LIMIT $7 OFFSET $8`,
+         LIMIT $8 OFFSET $9`,
         [...filterParams, query.page_size, offset],
       ),
     ]);
@@ -1040,12 +1060,126 @@ export class AdminService {
         user_nickname: report.user_nickname,
         user_deleted: Boolean(report.user_deleted),
         trust: Number(report.trust),
+        flags: report.flags ?? [],
+        hidden: (report.flags ?? []).length > 0,
+        admin_hidden: (report.flags ?? []).includes(ADMIN_HIDDEN_FLAG),
         created_at: asIso(report.created_at),
       })),
       page: query.page,
       page_size: query.page_size,
       total: total.rows[0].total,
     };
+  }
+
+  async setReportVerdict(
+    reportId: string,
+    verdict: ReportVerdict,
+    reason: string,
+    actorId: string,
+    requestId: string,
+    ip: string | null = null,
+    userAgent: string | null = null,
+  ): Promise<Record<string, unknown>> {
+    const client = await this.database.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const found = await client.query<{
+        id: string;
+        zone_id: string;
+        species: string;
+        flags: string[];
+      }>(
+        'SELECT id, zone_id, species, flags FROM reports WHERE id = $1 FOR UPDATE',
+        [reportId],
+      );
+      const report = found.rows[0];
+      if (!report) throw new NotFoundException('Report not found.');
+
+      const flags = report.flags ?? [];
+      const isHidden = flags.includes(ADMIN_HIDDEN_FLAG);
+      if (verdict === 'hide' && isHidden) {
+        throw new ConflictException({
+          error: 'REPORT_ALREADY_HIDDEN',
+          message: 'This report is already hidden by an administrator.',
+        });
+      }
+      if (verdict === 'restore' && !isHidden) {
+        throw new ConflictException({
+          error: 'REPORT_NOT_HIDDEN',
+          message: 'This report is not hidden by an administrator.',
+        });
+      }
+
+      const updated = await client.query<{ flags: string[] }>(
+        `UPDATE reports
+         SET flags = CASE
+           WHEN $2::text = 'hide' THEN array_append(flags, $3::text)
+           ELSE array_remove(flags, $3::text)
+         END
+         WHERE id = $1
+         RETURNING flags`,
+        [reportId, verdict, ADMIN_HIDDEN_FLAG],
+      );
+      const nextFlags = updated.rows[0]?.flags ?? [];
+      const wasVisible = flags.length === 0;
+      const isVisible = nextFlags.length === 0;
+      const visibilityChanged = wasVisible !== isVisible;
+      const job = visibilityChanged
+        ? await this.jobs.enqueue(
+            'recompute_zone_score',
+            { zone_id: report.zone_id, species: report.species },
+            `recompute:${report.zone_id}:${report.species}`,
+            client,
+          )
+        : null;
+      const analyticsJob = visibilityChanged
+        ? await this.jobs.enqueue(
+            'refresh_analytics',
+            {},
+            'refresh_analytics',
+            client,
+          )
+        : null;
+
+      await this.recordAudit(
+        client,
+        actorId,
+        'report.visibility',
+        'report',
+        reportId,
+        {
+          verdict,
+          zone_id: report.zone_id,
+          species: report.species,
+          job_id: job?.job_id ?? null,
+          deduplicated: job?.deduplicated ?? false,
+          analytics_job_id: analyticsJob?.job_id ?? null,
+          analytics_deduplicated: analyticsJob?.deduplicated ?? false,
+        },
+        requestId,
+        {
+          before: { flags, hidden: flags.length > 0 },
+          after: { flags: nextFlags, hidden: nextFlags.length > 0 },
+          reason,
+          ip,
+          userAgent,
+        },
+      );
+      await client.query('COMMIT');
+      return {
+        id: report.id,
+        flags: nextFlags,
+        hidden: nextFlags.length > 0,
+        admin_hidden: nextFlags.includes(ADMIN_HIDDEN_FLAG),
+        job_id: job?.job_id ?? null,
+        deduplicated: job?.deduplicated ?? false,
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async listUsers(query: UsersQueryDto): Promise<Record<string, unknown>> {
@@ -1128,7 +1262,8 @@ export class AdminService {
       ),
       this.database.pool.query<UserReportRow>(
         `SELECT r.id, r.zone_id, z.name AS zone_name, z.h3 AS zone_h3,
-                r.species, r.rating, r.created_at
+                r.species, r.rating, r.flags,
+                r.created_at
          FROM reports r JOIN zones z ON z.id = r.zone_id
          WHERE r.user_id = $1
          ORDER BY r.created_at DESC LIMIT 20`,
@@ -1183,6 +1318,9 @@ export class AdminService {
         zone_h3: report.zone_h3,
         species: report.species,
         rating: Number(report.rating),
+        flags: report.flags ?? [],
+        hidden: (report.flags ?? []).length > 0,
+        admin_hidden: (report.flags ?? []).includes(ADMIN_HIDDEN_FLAG),
         created_at: asIso(report.created_at),
       })),
       visits: visits.rows.map((visit) => ({

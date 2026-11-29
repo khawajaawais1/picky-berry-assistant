@@ -149,6 +149,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/reports/{id}/verdict": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide or restore a report
+         * @description Hiding adds the `admin_hidden` flag and removes the report from public reads, analytics and scoring until it is restored. Restoring removes that flag; other moderation flags are left untouched. This route does not change reporter trust. The change and its reason are written to the audit log, and score and analytics refreshes are queued when visibility changes.
+         */
+        post: operations["setAdminReportVerdict"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users": {
         parameters: {
             query?: never;
@@ -435,8 +455,30 @@ export interface components {
             user_nickname?: string | null;
             user_deleted?: boolean;
             trust?: number;
+            /** @description Moderation flags; any flag excludes the report from public reads. */
+            flags?: string[];
+            /** @description True when at least one moderation flag is present. */
+            hidden?: boolean;
+            /** @description True when an administrator hid the report. */
+            admin_hidden?: boolean;
             /** Format: date-time */
             created_at?: string;
+        };
+        AdminReportVerdictRequest: {
+            /** @enum {string} */
+            verdict: "hide" | "restore";
+            /** @description Written to the audit log. */
+            reason: string;
+        };
+        AdminReportVerdictResult: {
+            /** Format: uuid */
+            id: string;
+            flags: string[];
+            hidden: boolean;
+            admin_hidden: boolean;
+            /** @description Recompute job, or null when visibility did not change. */
+            job_id: number | null;
+            deduplicated: boolean;
         };
         AdminUser: {
             /** Format: uuid */
@@ -778,6 +820,8 @@ export interface operations {
                 max_trust?: number;
                 /** @description Only reports created in the last N days */
                 days?: number;
+                /** @description Filter by moderation flags; all is the default */
+                visibility?: "all" | "visible" | "hidden";
                 sort?: "newest" | "oldest";
                 page?: components["parameters"]["Page"];
                 page_size?: components["parameters"]["PageSize"];
@@ -804,6 +848,37 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Validation"];
+        };
+    };
+    setAdminReportVerdict: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminReportVerdictRequest"];
+            };
+        };
+        responses: {
+            /** @description The report's new visibility */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportVerdictResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Validation"];
         };
     };

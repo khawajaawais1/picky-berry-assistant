@@ -71,7 +71,9 @@ Mobile expects: 2xx → recorded (even if body unreadable); 409/422 → refused;
 ### 2.3 Trust (feature 6.5)
 - Implemented: `user_trust`, trust updates from report processing, fraud flags and consensus
   weighting. App reads trust indirectly via `trust: 'trusted'|'unverified'` on zone reports.
-- Still pending: admin report verdicts and the trust-rule editor (E5 phase 8).
+- Implemented: admin report visibility (hide/restore the `admin_hidden` flag, audited; public
+  reads, analytics and scoring exclude it). Trust itself is not changed by that action.
+- Still pending: trust-changing report verdicts and the trust-rule editor (E5 phase 8b/6.5).
 
 ### 2.4 Yield prediction (feature 6.6)
 - Implemented: the nightly score pass (03:00 UTC) calls the ML service and writes
