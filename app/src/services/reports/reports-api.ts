@@ -192,7 +192,9 @@ export function createReportsApi({ client }: { client: ApiClient }): ReportsApi 
       };
       const result = await client.request({
         method: 'POST',
-        path: report.visitId ? `/visits/${encodeURIComponent(report.visitId)}/feedback` : '/reports',
+        path: report.visitId
+          ? `/visits/${encodeURIComponent(report.visitId)}/feedback`
+          : '/reports',
         body: report.visitId
           ? { submission_id: report.clientId, ratings: [rating] }
           : { submission_id: report.clientId, zone_id: report.zoneId, ratings: [rating] },
