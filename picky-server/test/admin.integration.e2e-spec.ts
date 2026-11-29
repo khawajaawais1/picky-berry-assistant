@@ -68,6 +68,24 @@ interface ReportVerdictResponse {
   deduplicated: boolean;
 }
 
+interface AuditEntryResponse {
+  id: number;
+  actor_id: string | null;
+  action: string;
+  target_type: string;
+  target_id: string | null;
+  reason: string | null;
+  before_data: Record<string, unknown> | null;
+  after_data: Record<string, unknown> | null;
+  detail: Record<string, unknown>;
+  outcome: 'success' | 'failure';
+}
+
+interface AuditListResponse {
+  total: number;
+  entries: AuditEntryResponse[];
+}
+
 interface AnalyticsRefreshResponse {
   job_id: number;
   status: 'queued';
@@ -501,6 +519,21 @@ describe('Admin API against PostGIS (integration)', () => {
       .expect(200);
     expect((hiddenList.body as ModerationListResponse).reports).toHaveLength(1);
 
+    const linkedReport = await request(server)
+      .get('/api/v1/admin/reports')
+      .query({ report_id: fixtures.lowReportId })
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((linkedReport.body as ModerationListResponse).reports).toHaveLength(
+      1,
+    );
+    expect(
+      (linkedReport.body as ModerationListResponse).reports[0],
+    ).toMatchObject({
+      id: fixtures.lowReportId,
+      admin_hidden: true,
+    });
+
     const visibleList = await request(server)
       .get('/api/v1/admin/reports')
       .query({ species: 'bilberry', visibility: 'visible' })
@@ -601,6 +634,32 @@ describe('Admin API against PostGIS (integration)', () => {
     expect((afterRestore.body as ModerationListResponse).reports).toHaveLength(
       1,
     );
+
+    const history = await request(server)
+      .get('/api/v1/admin/audit')
+      .query({
+        target_type: 'report',
+        target_id: fixtures.lowReportId,
+        action: 'report.visibility',
+        page_size: 50,
+      })
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const historyBody = history.body as AuditListResponse;
+    expect(historyBody.total).toBe(3);
+    expect(historyBody.entries[0]).toMatchObject({
+      actor_id: fixtures.adminId,
+      action: 'report.visibility',
+      target_type: 'report',
+      target_id: fixtures.lowReportId,
+      reason: 'Second look confirmed the report.',
+      before_data: { flags: ['admin_hidden'], hidden: true },
+      after_data: { flags: [], hidden: false },
+      outcome: 'success',
+    });
+    expect(
+      historyBody.entries.some((entry) => entry.outcome === 'failure'),
+    ).toBe(true);
 
     const trust = await database.pool.query<{ trust: number }>(
       'SELECT trust FROM user_trust WHERE user_id = $1',

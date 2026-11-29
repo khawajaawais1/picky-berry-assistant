@@ -38,11 +38,29 @@ const operationsAlert: AuditEntry = {
   created_at: '2026-11-29T11:55:00.000Z',
 };
 
+const reportVisibility: AuditEntry = {
+  id: 18,
+  actor_id: '00000000-0000-4000-8000-000000000003',
+  actor_email: 'admin@picky.fi',
+  action: 'report.visibility',
+  target_type: 'report',
+  target_id: '10000000-0000-4000-8000-000000000001',
+  detail: { verdict: 'hide' },
+  request_id: 'hide-18',
+  reason: 'The photo shows the wrong species.',
+  before_data: { flags: [], hidden: false },
+  after_data: { flags: ['admin_hidden'], hidden: true },
+  outcome: 'success',
+  ip: null,
+  user_agent: null,
+  created_at: '2026-11-29T11:00:00.000Z',
+};
+
 const auditResponse: AuditResponse = {
-  entries: [operationsAlert],
+  entries: [reportVisibility, operationsAlert],
   page: 1,
   page_size: 25,
-  total: 1,
+  total: 2,
 };
 
 function mockAudit() {
@@ -54,9 +72,9 @@ function mockAudit() {
   }));
 }
 
-function renderPage() {
+function renderPage(initialEntries = ['/audit']) {
   return render(
-    <MemoryRouter initialEntries={['/audit']}>
+    <MemoryRouter initialEntries={initialEntries}>
       <ToastProvider>
         <AuditPage />
       </ToastProvider>
@@ -92,5 +110,50 @@ describe('AuditPage operations target filter', () => {
     expect(within(table).getByText('Rejected')).toBeInTheDocument();
     expect(within(table).getByText('Operations')).toBeInTheDocument();
     expect(within(table).getByText('coverage')).toBeInTheDocument();
+  });
+
+  it('offers reports, links the target back to moderation and shows visibility evidence', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const target = screen.getByLabelText('Target');
+    expect(
+      within(target).getByRole('option', { name: 'Reports' }),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(target, 'report');
+    expect(lastPath()).toContain('target_type=report');
+
+    const table = screen.getByRole('region', { name: 'Admin audit entries' });
+    const reportLink = within(table).getByRole('link', { name: 'Report' });
+    expect(reportLink).toHaveAttribute(
+      'href',
+      `/moderation?report_id=${reportVisibility.target_id}`,
+    );
+    expect(
+      within(table).getByText(/no flags.*admin_hidden/),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: `Inspect audit entry ${reportVisibility.id}`,
+      }),
+    );
+    expect(screen.getByText('Visibility change')).toBeInTheDocument();
+    expect(screen.getAllByText('admin@picky.fi').length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText('The photo shows the wrong species.').length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText('no flags')).toBeInTheDocument();
+    expect(screen.getAllByText('admin_hidden').length).toBeGreaterThan(0);
+  });
+
+  it('reads an exact target id from the audit deep link', () => {
+    renderPage([
+      `/audit?target_type=report&target_id=${reportVisibility.target_id}`,
+    ]);
+
+    expect(lastPath()).toContain('target_type=report');
+    expect(lastPath()).toContain(`target_id=${reportVisibility.target_id}`);
   });
 });

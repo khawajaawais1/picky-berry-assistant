@@ -21,6 +21,7 @@ describe('AdminService audit filters', () => {
       page_size: 25,
       q: 'user.role',
       target_type: 'user',
+      target_id: 'user-123',
       days: 30,
       actor: 'admin@example.com',
       action: 'user.role',
@@ -42,7 +43,8 @@ describe('AdminService audit filters', () => {
     expect(rowsSql).toContain('a.created_at >= $3');
     expect(rowsSql).toContain('u.email ILIKE');
     expect(rowsSql).toContain('a.outcome = $7');
-    expect(rowsSql).toContain('LIMIT $8 OFFSET $9');
+    expect(rowsSql).toContain('a.target_id = $8');
+    expect(rowsSql).toContain('LIMIT $9 OFFSET $10');
     expect(rowsParams[0]).toBe('user.role');
     expect(rowsParams[1]).toBe('user');
     expect(rowsParams[2]).toEqual(expect.any(Date));
@@ -51,6 +53,7 @@ describe('AdminService audit filters', () => {
       'user.role',
       'req-123',
       'failure',
+      'user-123',
       25,
       25,
     ]);

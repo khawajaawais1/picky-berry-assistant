@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import type { Report, ReportsResponse, Species } from '../api/types';
 import { ActionDialog } from '../components/ActionDialog';
 import { Drawer } from '../components/Drawer';
+import { ReportVisibilityHistory } from '../components/ReportVisibilityHistory';
 import { VisibilityBadge } from '../components/VisibilityBadge';
 import {
   Badge,
@@ -73,6 +74,8 @@ export function ModerationPage() {
       ? visibilityValue
       : '';
   const sort = searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest';
+  const linkedReportId = searchParams.get('report_id') ?? '';
+  const linkedReportValid = UUID.test(linkedReportId);
   const zoneFilter = zone.trim();
   const zoneValid = zoneFilter === '' || UUID.test(zoneFilter);
 
@@ -104,11 +107,27 @@ export function ModerationPage() {
   if (maxTrust) params.set('max_trust', maxTrust);
   if (days) params.set('days', days);
   if (visibilityFilter) params.set('visibility', visibilityFilter);
+  if (linkedReportValid) params.set('report_id', linkedReportId);
 
   const { data, error, loading, reload } = useApi<ReportsResponse>(
     `/admin/reports?${params.toString()}`,
   );
   const speciesList = useApi<{ species: Species[] }>('/species');
+
+  useEffect(() => {
+    if (!linkedReportValid || !data) return;
+    const linked = data.reports.find((report) => report.id === linkedReportId);
+    if (linked) setSelected(linked);
+  }, [data, linkedReportId, linkedReportValid]);
+
+  const closeDrawer = () => {
+    setSelected(null);
+    if (linkedReportValid) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('report_id');
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   const submitVerdict = async (reason: string) => {
     if (!verdict) return;
@@ -132,7 +151,7 @@ export function ModerationPage() {
             : 'Report restored to public reads and scoring.',
       );
       setVerdict(null);
-      setSelected(null);
+      closeDrawer();
       reload();
     } catch (cause) {
       setVerdictError(errorMessage(cause));
@@ -147,6 +166,7 @@ export function ModerationPage() {
     maxTrust && 'trust',
     days && 'age',
     visibilityFilter && 'visibility',
+    linkedReportValid && 'linked report',
     zoneFilter && 'zone',
   ].filter(Boolean).length;
 
@@ -403,7 +423,7 @@ export function ModerationPage() {
             ? `${selected.zone_name ?? 'Unnamed zone'} · ${titleCase(selected.species)}`
             : undefined
         }
-        onClose={() => setSelected(null)}
+        onClose={closeDrawer}
       >
         {selected ? (
           <div className="stack">
@@ -470,6 +490,8 @@ export function ModerationPage() {
               </div>
             </Card>
 
+            <ReportVisibilityHistory reportId={selected.id} />
+
             <Card
               title="Decision"
               subtitle="Visibility action with an audit reason. Trust stays read-only."
@@ -519,6 +541,7 @@ export function ModerationPage() {
             : 'Why is this report being hidden?'
         }
         tone={verdict?.action === 'restore' ? 'primary' : 'danger'}
+        destructive={verdict?.action === 'hide'}
         busy={verdictBusy}
         error={verdictError}
         onClose={() => {

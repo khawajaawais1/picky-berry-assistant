@@ -180,7 +180,7 @@ export interface paths {
         put?: never;
         /**
          * Hide or restore a report
-         * @description Hiding adds the `admin_hidden` flag and removes the report from public reads, analytics and scoring until it is restored. Restoring removes that flag; other moderation flags are left untouched. This route does not change reporter trust. The change and its reason are written to the audit log, and score and analytics refreshes are queued when visibility changes.
+         * @description Hiding adds the `admin_hidden` flag and removes the report from public reads, analytics and scoring until it is restored. Restoring removes that flag; other moderation flags are left untouched. This route does not change reporter trust. The change and its reason are written to the audit log, and score and analytics refreshes are queued when visibility changes. Read the trail with `GET /admin/audit?target_type=report&target_id={id}`.
          */
         post: operations["setAdminReportVerdict"];
         delete?: never;
@@ -882,6 +882,8 @@ export interface operations {
             query?: {
                 species?: string;
                 zone_id?: string;
+                /** @description Return exactly this report, used by audit deep links */
+                report_id?: string;
                 min_rating?: number;
                 /** @description Triage upper bound on rating */
                 max_rating?: number;
@@ -1123,7 +1125,10 @@ export interface operations {
             query?: {
                 /** @description Action, actor email, target id or request id */
                 q?: string;
+                /** @description Exact target type, for example user, zone, job, report or operations */
                 target_type?: string;
+                /** @description Exact target id; use with target_type=report to read one report's visibility history */
+                target_id?: string;
                 /** @description Only entries created in the last N days */
                 days?: number;
                 /** @description Actor email contains */

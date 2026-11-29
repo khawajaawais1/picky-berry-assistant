@@ -775,6 +775,7 @@ export class AdminService {
   async listReports(query: ReportsQueryDto): Promise<Record<string, unknown>> {
     const species = (query.species ?? '').trim() || null;
     const zoneId = query.zone_id ?? null;
+    const reportId = query.report_id ?? null;
     const minRating = query.min_rating ?? null;
     const maxRating = query.max_rating ?? null;
     const maxTrust = query.max_trust ?? null;
@@ -795,7 +796,8 @@ export class AdminService {
                       AND ($6::timestamptz IS NULL OR r.created_at >= $6)
                       AND ($7::text IS NULL
                         OR ($7 = 'visible' AND cardinality(r.flags) = 0)
-                        OR ($7 = 'hidden' AND cardinality(r.flags) > 0))`;
+                        OR ($7 = 'hidden' AND cardinality(r.flags) > 0))
+                      AND ($8::uuid IS NULL OR r.id = $8)`;
     const filterParams = [
       species,
       zoneId,
@@ -804,6 +806,7 @@ export class AdminService {
       maxTrust,
       since,
       visibility,
+      reportId,
     ];
 
     const [total, rows] = await Promise.all([
@@ -828,7 +831,7 @@ export class AdminService {
          LEFT JOIN user_trust t ON t.user_id = r.user_id
          ${filter}
          ORDER BY r.created_at ${order}
-         LIMIT $8 OFFSET $9`,
+         LIMIT $9 OFFSET $10`,
         [...filterParams, query.page_size, offset],
       ),
     ]);
@@ -1381,6 +1384,7 @@ export class AdminService {
   async listAudit(query: AuditQueryDto): Promise<Record<string, unknown>> {
     const q = (query.q ?? '').trim();
     const targetType = query.target_type ?? null;
+    const targetId = (query.target_id ?? '').trim() || null;
     const actor = (query.actor ?? '').trim();
     const action = (query.action ?? '').trim();
     const auditRequestId = (query.request_id ?? '').trim();
@@ -1400,7 +1404,8 @@ export class AdminService {
                     AND ($4 = '' OR u.email ILIKE '%' || $4 || '%')
                     AND ($5 = '' OR a.action ILIKE '%' || $5 || '%')
                     AND ($6 = '' OR a.request_id::text ILIKE '%' || $6 || '%')
-                    AND ($7::text IS NULL OR a.outcome = $7)`;
+                    AND ($7::text IS NULL OR a.outcome = $7)
+                    AND ($8::text IS NULL OR a.target_id = $8)`;
     const filterParams = [
       q,
       targetType,
@@ -1409,6 +1414,7 @@ export class AdminService {
       action,
       auditRequestId,
       outcome,
+      targetId,
     ];
 
     const [total, rows] = await Promise.all([
@@ -1426,7 +1432,7 @@ export class AdminService {
          FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
          ${filter}
          ORDER BY a.created_at DESC
-         LIMIT $8 OFFSET $9`,
+         LIMIT $9 OFFSET $10`,
         [...filterParams, query.page_size, offset],
       ),
     ]);

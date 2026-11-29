@@ -23,6 +23,11 @@ export class AuditQueryDto extends PaginationDto {
   target_type?: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  target_id?: string;
+
+  @IsOptional()
   @Transform(({ value }) => parseNumericInput(value))
   @IsInt()
   @Min(1)
