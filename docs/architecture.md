@@ -4,6 +4,15 @@ Condensed from the **MVP Architecture & Tech Stack** doc
 (https://claude.ai/artifact/EnkBHuaL7DENBFutQMPEqw) — read that for the full design.
 Changes to it are recorded as ADRs in [decisions/](decisions/).
 
+> **Status update (2026-11-29).** This file was written for a Python/FastAPI design and its
+> tables below still describe that plan. The API that actually exists is **`picky-server/`**
+> (NestJS, PostgreSQL + PostGIS, 15 migrations, OpenAPI in `picky-server/docs/openapi/`): accounts
+> and roles, zones and scores, visits, reports with trust and prediction, media analysis, analytics,
+> a Postgres-backed job runner and the admin API. The Python `backend/` holds the deployed
+> `reasoning` and `push` modules plus the ingest wrapper. For per-feature status the source of
+> truth is [features/README.md](features/README.md). Rows below that say "Not built" or "no
+> backend code" refer to the original Python plan, not to the repository as a whole.
+
 ## Principles
 
 1. **Modular monolith** — one deployable, split into modules that own their tables and expose a `service.py`. Extract later only if real load demands it.
@@ -42,8 +51,8 @@ Status uses the same rule as the component table above, on the same date (2026-1
 at a named boundary — the app's session port, the committed zone stub, the device report queue, the
 hand-run `data/` CLI — so the rest of the system can be written and tested against it today (the
 project's stub convention, [CONTRIBUTING.md](../CONTRIBUTING.md) §2); **Planned** means only the
-design, this table and the folder layout name it. Nothing under `backend/app/` is Python yet — the
-module tree's only file is `ingest/README.md` — so no module is built. The `Key tables` column is
+design, this table and the folder layout name it. In the Python tree only `reasoning` and `push` hold code (the
+`ingest` module is a README); the other modules are implemented in `picky-server/` instead. The `Key tables` column is
 the design's list. The only tables it names that exist anywhere in the repository are `zones`, `zone_species`,
 `ingest_runs`, `weather_stations`, `weather_station_daily`, `zone_weather_weights` and `ndvi_obs`,
 as reference DDL in `data/sql/001_data_tables.sql`; every API-owned table, score table, alert table
