@@ -52,3 +52,6 @@ suite.
     Privacy settings row no longer offers the marketplace, and the four `marketplace*` routes show
     a “not available” message instead of calling the API. The screens stay in
     `features/marketplace` until the team decides where the marketplace is served from.
+12. Extended by [ADR-074](../adr/ADR-074-species-changes-and-the-verification-landing-page.md): a
+    species ships by an app change (code, both catalogue names, a test), the app never requests or
+    accepts a verification code, and real mail waits until the verification link has a destination.
