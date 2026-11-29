@@ -1,10 +1,6 @@
 import type { ApiClient, ApiRequest, ApiResult } from '@/services/api';
 
-import {
-  createAnalyticsApi,
-  parseMyAnalytics,
-  parseZoneAnalytics,
-} from '../analytics-api';
+import { createAnalyticsApi, parseMyAnalytics, parseZoneAnalytics } from '../analytics-api';
 
 function clientAnswering(result: ApiResult<unknown>) {
   const request = jest.fn(async (req: ApiRequest<unknown>): Promise<ApiResult<unknown>> => {
@@ -22,7 +18,18 @@ describe('parseMyAnalytics', () => {
     const body = {
       window: { days: 30, from: '2026-11-01', to: '2026-11-30', timezone: 'Europe/Helsinki' },
       visits: { count: 2, total_stay_min: 120, median_stay_min: 60, longest_stay_min: 90 },
-      zones_visited: { count: 1, top: [{ zone_id: 'z1', zone_name: 'Zone', visits: 2, median_stay_min: 60, last_visit_at: '2026-11-10T10:00:00.000Z' }] },
+      zones_visited: {
+        count: 1,
+        top: [
+          {
+            zone_id: 'z1',
+            zone_name: 'Zone',
+            visits: 2,
+            median_stay_min: 60,
+            last_visit_at: '2026-11-10T10:00:00.000Z',
+          },
+        ],
+      },
       reports: { count: 1, by_species: [{ species: 'bilberry', count: 1, avg_rating: 4 }] },
       daily: [{ date: '2026-11-10', visits: 1, stay_min: 60, reports: 1 }],
     };
@@ -49,7 +56,13 @@ describe('parseZoneAnalytics', () => {
       as_of: '2026-11-30T00:00:00.000Z',
       min_users: 3,
       visits: { suppressed: true },
-      reports: { suppressed: false, count: 5, reporters: 3, avg_rating: 4.2, by_species: [{ species: 'bilberry', count: 5, avg_rating: 4.2 }] },
+      reports: {
+        suppressed: false,
+        count: 5,
+        reporters: 3,
+        avg_rating: 4.2,
+        by_species: [{ species: 'bilberry', count: 5, avg_rating: 4.2 }],
+      },
       daily: [{ date: '2026-11-10', visits: null, reports: 2 }],
     };
     const parsed = parseZoneAnalytics(body);
