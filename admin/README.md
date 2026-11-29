@@ -61,7 +61,9 @@ npm run build
 ```
 
 `npm test` runs the Vitest/Testing Library harness. `npm run verify:test` runs the node:test
-suite for the staging verification kit and the Vercel missing-previous-SHA regression guard.
+suite for the staging verification kit, the protected-admin bypass scoping regression, and the
+Vercel missing-previous-SHA regression guard. The browser regression needs Chromium; install it
+once locally with `npx playwright install chromium`.
 `npm run openapi:check` regenerates `src/api/schema.d.ts` from the server's `admin.yaml` and
 fails if the committed file differs; CI also runs it when either the admin app or the contract
 changes. `npm run build` writes a static bundle to `dist/`. `vercel.json` rewrites unknown paths

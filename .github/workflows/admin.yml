@@ -48,6 +48,9 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Install Chromium for browser verification
+        run: npx playwright install --with-deps chromium
+
       - name: Verification kit tests
         run: npm run verify:test
 

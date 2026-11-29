@@ -16,12 +16,32 @@ function protectionHeaders(bypassSecret) {
   return headers;
 }
 
+function scopedProtectionHeaders(requestUrl, adminOrigin, bypassSecret) {
+  if (!bypassSecret || new URL(requestUrl).origin !== adminOrigin) return {};
+  return protectionHeaders(bypassSecret);
+}
+
 export async function assertBrowserSignIn({ adminUrl, apiHealthUrl, bypassSecret = null }) {
+  const adminOrigin = new URL(adminUrl).origin;
   const browser = await chromium.launch();
   try {
-    const context = await browser.newContext({
-      extraHTTPHeaders: protectionHeaders(bypassSecret),
-    });
+    const context = await browser.newContext();
+
+    // Never put the Vercel bypass credential on the API or third-party requests:
+    // an extra request header turns the CORS health fetch into a preflight and
+    // would expose the secret outside the protected admin origin.
+    if (bypassSecret) {
+      await context.route('**/*', (route) => {
+        const request = route.request();
+        const headers = scopedProtectionHeaders(request.url(), adminOrigin, bypassSecret);
+        return route.continue(
+          Object.keys(headers).length > 0
+            ? { headers: { ...request.headers(), ...headers } }
+            : undefined,
+        );
+      });
+    }
+
     const page = await context.newPage();
     const consoleErrors = [];
     const pageErrors = [];
