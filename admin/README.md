@@ -17,7 +17,7 @@ API contract: [`../picky-server/docs/openapi/admin.yaml`](../picky-server/docs/o
 | Zones | search by name/H3/id, filter by species, sort, open a zone |
 | Zone detail | scores with confidence and ripeness, 30-day history, stored explanation, species fit, reports, visits, jobs |
 | Queue | filter jobs, read payloads and errors, inspect worker/lease/heartbeat and stuck state, retry a finished job, optional live refresh |
-| Moderation | triage reports by rating, reporter trust, age, species and zone; read-only until feature 6.5 |
+| Moderation | triage reports by rating, reporter trust, age, species and zone; hide or restore a report with an audited reason (visibility only, never trust) |
 | Accounts | search accounts, see trust and activity, change a role (audited), open an account |
 | Account detail | identity, trust, active sessions, reports, visits and audit; revoke sessions with a reason |
 | Feature lab | send any API request with the admin token, presets, recompute/retry actions |
