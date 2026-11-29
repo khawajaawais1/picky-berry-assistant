@@ -20,3 +20,24 @@ export function formatStay(minutes: number | null): string {
 export function formatAverageRating(average: number | null, locale: Locale): string {
   return average === null ? '–' : `${formatDecimal(average, locale)} / 5`;
 }
+
+export type DailyBar = {
+  value: number | null;
+  height: number;
+  hidden: boolean;
+};
+
+/**
+ * Turns a window's day-by-day figures into bars: heights scaled to the
+ * window's maximum, with days hidden for privacy (`null`) marked hidden
+ * rather than drawn as zero.
+ */
+export function dailyBars(daily: readonly (number | null)[]): DailyBar[] {
+  const numeric = daily.map((value) => (value === null ? 0 : value));
+  const maximum = Math.max(0, ...numeric);
+  return daily.map((value) => ({
+    value,
+    hidden: value === null,
+    height: value === null || maximum === 0 ? 0 : (value as number) / maximum,
+  }));
+}
