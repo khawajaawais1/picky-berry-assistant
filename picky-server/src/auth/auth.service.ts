@@ -163,7 +163,7 @@ export class AuthService {
     );
     const verificationUrl = new URL('/verify-email', baseUrl);
     verificationUrl.searchParams.set('token', verificationToken);
-    this.mail.sendVerification(
+    await this.mail.sendVerification(
       account.id,
       account.email,
       verificationUrl.toString(),
@@ -340,7 +340,7 @@ export class AuthService {
       );
       const resetUrl = new URL('/reset-password', baseUrl);
       resetUrl.searchParams.set('token', resetToken);
-      this.mail.sendPasswordReset(
+      await this.mail.sendPasswordReset(
         account.id,
         account.email,
         resetUrl.toString(),

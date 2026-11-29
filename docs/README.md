@@ -7,6 +7,7 @@
 | [features/TEMPLATE.md](features/TEMPLATE.md) | Deep-dive template for each new core feature | — |
 | [features/6.2-live-site-map.md](features/6.2-live-site-map.md) | Feature 6.2 summary + link to its deep dive | Awais |
 | [architecture.md](architecture.md) | Condensed MVP architecture: modules, jobs, flows | Hassan |
+| [staging-verification.md](staging-verification.md) | Checklist and sign-off table for verifying every core feature on staging | Sayeem |
 | [sprints.md](sprints.md) | Sprints, first deliverables, course deadlines | Sayeem |
 | [builds.md](builds.md) | Build triggers: manual dispatch, Expo Go limits | Salman |
 | [releasing.md](releasing.md) | Release runbook: cutting a version, the release pipeline, store secrets | Salman |

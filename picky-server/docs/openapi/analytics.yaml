@@ -51,11 +51,13 @@ paths:
           schema: { type: string, format: uuid }
         - name: days
           in: query
-          description: Number of Helsinki calendar days, including today.
-          schema: { type: integer, minimum: 1, maximum: 90, default: 30 }
+          description: >-
+            Number of Helsinki calendar days, including today. Only 7, 30 and 90 are served, so
+            that two windows cannot be differenced down to a single day.
+          schema: { type: integer, enum: [7, 30, 90], default: 30 }
       responses:
         '200':
-          description: Live summary and a daily series from the last materialized-view refresh.
+          description: Live summary and a live daily series, both computed from the same filtered rows.
           headers:
             Cache-Control:
               schema: { type: string, const: 'private, max-age=300' }
@@ -163,6 +165,10 @@ components:
         visits: { $ref: '#/components/schemas/ZoneVisitStats' }
         reports: { $ref: '#/components/schemas/ZoneReportStats' }
         daily:
+          description: >-
+            One entry per day, computed live from the same rows as the summaries, and only
+            from the species that are shown. A day that only 1 to `min_users` - 1 people
+            contributed to is `null`, an empty day is 0.
           type: array
           items: { $ref: '#/components/schemas/ZoneDailyActivity' }
     ZoneVisitStats:

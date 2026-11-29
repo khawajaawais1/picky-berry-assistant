@@ -1,0 +1,43 @@
+name: jobs-drain
+
+# Vercel's cron calls the API once a day, so jobs queued by a new report (score recompute,
+# analytics refresh) would wait until the next 03:00 UTC. This drains the queue every 5 minutes.
+# GitHub may delay or skip scheduled runs under load, so treat 5 minutes as a target.
+# Secrets: JOBS_API_BASE_URL (ending in /api/v1) and JOBS_RUN_TOKEN (the API's token).
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+  pull_request:
+    paths: ["deploy/jobs/**", ".github/workflows/jobs-drain.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jobs-drain
+  cancel-in-progress: false
+
+jobs:
+  script-tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash deploy/jobs/test/run.sh
+
+  drain:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: deploy/jobs/drain.sh
+        env:
+          JOBS_API_BASE_URL: ${{ secrets.JOBS_API_BASE_URL }}
+          JOBS_RUN_TOKEN: ${{ secrets.JOBS_RUN_TOKEN }}

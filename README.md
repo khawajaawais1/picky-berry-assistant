@@ -18,22 +18,21 @@ Species: bilberry, lingonberry, cloudberry, crowberry · Final demo **17 Dec 202
 9 core features (MVP), 5 desired extras, 6 future developments.
 Full catalogue with owners, modules, sprints and status: **[docs/features/README.md](docs/features/README.md)**.
 
-Status names the layer, because the app is built ahead of the services: **app 🟡** means the
-screens exist and run on device records or the committed zone stub, while the API, model or
-pipeline behind them is still **⬜**. ✅ still means the feature's acceptance criteria pass on
-staging, which none does.
+Status names the layer: the **app** and the **API** (`picky-server/`) are both built, so a row
+shows each. ✅ means the feature's acceptance criteria pass on staging, which no core feature has
+yet; the full detail is in the [catalogue](docs/features/README.md) (updated 2026-11-29).
 
 | ID | Core feature | Sprint | Status |
 |----|-------------|--------|--------|
-| 6.1 | Accounts and roles | 1–2 | 🟡 app screens (stand-in session) · API ⬜ |
-| 6.2 | Live site map with yield score & confidence | 1–2 | 📝 deep dive · 🟡 app screens on the zone stub · data 🟡 · API ⬜ |
-| 6.3 | GPS visit detection | 2 | 🟡 app tracker + screen (no zone list, so no caller) · API ⬜ |
-| 6.4 | Feedback (rating + photo) | 2 | 🟡 app feedback screen + device queue (no transport) · API ⬜ |
-| 6.5 | Validation and trust weighting | 2 | ⬜ |
-| 6.6 | Yield prediction | 2–3 | ⬜ |
-| 6.7 | Reasoning and explainable push alerts | 3 | 🟡 app alerts screen (design sample) · API ⬜ |
-| 6.8 | Analytics | 3 | 🟡 app season screen (design sample) · API ⬜ |
-| 6.9 | Offline mode and privacy | 3 | 🟡 app privacy/offline screens, device records only · API ⬜ |
+| 6.1 | Accounts and roles | 1–2 | 🟡 app screens + API ✅ auth, roles, consent |
+| 6.2 | Live site map with yield score & confidence | 1–2 | ✅ app (map-first, API wired) · API ✅ · data 🟡 (50-zone stub; real backfill not run) |
+| 6.3 | GPS visit detection | 2 | ✅ app tracker (foreground, outbox) · API ✅ |
+| 6.4 | Feedback (rating + photo) | 2 | 🟡 app feedback + photo analysis (online only) · API ✅ reports/media |
+| 6.5 | Validation and trust weighting | 2 | 🟡 API ✅ trust updates, fraud flags, consensus · trust editor ⬜ |
+| 6.6 | Yield prediction | 2–3 | 🟡 API ✅ score pipeline + nightly job · staging/ML validation ⬜ |
+| 6.7 | Reasoning and explainable push alerts | 3 | ✅ backend deployed (Render) · Android FCM · iOS skipped |
+| 6.8 | Analytics | 3 | 🟡 app cards and chart · API ✅ |
+| 6.9 | Offline mode and privacy | 3 | 🟡 app screens + outbox · API ✅ export/delete + purge · backups ⬜ |
 
 Extras: E1 marketplace with escrow · E2 video analysis & fraud checks · E3 rewards · E4 safety route back & SOS · [E5 admin tools](docs/features/E5-admin-tools.md).
 
@@ -47,7 +46,8 @@ picky-berry-assistant/
 ├── docker-compose.dev.yml   ← local Postgres 17 + PostGIS + h3, MinIO
 ├── app/                     ← React Native (Expo) app                       — Salman (Prottoy)
 ├── admin/                   ← React admin console, feature E5 (web)         — Salman
-├── backend/                 ← FastAPI modular monolith, 10 modules           — Hassan (+ module co-owners)
+├── picky-server/            ← NestJS API: auth, zones, visits, reports, analytics, jobs, admin — Hassan
+├── backend/                 ← Python services: reasoning + push alerts, ingest wrapper          — Asmer · Awais
 │   └── app/modules/ingest/  ← daily ingest jobs, thin wrapper over data/     — Awais
 ├── data/                    ← data pipelines: zones, weather, NDVI, basemap  — Awais
 ├── ml/                      ← berry detector, zone scores, report rule       — Remon · Asmer · Sayeem
@@ -67,7 +67,9 @@ picky-berry-assistant/
 | `docker/` | 🟡 Postgres 17 + PostGIS + h3 image and dev compose defined; no CI build |
 | `ml/` | ✅ v1 models + `berry_ml` package + reference API, 24 tests — see [ml/API.md](ml/API.md) for wiring it into the backend |
 | `ontology/` | 🟡 v1 vocabulary + two SPARQL rules, loaded and validated by the backend's `reasoning` module (37 backend + ontology tests); no job or `alerts` table yet ([`ontology/README.md`](ontology/README.md)) |
-| `backend/`, `deploy/` | ⬜ Planned layout in each README; no code in any of them yet |
+| `picky-server/` | ✅ NestJS API with 15 migrations, unit and PostGIS e2e tests, OpenAPI contracts in `docs/openapi/` ([`picky-server/README.md`](picky-server/README.md)) |
+| `backend/` | ✅ Python `reasoning` and `push` modules, deployed on Render; `ingest` is a README only |
+| `deploy/` | ⬜ README only: no production compose, backup or restore test yet |
 
 Sprint plan and first deliverables (due 3 Nov): [docs/sprints.md](docs/sprints.md).
 
@@ -105,9 +107,11 @@ S3 bucket, rdflib ontology, YOLO/XGBoost models ← FMI, Sentinel-2, OSM/Protoma
 One EU VM, ≈ €485/yr. Details: [docs/architecture.md](docs/architecture.md) and the
 [MVP Architecture doc](https://claude.ai/artifact/EnkBHuaL7DENBFutQMPEqw).
 
-**That chain is the target design.** The app, the `data/` package, the `ml/` package and the
-ontology's v1 vocabulary exist today, but nothing serves the last three: the app runs on device
-records and the committed zone stub, and there is no API or bucket in the repository. [docs/architecture.md](docs/architecture.md) keeps the per-layer status.
+**That chain is the original target design.** What runs today: the Expo app → the NestJS API
+(`picky-server/`, on Vercel) → PostgreSQL + PostGIS, with the Python reasoning/push service on Render,
+the `ml/` models behind a service client, and the React admin console. The real pilot-data backfill,
+a production VM and the backup pipeline are not built. [docs/architecture.md](docs/architecture.md)
+keeps the per-layer status.
 
 ## Tech stack
 

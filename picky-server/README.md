@@ -242,3 +242,13 @@ project root should be `picky-server`.
 The k6 map load test is in `perf/zones.k6.js`. Set `API_BASE_URL`, `API_TOKEN`,
 `SPECIES_CODE`, `CENTER_LAT`, and `CENTER_LNG` from the configured pilot
 database, then run `k6 run perf/zones.k6.js`.
+
+## Smoke test of a deployed API
+
+```bash
+SMOKE_BASE_URL=https://<host>/api/v1 SMOKE_EMAIL=<test account> SMOKE_PASSWORD=<password> npm run smoke
+```
+
+Checks `/health`, login, `/zones` and `/me/analytics` and exits 1 on any failure. Use a dedicated
+picker account, never an admin. The `smoke` workflow runs the same command on demand from the
+Actions tab.

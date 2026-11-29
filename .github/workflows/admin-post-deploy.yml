@@ -1,0 +1,50 @@
+name: admin post-deploy smoke
+
+# Run this after a Vercel production deployment. Vercel does not create a
+# GitHub deployment event for this project, so the check is explicit rather
+# than pretending to be automatic.
+on:
+  workflow_dispatch:
+    inputs:
+      admin_url:
+        description: Deployed admin origin, without a path (for example https://admin.example.com)
+        required: true
+        type: string
+      api_health_url:
+        description: API health endpoint
+        required: false
+        default: https://picky-berry-assistant.vercel.app/api/v1/health
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: admin
+
+jobs:
+  smoke:
+    name: Sign-in, headers, API health and deploy regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Smoke the deployed console
+        env:
+          ADMIN_URL: ${{ inputs.admin_url }}
+          API_HEALTH_URL: ${{ inputs.api_health_url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: npm run verify:deploy

@@ -7,7 +7,6 @@ import { App } from 'supertest/types';
 import { configureApp } from '../src/configure-app';
 import { DbService } from '../src/db/db.service';
 import { JobsRunnerService } from '../src/jobs/jobs-runner.service';
-import { MlJobsService } from '../src/jobs/ml-jobs.service';
 import {
   ADMIN_ID,
   PICKER_ID,
@@ -372,9 +371,11 @@ describe('Analytics API against PostGIS (integration)', () => {
     const body = response.body as ZoneAnalyticsResponse;
 
     expect(body.visits).toEqual({ suppressed: true });
+    // The fixture's single lingonberry report is a hidden species, so it is
+    // left out of the total as well as the species list.
     expect(body.reports).toMatchObject({
       suppressed: false,
-      count: 4,
+      count: 3,
       reporters: 3,
       by_species: [{ species: 'bilberry', reports: 3 }],
     });
@@ -398,15 +399,11 @@ describe('Analytics API against PostGIS (integration)', () => {
     }
   });
 
-  it('serves live summaries before refreshed daily data, then advances the view marker', async () => {
+  it('serves the daily series live and only from the species that are shown', async () => {
     await database.pool.query('DELETE FROM reports');
     await database.pool.query('DELETE FROM visits');
     await database.pool.query(
       'REFRESH MATERIALIZED VIEW CONCURRENTLY mv_zone_daily',
-    );
-    await database.pool.query(
-      `UPDATE analytics_refresh SET refreshed_at = now() - interval '1 day'
-       WHERE name = 'mv_zone_daily'`,
     );
 
     const recent = new Date(Date.now() - 60 * 60 * 1000);
@@ -414,59 +411,35 @@ describe('Analytics API against PostGIS (integration)', () => {
       await insertVisit(userId, ZONE_ID, recent, 30);
       await insertReport(userId, 'bilberry', 4);
     }
+    // One person's report of a second species, and rows that are never counted.
+    await insertReport(PICKER_ID, 'lingonberry', 2);
     await insertVisit(null, ZONE_ID, recent, 60);
-    await insertReport(null, 'lingonberry', 1);
-    await insertReport(ADMIN_ID, 'lingonberry', 1, new Date(), [
-      'flagged_test',
-    ]);
+    await insertReport(null, 'bilberry', 1);
+    await insertReport(ADMIN_ID, 'bilberry', 1, new Date(), ['flagged_test']);
 
-    const before = await request(app.getHttpServer())
+    const response = await request(app.getHttpServer())
       .get(`/api/v1/analytics/zones/${ZONE_ID}`)
       .set('Authorization', `Bearer ${pickerToken}`)
       .expect(200);
-    const beforeBody = before.body as ZoneAnalyticsResponse;
-    expect(beforeBody.visits).toMatchObject({ count: 3 });
-    expect(beforeBody.reports).toMatchObject({ count: 3 });
-    expect(beforeBody.daily).toHaveLength(30);
-    expect(
-      beforeBody.daily.reduce(
-        (sum: number, row: { visits: number | null }) =>
-          sum + (row.visits ?? 0),
+    const body = response.body as ZoneAnalyticsResponse;
+    const sum = (field: 'visits' | 'reports') =>
+      body.daily.reduce(
+        (
+          total: number,
+          row: { visits: number | null; reports: number | null },
+        ) => total + (row[field] ?? 0),
         0,
-      ),
-    ).toBe(0);
-    expect(
-      beforeBody.daily.reduce(
-        (sum: number, row: { reports: number | null }) =>
-          sum + (row.reports ?? 0),
-        0,
-      ),
-    ).toBe(0);
+      );
 
-    await app.get(MlJobsService).handle('refresh_analytics', {});
-    const after = await request(app.getHttpServer())
-      .get(`/api/v1/analytics/zones/${ZONE_ID}`)
-      .set('Authorization', `Bearer ${pickerToken}`)
-      .expect(200);
-    const afterBody = after.body as ZoneAnalyticsResponse;
-
-    expect(new Date(afterBody.as_of).getTime()).toBeGreaterThan(
-      new Date(beforeBody.as_of).getTime(),
-    );
-    expect(
-      afterBody.daily.reduce(
-        (sum: number, row: { visits: number | null }) =>
-          sum + (row.visits ?? 0),
-        0,
-      ),
-    ).toBe(3);
-    expect(
-      afterBody.daily.reduce(
-        (sum: number, row: { reports: number | null }) =>
-          sum + (row.reports ?? 0),
-        0,
-      ),
-    ).toBe(3);
+    // The materialized view was refreshed before any of these rows existed, so a non-zero
+    // series proves the endpoint no longer reads it.
+    expect(body.visits).toMatchObject({ count: 3 });
+    expect(body.reports).toMatchObject({ count: 3 });
+    expect(body.daily).toHaveLength(30);
+    expect(sum('visits')).toBe(3);
+    // The lingonberry report is hidden, so it is in neither the total nor the series.
+    expect(sum('reports')).toBe(3);
+    expect(Date.now() - new Date(body.as_of).getTime()).toBeLessThan(60_000);
   });
 
   it('refreshes lazily when stale and does not enqueue when fresh', async () => {
@@ -503,5 +476,26 @@ describe('Analytics API against PostGIS (integration)', () => {
       .get('/api/v1/analytics/zones/not-a-uuid')
       .set('Authorization', `Bearer ${pickerToken}`)
       .expect(422);
+  });
+
+  it('serves zone figures for the 7, 30 and 90 day windows only', async () => {
+    const server = app.getHttpServer();
+    for (const days of [7, 30, 90]) {
+      const response = await request(server)
+        .get(`/api/v1/analytics/zones/${ZONE_ID}`)
+        .query({ days })
+        .set('Authorization', `Bearer ${pickerToken}`)
+        .expect(200);
+      expect((response.body as { window: { days: number } }).window.days).toBe(
+        days,
+      );
+    }
+    for (const days of [1, 29, 31, 91]) {
+      await request(server)
+        .get(`/api/v1/analytics/zones/${ZONE_ID}`)
+        .query({ days })
+        .set('Authorization', `Bearer ${pickerToken}`)
+        .expect(422);
+    }
   });
 });

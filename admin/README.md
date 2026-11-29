@@ -61,11 +61,12 @@ npm run build
 ```
 
 `npm test` runs the Vitest/Testing Library harness. `npm run verify:test` runs the node:test
-suite for the staging verification kit. `npm run openapi:check` regenerates
-`src/api/schema.d.ts` from the server's `admin.yaml` and fails if the committed file differs;
-CI also runs it when either the admin app or the contract changes. `npm run build` writes a
-static bundle to `dist/`. `vercel.json` rewrites unknown paths to `index.html`, so the
-client-side routes work on a static host.
+suite for the staging verification kit and the Vercel missing-previous-SHA regression guard.
+`npm run openapi:check` regenerates `src/api/schema.d.ts` from the server's `admin.yaml` and
+fails if the committed file differs; CI also runs it when either the admin app or the contract
+changes. `npm run build` writes a static bundle to `dist/`. `vercel.json` rewrites unknown paths
+to `index.html`, so the client-side routes work on a static host. `npm run verify:deploy` is the
+post-deploy check with the environment shown below.
 
 ## Target environment and deploy provenance
 
@@ -139,8 +140,32 @@ After a deploy, sign in and open **Operations** and **Map**. "API not reachable"
 `VITE_API_BASE_URL` or CORS is wrong; "not integrated with the API yet" means that API version
 lacks the endpoint (deploy the matching `picky-server`).
 
-`/api/*` is never rewritten to `index.html`, so a wrong API base fails visibly instead of
-returning the SPA's HTML.
+`/api/*` is never rewritten to `index.html`, so a wrong API base fails visibly instead of returning the SPA's HTML.
+
+### Post-deploy smoke
+
+Run this after a Vercel deployment:
+
+```bash
+ADMIN_URL=https://<deployed-console> \
+API_HEALTH_URL=https://picky-berry-assistant.vercel.app/api/v1/health \
+VERCEL_AUTOMATION_BYPASS_SECRET=<bypass-secret> \
+npm run verify:deploy
+```
+
+The bypass secret is only needed when Vercel Deployment Protection is enabled. Without it, the
+sign-in page redirects to Vercel SSO and the check reports that protection is active. The check
+verifies that `/sign-in` serves the built console, that the CSP and security headers from
+`vercel.json` are present, and that the API health response has `status=ok` and `db=ok`. It also
+executes the actual Vercel `ignoreCommand` with a missing previous SHA and expects exit `1`
+(build), then with an unchanged tree and expects exit `0` (skip). The same regression test also
+builds a temporary depth-1 clone, as Vercel does, and covers an unset previous SHA and a root
+commit; it runs in `npm run verify:test`, so reverting to the raw `git diff` fails CI instead of
+failing a production deployment.
+
+The `admin-post-deploy.yml` workflow runs the same command manually: **Actions → admin
+post-deploy smoke → Run workflow**. It is manual because Vercel does not create a GitHub
+deployment event for this project.
 
 ### Other static hosts
 
