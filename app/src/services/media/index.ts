@@ -5,6 +5,9 @@ import { createMediaApi, type MediaApi } from './media-api';
 
 export * from './media-api';
 export * from './prepare-photo';
+export * from './photo-capture';
+export * from './expo-photo-capture';
+export * from './expo-photo-resizer';
 
 /**
  * The app's one media client: photo analysis through the team API, authenticated by the session

@@ -96,6 +96,17 @@ describe('preparePhoto', () => {
     expect(await preparePhoto(SOURCE, empty)).toEqual({ ok: false, reason: 'unreadable' });
   });
 
+  it('refuses a size no saved file can have', async () => {
+    expect(await preparePhoto(SOURCE, resizerReturning(-1))).toEqual({
+      ok: false,
+      reason: 'unreadable',
+    });
+    expect(await preparePhoto(SOURCE, resizerReturning(Number.NaN))).toEqual({
+      ok: false,
+      reason: 'unreadable',
+    });
+  });
+
   it('refuses an unreadable source without asking the resizer', async () => {
     const resize = resizerReturning(512_000);
 

@@ -1,9 +1,9 @@
-import { randomUUID } from 'expo-crypto';
 import { useCallback, useRef, useState } from 'react';
 
 import type { ApiFailure } from '@/services/api';
 import type { MediaApi, PhotoAnalysis } from '@/services/media/media-api';
 import type { PreparedPhoto } from '@/services/media/prepare-photo';
+import { newUuid } from '@/utils/uuid';
 
 /**
  * Feature 6.4's photo hint: **one prepared photo per pick**, analysed by the API, and shown to
@@ -51,7 +51,7 @@ export type AnalyzePhotoOptions = {
   /** The report's submission id: `POST /media/analyze?submission_id=…`. */
   submissionId: string;
   mediaApi: Pick<MediaApi, 'analyze'>;
-  /** A fresh upload key per photo; `expo-crypto`'s UUID in the app, a counter in tests. */
+  /** A fresh upload key per photo; `newUuid` in the app, a counter in tests. */
   newPhotoId?: () => string;
 };
 
@@ -102,7 +102,7 @@ function failureFor(error: ApiFailure): PhotoAnalysisFailure {
 export function useAnalyzePhoto({
   submissionId,
   mediaApi,
-  newPhotoId = randomUUID,
+  newPhotoId = newUuid,
 }: AnalyzePhotoOptions): AnalyzePhoto {
   const [photos, setPhotos] = useState<readonly AnalyzedPhoto[]>([]);
   /**
