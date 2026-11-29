@@ -389,6 +389,15 @@ describe('DiscoverScreen', () => {
     expect(screen.getByTestId('zone-list-row-c')).toBeOnTheScreen();
   });
 
+  it('names the place when the list has no scored zones, as the map does', async () => {
+    await render(<DiscoverScreen zoneSource={sourceOf([])} />, { wrapper: QueryProvider });
+    await openList();
+
+    expect(await screen.findByTestId('zone-list-status')).toHaveTextContent(
+      'No scored zones around Jyväskylä yet',
+    );
+  });
+
   it('says the list failed rather than showing an empty world', async () => {
     const failing: ZoneSource = {
       list: async () => {
