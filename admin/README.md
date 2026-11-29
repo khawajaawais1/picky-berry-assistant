@@ -109,7 +109,8 @@ The console deploys to production **automatically when a change to `admin/` is m
   as production and every other branch as a preview;
 - `ignoreCommand`: the build is skipped when nothing under `admin/` changed since the last
   deployment (`VERCEL_GIT_PREVIOUS_SHA`), so a server-only or docs-only merge does not redeploy.
-  If that commit is not in Vercel's clone, the command errors and the build runs anyway.
+  If that commit is not in Vercel's clone, the command exits 1 so the build runs instead of
+  failing the deployment.
 
 One-time setup in the Vercel dashboard (needs someone who can install the Vercel GitHub app on
 `khawajaawais1/picky-berry-assistant`):
