@@ -277,8 +277,12 @@ describe('the reports API’s reads', () => {
       stayHours: 0,
       medianMinutes: null,
       harvestedKg: 0,
+      harvestedL: 0,
       kgPerHour: null,
-      harvestByReport: [{ reportId: 'r1', zoneName: null, kilograms: 1, recordedAt: 'x' }],
+      lPerHour: null,
+      harvestByReport: [
+        { reportId: 'r1', zoneName: null, kilograms: 1, litres: null, recordedAt: 'x' },
+      ],
     });
     expect(parseSeason({ harvest_by_report: [] })).toBeNull();
     expect(parseZoneReportPage({ reports: [] })).toBeNull();

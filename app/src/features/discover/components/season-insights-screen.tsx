@@ -207,7 +207,8 @@ function SeasonFigures({ season }: { season: Season }) {
   const { colors } = useAppTheme();
   const { locale, t } = useTranslation();
   const bars = season.harvestByReport.slice(-CHART_BARS);
-  const heights = barHeights(bars.map((bar) => bar.kilograms));
+  const barValues = bars.map((bar) => bar.litres ?? bar.kilograms ?? 0);
+  const heights = barHeights(barValues);
 
   return (
     <>
@@ -223,11 +224,23 @@ function SeasonFigures({ season }: { season: Season }) {
         <View className="w-full flex-row gap-gap">
           <SeasonMetric
             label={t('discover.season.metric.harvested')}
-            value={`${formatDecimal(season.harvestedKg, locale)} kg`}
+            value={
+              season.harvestedL > 0
+                ? `${formatDecimal(season.harvestedL, locale)} L`
+                : `${formatDecimal(season.harvestedKg, locale)} kg`
+            }
           />
           <SeasonMetric
             label={t('discover.season.metric.rate')}
-            value={season.kgPerHour === null ? '–' : formatDecimal(season.kgPerHour, locale)}
+            value={
+              season.harvestedL > 0
+                ? season.lPerHour === null
+                  ? '–'
+                  : formatDecimal(season.lPerHour, locale)
+                : season.kgPerHour === null
+                  ? '–'
+                  : formatDecimal(season.kgPerHour, locale)
+            }
           />
         </View>
 
@@ -278,7 +291,7 @@ function SeasonFigures({ season }: { season: Season }) {
                 date={formatShortDate(bar.recordedAt, locale)}
                 height={heights[index] ?? 0}
                 key={bar.reportId}
-                label={formatDecimal(bar.kilograms, locale)}
+                label={formatDecimal(bar.litres ?? bar.kilograms ?? 0, locale)}
                 testID={`season-bar-${index}`}
               />
             ))}

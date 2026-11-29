@@ -58,11 +58,14 @@ export type Season = {
   stayHours: number;
   medianMinutes: number | null;
   harvestedKg: number;
+  harvestedL: number;
   kgPerHour: number | null;
+  lPerHour: number | null;
   harvestByReport: {
     reportId: string;
     zoneName: string | null;
-    kilograms: number;
+    kilograms: number | null;
+    litres: number | null;
     recordedAt: string;
   }[];
 };
@@ -175,15 +178,18 @@ export function parseSeason(body: unknown): Season | null {
     stayHours: num(body.stay_hours) ?? 0,
     medianMinutes: num(body.median_minutes),
     harvestedKg: num(body.harvested_kg) ?? 0,
+    harvestedL: num(body.harvested_l) ?? 0,
     kgPerHour: num(body.kg_per_hour),
+    lPerHour: num(body.l_per_hour),
     harvestByReport: body.harvest_by_report.flatMap((entry) => {
       if (!isRecord(entry)) return [];
       const reportId = str(entry.report_id);
       const kilograms = num(entry.kilograms);
+      const litres = num(entry.litres);
       const recordedAt = str(entry.recorded_at);
-      return reportId && kilograms !== null && recordedAt
-        ? [{ reportId, zoneName: str(entry.zone_name), kilograms, recordedAt }]
-        : [];
+      if (!reportId || !recordedAt) return [];
+      if (kilograms === null && litres === null) return [];
+      return [{ reportId, zoneName: str(entry.zone_name), kilograms, litres, recordedAt }];
     }),
   };
 }

@@ -7,6 +7,7 @@ import {
   IsInt,
   IsNumber,
   IsOptional,
+  IsString,
   IsUUID,
   Max,
   Min,
@@ -40,6 +41,10 @@ export class FeedbackSubmissionDto {
   @ValidateNested({ each: true })
   @Type(() => FeedbackRatingDto)
   ratings!: FeedbackRatingDto[];
+
+  @IsOptional()
+  @IsString()
+  recorded_at?: string;
 }
 
 export class CreateZoneFeedbackDto extends FeedbackSubmissionDto {
