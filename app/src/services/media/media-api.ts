@@ -51,11 +51,7 @@ export function parsePhotoAnalysis(body: unknown): PhotoAnalysis | null {
   return { photoId, submissionId, counts, total, modelVersion };
 }
 
-export function createMediaApi({
-  baseUrl,
-  tokens,
-  fetchImpl = fetch,
-}: MediaApiOptions): MediaApi {
+export function createMediaApi({ baseUrl, tokens, fetchImpl = fetch }: MediaApiOptions): MediaApi {
   const root = `${baseUrl.replace(/\/+$/, '')}/api/v1`;
 
   return {
