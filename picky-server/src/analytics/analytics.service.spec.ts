@@ -10,6 +10,7 @@ interface ZoneFixture {
   reporters: number;
   reportCount: number;
   reportAvg: number;
+  shownReporters?: number;
   species: Array<{
     species: string;
     reports: number;
@@ -38,6 +39,11 @@ function buildService(fixture: ZoneFixture): AnalyticsService {
     }
     if (sql.includes('mv_zone_daily')) {
       return Promise.resolve({ rows: fixture.daily });
+    }
+    if (sql.includes('species = ANY')) {
+      return Promise.resolve({
+        rows: [{ reporters: fixture.shownReporters ?? fixture.reporters }],
+      });
     }
     if (sql.includes('GROUP BY species')) {
       return Promise.resolve({ rows: fixture.species });
@@ -91,6 +97,15 @@ describe('AnalyticsService.zone small-group protection', () => {
       visitCount: 8,
       reporters: 5,
       reportCount: 8,
+      species: [
+        {
+          species: 'bilberry',
+          reports: 8,
+          reporters: 5,
+          rating_sum: 32,
+          rating_count: 8,
+        },
+      ],
       daily: [
         {
           date: '2026-11-25',
@@ -208,5 +223,86 @@ describe('AnalyticsService.zone small-group protection', () => {
 
     expect(body.reports.count).toBe(10);
     expect(body.reports.avg_rating).toBe(3.4);
+  });
+
+  it('counts only the people who reported a shown species', async () => {
+    const service = buildService({
+      ...emptyFixture,
+      reporters: 4,
+      shownReporters: 3,
+      reportCount: 10,
+      reportAvg: 3.4,
+      species: [
+        {
+          species: 'bilberry',
+          reports: 6,
+          reporters: 3,
+          rating_sum: 24,
+          rating_count: 6,
+        },
+        {
+          species: 'lingonberry',
+          reports: 4,
+          reporters: 1,
+          rating_sum: 10,
+          rating_count: 4,
+        },
+      ],
+    });
+
+    const body = (await service.zone(ZONE_ID, 30)) as {
+      reports: { reporters: number };
+    };
+
+    expect(body.reports.reporters).toBe(3);
+  });
+
+  it('suppresses the report group when no species reaches the threshold', async () => {
+    const service = buildService({
+      ...emptyFixture,
+      reporters: 3,
+      reportCount: 3,
+      reportAvg: 4,
+      daily: [
+        {
+          date: '2026-11-26',
+          visits: 0,
+          reports: 3,
+          visitors: 0,
+          reporters: 3,
+        },
+      ],
+      species: [
+        {
+          species: 'bilberry',
+          reports: 1,
+          reporters: 1,
+          rating_sum: 4,
+          rating_count: 1,
+        },
+        {
+          species: 'lingonberry',
+          reports: 1,
+          reporters: 1,
+          rating_sum: 4,
+          rating_count: 1,
+        },
+        {
+          species: 'crowberry',
+          reports: 1,
+          reporters: 1,
+          rating_sum: 4,
+          rating_count: 1,
+        },
+      ],
+    });
+
+    const body = (await service.zone(ZONE_ID, 30)) as {
+      reports: unknown;
+      daily: Array<{ reports: number | null }>;
+    };
+
+    expect(body.reports).toEqual({ suppressed: true });
+    expect(body.daily.every((day) => day.reports === null)).toBe(true);
   });
 });

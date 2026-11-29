@@ -306,6 +306,24 @@ export class AnalyticsService {
       ),
     };
     const hiddenSpecies = species.rows.length < allSpecies.rows.length;
+    // If every species is below the minimum, nothing about reports may be shown.
+    const reportsShown = reportsVisible && species.rows.length > 0;
+    const shownReporters =
+      reportsShown && hiddenSpecies
+        ? await this.database.pool.query<{ reporters: number }>(
+            `SELECT count(DISTINCT user_id)::int AS reporters
+             FROM reports
+             WHERE zone_id = $1 AND cardinality(flags) = 0
+               AND user_id IS NOT NULL AND created_at >= $2 AND created_at < $3
+               AND species = ANY($4::text[])`,
+            [
+              zoneId,
+              bounds.start,
+              bounds.end,
+              species.rows.map((row) => row.species),
+            ],
+          )
+        : null;
     const shownReports = species.rows.reduce(
       (sum, row) => sum + asNumber(row.reports),
       0,
@@ -318,7 +336,7 @@ export class AnalyticsService {
       { total: 0, count: 0 },
     );
     const daily =
-      visitsVisible || reportsVisible
+      visitsVisible || reportsShown
         ? await this.database.pool.query<ZoneDailyRow>(
             `WITH calendar AS (
                SELECT generate_series($2::date, $3::date, interval '1 day')::date AS day
@@ -354,11 +372,13 @@ export class AnalyticsService {
             median_stay_min: nullableNumber(visitSummary.median_stay_min),
           }
         : { suppressed: true },
-      reports: reportsVisible
+      reports: reportsShown
         ? {
             suppressed: false,
             count: hiddenSpecies ? shownReports : asNumber(reportSummary.count),
-            reporters: asNumber(reportSummary.reporters),
+            reporters: shownReporters
+              ? asNumber(shownReporters.rows[0]?.reporters ?? 0)
+              : asNumber(reportSummary.reporters),
             avg_rating: hiddenSpecies
               ? average(shownRatings.total, shownRatings.count)
               : nullableNumber(reportSummary.avg_rating),
@@ -377,7 +397,7 @@ export class AnalyticsService {
         visits: visitsVisible
           ? dayCount(row.visits, row.visitors, minimumUsers)
           : null,
-        reports: reportsVisible
+        reports: reportsShown
           ? dayCount(row.reports, row.reporters, minimumUsers)
           : null,
       })),

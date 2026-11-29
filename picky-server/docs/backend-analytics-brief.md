@@ -187,7 +187,7 @@ A number is shown only if at least `ANALYTICS_MIN_USERS` (3) **different** peopl
 Three consequences of the same rule, all enforced in `AnalyticsService.zone`:
 
 - **Days.** A day that only one or two people contributed to is `null` in `daily` even when the window passes the threshold; an empty day stays `0`.
-- **Species.** A species with fewer than 3 reporters is left out of `by_species`, and `reports.count` and `reports.avg_rating` are then rebuilt from the species that are shown, so the hidden one cannot be found by subtraction.
+- **Species.** A species with fewer than 3 reporters is left out of `by_species`, and `reports.count` and `reports.avg_rating` are then rebuilt from the species that are shown, so the hidden one cannot be found by subtraction. `reports.reporters` likewise counts only people who reported a shown species, and if no species reaches the threshold the whole `reports` group is `{ "suppressed": true }`.
 - **Known limit.** Two requests for windows that differ by one day (`days=29` and `days=30`) still reveal that day's total. Closing that needs a minimum window length or fixed windows, which this endpoint does not impose.
 
 ---
