@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type {
   EnqueueResult,
   JobsResponse,
@@ -122,11 +122,11 @@ export function OperationsPage() {
   // The API runs a small database pool; firing all four reads together can
   // exhaust it and turn Overview into a 500. Load the overview first, then the
   // lighter checks, queue and alert reads.
-  const overviewReady = !overview.loading && overview.data !== null;
+  const overviewSettled = !overview.loading;
   const health = useApi<OperationsHealth>(
-    overviewReady ? '/admin/operations/health' : null,
+    overviewSettled ? '/admin/operations/health' : null,
   );
-  const healthSettled = overviewReady && !health.loading;
+  const healthSettled = overviewSettled && !health.loading;
   const running = useApi<JobsResponse>(
     healthSettled ? '/admin/jobs?status=running&page_size=100' : null,
   );
@@ -175,15 +175,14 @@ export function OperationsPage() {
 
   const loading = overview.loading || health.loading || running.loading;
 
-  if (overview.error && !overview.data) {
-    return <ErrorState error={overview.error} onRetry={overview.reload} />;
-  }
   if (overview.loading && !overview.data) {
     return <Loading label="Reading the pipeline…" />;
   }
-  if (!overview.data) return null;
 
   const data = overview.data;
+  const overviewError =
+    overview.error ??
+    new ApiError(500, 'INTERNAL', 'The pipeline overview is unavailable.');
   const runningJobs = running.data?.jobs ?? [];
   const alerts = alertHistory.data?.alerts ?? [];
 
@@ -242,44 +241,48 @@ export function OperationsPage() {
         </div>
       </section>
 
-      <div className="stats-grid">
-        <StatCard
-          label="Coverage"
-          value={`${data.zones.coverage_pct}%`}
-          hint={`${formatNumber(data.zones.scored)} of ${formatNumber(data.zones.total)} zones`}
-          tone={
-            data.zones.coverage_pct >= 95
-              ? 'good'
-              : data.zones.coverage_pct >= 80
-                ? 'warn'
-                : 'bad'
-          }
-        />
-        <StatCard
-          label="Freshness"
-          value={<RelativeTime value={data.zones.latest_score_at} />}
-          hint={`${formatNumber(data.zones.stale_scores)} stale score rows`}
-          tone={data.zones.stale_scores === 0 ? 'good' : 'warn'}
-        />
-        <StatCard
-          label="Queue depth"
-          value={formatNumber(data.jobs.queued)}
-          hint={`${formatNumber(data.jobs.running)} running · ${formatNumber(data.jobs.stuck)} stuck · ${formatNumber(data.jobs.overdue)} overdue`}
-          tone={
-            data.jobs.stuck > 0
-              ? 'bad'
-              : data.jobs.overdue > 0
-                ? 'warn'
-                : 'good'
-          }
-        />
-        <StatCard
-          label="Failures · 7 d"
-          value={formatNumber(data.jobs.failed_7d)}
-          hint={`${formatNumber(data.jobs.done_7d)} finished in the same window`}
-          tone={data.jobs.failed_7d > 0 ? 'bad' : 'good'}
-        />
-      </div>
+      {!data ? (
+        <ErrorState error={overviewError} onRetry={overview.reload} />
+      ) : (
+        <div className="stats-grid">
+          <StatCard
+            label="Coverage"
+            value={`${data.zones.coverage_pct}%`}
+            hint={`${formatNumber(data.zones.scored)} of ${formatNumber(data.zones.total)} zones`}
+            tone={
+              data.zones.coverage_pct >= 95
+                ? 'good'
+                : data.zones.coverage_pct >= 80
+                  ? 'warn'
+                  : 'bad'
+            }
+          />
+          <StatCard
+            label="Freshness"
+            value={<RelativeTime value={data.zones.latest_score_at} />}
+            hint={`${formatNumber(data.zones.stale_scores)} stale score rows`}
+            tone={data.zones.stale_scores === 0 ? 'good' : 'warn'}
+          />
+          <StatCard
+            label="Queue depth"
+            value={formatNumber(data.jobs.queued)}
+            hint={`${formatNumber(data.jobs.running)} running · ${formatNumber(data.jobs.stuck)} stuck · ${formatNumber(data.jobs.overdue)} overdue`}
+            tone={
+              data.jobs.stuck > 0
+                ? 'bad'
+                : data.jobs.overdue > 0
+                  ? 'warn'
+                  : 'good'
+            }
+          />
+          <StatCard
+            label="Failures · 7 d"
+            value={formatNumber(data.jobs.failed_7d)}
+            hint={`${formatNumber(data.jobs.done_7d)} finished in the same window`}
+            tone={data.jobs.failed_7d > 0 ? 'bad' : 'good'}
+          />
+        </div>
+      )}
 
       <Card
         title="Health checks"
