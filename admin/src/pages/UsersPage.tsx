@@ -153,7 +153,7 @@ export function UsersPage() {
       ) : (
         <Card
           title={`${formatNumber(data.total)} ${data.total === 1 ? 'account' : 'accounts'}`}
-          subtitle="Trust is read-only until feature 6.5 exposes its rule engine."
+          subtitle="Trust is set from the account page, with a reason."
         >
           <div
             className="table-wrap"

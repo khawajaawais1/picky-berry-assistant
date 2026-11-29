@@ -28,7 +28,7 @@ yet; the full detail is in the [catalogue](docs/features/README.md) (updated 202
 | 6.2 | Live site map with yield score & confidence | 1–2 | ✅ app (map-first, API wired) · API ✅ · data 🟡 (50-zone stub; real backfill not run) |
 | 6.3 | GPS visit detection | 2 | ✅ app tracker (foreground, outbox) · API ✅ |
 | 6.4 | Feedback (rating + photo) | 2 | 🟡 app feedback + photo analysis (online only) · API ✅ reports/media |
-| 6.5 | Validation and trust weighting | 2 | 🟡 API ✅ trust updates, fraud flags, consensus · trust editor ⬜ |
+| 6.5 | Validation and trust weighting | 2 | 🟡 API ✅ trust updates, fraud flags, consensus · trust editor and verdicts built, not yet run on staging |
 | 6.6 | Yield prediction | 2–3 | 🟡 API ✅ score pipeline + nightly job · staging/ML validation ⬜ |
 | 6.7 | Reasoning and explainable push alerts | 3 | ✅ backend deployed (Render) · Android FCM · iOS skipped |
 | 6.8 | Analytics | 3 | 🟡 app cards and chart · API ✅ |
