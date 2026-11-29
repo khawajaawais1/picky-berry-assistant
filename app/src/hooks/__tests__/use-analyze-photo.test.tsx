@@ -4,7 +4,7 @@ import type { ApiFailure, ApiResult } from '@/services/api';
 import type { AnalyzePhotoInput, MediaApi, PhotoAnalysis } from '@/services/media/media-api';
 import type { PreparedPhoto } from '@/services/media/prepare-photo';
 
-import { photoForm, photoPart, useAnalyzePhoto } from '../use-analyze-photo';
+import { photoForm, photoPart, useAnalyzePhoto, type QueuedPhotoInput } from '../use-analyze-photo';
 
 /**
  * Feature 6.4's photo hint: the phone sends one prepared photo per pick, the API answers with
@@ -70,9 +70,20 @@ function photoIds() {
   };
 }
 
-async function renderAnalysis(api: Pick<MediaApi, 'analyze'>, ids = photoIds()) {
+async function renderAnalysis(
+  api: Pick<MediaApi, 'analyze'>,
+  ids = photoIds(),
+  queuePhoto?: (queued: QueuedPhotoInput) => Promise<void>,
+  unqueuePhoto?: (photoId: string) => Promise<void>,
+) {
   const hook = await renderHook(() =>
-    useAnalyzePhoto({ submissionId: SUBMISSION_ID, mediaApi: api, newPhotoId: ids.next }),
+    useAnalyzePhoto({
+      submissionId: SUBMISSION_ID,
+      mediaApi: api,
+      newPhotoId: ids.next,
+      queuePhoto,
+      unqueuePhoto,
+    }),
   );
   return { ...hook, ids };
 }
@@ -290,6 +301,76 @@ describe('useAnalyzePhoto', () => {
     });
 
     expect(api.analyze).not.toHaveBeenCalled();
+    expect(result.current.photos).toEqual([]);
+  });
+});
+
+describe('useAnalyzePhoto with an offline queue', () => {
+  const offline = failure({ kind: 'network' });
+
+  it('queues a photo taken offline under its own key and report, and says it is waiting', async () => {
+    const api = recordingApi(offline);
+    const queuePhoto = jest.fn().mockResolvedValue(undefined);
+    const { result, ids } = await renderAnalysis(api, photoIds(), queuePhoto);
+
+    await act(async () => {
+      result.current.add(PHOTO);
+    });
+
+    await waitFor(() => expect(result.current.photos[0]?.status).toBe('queued'));
+    expect(queuePhoto).toHaveBeenCalledWith({
+      photoId: ids.first,
+      submissionId: SUBMISSION_ID,
+      photo: PHOTO,
+    });
+    expect(result.current.photos[0]?.failure).toBeNull();
+  });
+
+  it('falls back to the offline failure when the photo cannot be queued', async () => {
+    const api = recordingApi(offline);
+    const queuePhoto = jest.fn().mockRejectedValue(new Error('disk full'));
+    const { result } = await renderAnalysis(api, photoIds(), queuePhoto);
+
+    await act(async () => {
+      result.current.add(PHOTO);
+    });
+
+    await waitFor(() => expect(result.current.photos[0]?.status).toBe('failed'));
+    expect(result.current.photos[0]?.failure).toBe('offline');
+  });
+
+  it('does not queue a photo the server refused', async () => {
+    const api = recordingApi(failure({ kind: 'http', status: 413, code: null, requestId: null }));
+    const queuePhoto = jest.fn();
+    const { result } = await renderAnalysis(api, photoIds(), queuePhoto);
+
+    await act(async () => {
+      result.current.add(PHOTO);
+    });
+
+    await waitFor(() => expect(result.current.photos[0]?.failure).toBe('too-large'));
+    expect(queuePhoto).not.toHaveBeenCalled();
+  });
+
+  it('takes a queued photo out of the queue when the picker removes it', async () => {
+    const api = recordingApi(offline);
+    const unqueuePhoto = jest.fn().mockResolvedValue(undefined);
+    const { result, ids } = await renderAnalysis(
+      api,
+      photoIds(),
+      jest.fn().mockResolvedValue(undefined),
+      unqueuePhoto,
+    );
+    await act(async () => {
+      result.current.add(PHOTO);
+    });
+    await waitFor(() => expect(result.current.photos[0]?.status).toBe('queued'));
+
+    await act(async () => {
+      result.current.remove(ids.first);
+    });
+
+    expect(unqueuePhoto).toHaveBeenCalledWith(ids.first);
     expect(result.current.photos).toEqual([]);
   });
 });
