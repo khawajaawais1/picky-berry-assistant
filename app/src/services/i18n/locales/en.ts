@@ -292,6 +292,7 @@ export const en = {
   'discover.details.insight.reportsCount': '{count} reports this week',
   'discover.details.insight.reportsCountOne': '{count} report this week',
   'discover.details.insight.history': 'Last {days} days: {low}–{high}',
+  'discover.details.insight.historyFlat': 'Last {days} days: {value}',
   'discover.details.insight.loading': 'Asking the zone service…',
   'discover.details.insight.unavailable': 'The zone service could not answer.',
   'discover.details.sample':
@@ -756,6 +757,7 @@ export const en = {
   'privacy.accountSecurity.absent.title': 'Not here yet',
   'privacy.accountSecurity.absent.service':
     'Your name and email address cannot be changed in the app yet.',
+  'privacy.accountSecurity.absent.email': 'Your email address cannot be changed in the app yet.',
   'privacy.accountSecurity.absent.devices':
     'There is no list of your devices and no second session to end.',
   // Deleting the account at the service (ADR-065, the API plan's phase 5).

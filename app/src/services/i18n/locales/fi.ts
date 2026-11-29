@@ -239,6 +239,7 @@ export const fi: Record<TranslationKey, string> = {
   'discover.details.insight.reportsCount': '{count} raporttia tällä viikolla',
   'discover.details.insight.reportsCountOne': '{count} raportti tällä viikolla',
   'discover.details.insight.history': 'Viimeiset {days} päivää: {low}–{high}',
+  'discover.details.insight.historyFlat': 'Viimeiset {days} päivää: {value}',
   'discover.details.insight.loading': 'Kysytään vyöhykepalvelulta…',
   'discover.details.insight.unavailable': 'Vyöhykepalvelu ei vastannut.',
   'discover.details.sample':
@@ -646,6 +647,8 @@ export const fi: Record<TranslationKey, string> = {
   'privacy.accountSecurity.absent.title': 'Ei vielä täällä',
   'privacy.accountSecurity.absent.service':
     'Nimeäsi ja sähköpostiosoitettasi ei voi vielä muuttaa sovelluksessa.',
+  'privacy.accountSecurity.absent.email':
+    'Sähköpostiosoitettasi ei voi vielä muuttaa sovelluksessa.',
   'privacy.accountSecurity.absent.devices': 'Laitelistaa ei ole, eikä toista istuntoa voi päättää.',
   // Deleting the account at the service (ADR-065, the API plan's phase 5).
   'privacy.accountSecurity.delete.title': 'Poista tili',

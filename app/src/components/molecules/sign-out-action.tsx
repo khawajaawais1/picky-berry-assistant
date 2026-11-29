@@ -15,6 +15,8 @@ export type SignOutActionProps = {
    * (`src/services/sign-out.ts`). The caller owns where the user goes on success.
    */
   onSignOut: () => Promise<void>;
+  /** Called when the confirmation opens, so the screen can scroll it into view. */
+  onOpen?: () => void;
   testID?: string;
 };
 
@@ -30,7 +32,7 @@ export type SignOutActionProps = {
  * It is shared by the profile and the account screen because it is one rule about leaving, not a
  * screen's own decoration: two drawings of it could disagree about what a press costs.
  */
-export function SignOutAction({ onSignOut, testID = 'sign-out' }: SignOutActionProps) {
+export function SignOutAction({ onSignOut, onOpen, testID = 'sign-out' }: SignOutActionProps) {
   const { colors } = useAppTheme();
   const { t } = useTranslation();
   const [confirming, setConfirming] = useState(false);
@@ -40,6 +42,7 @@ export function SignOutAction({ onSignOut, testID = 'sign-out' }: SignOutActionP
   const open = () => {
     setFailed(false);
     setConfirming(true);
+    onOpen?.();
   };
 
   const cancel = () => {

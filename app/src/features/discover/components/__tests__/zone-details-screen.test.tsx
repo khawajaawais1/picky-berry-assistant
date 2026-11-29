@@ -498,6 +498,24 @@ describe('ZoneDetailsScreen with the zone service’s insight', () => {
     expect(screen.getByText('Last 30 days: 41–70')).toBeOnTheScreen();
   });
 
+  it('prints one figure, not a range, when the score did not move over the window', async () => {
+    await renderInsight({
+      insight: async () => ({
+        ...INSIGHT,
+        history: {
+          days: 30,
+          points: [
+            { date: '2026-07-10', score: 0 },
+            { date: '2026-08-02', score: 0 },
+          ],
+        },
+      }),
+    });
+
+    expect(await screen.findByText('Last 30 days: 0')).toBeOnTheScreen();
+    expect(screen.queryByText('Last 30 days: 0–0')).not.toBeOnTheScreen();
+  });
+
   it('prints the count alone when the service withholds the average', async () => {
     await renderInsight({
       insight: async () => ({

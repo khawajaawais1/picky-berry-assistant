@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { createRef } from 'react';
 
 import { AppText } from '../../atoms';
-import { Screen } from '../screen';
+import { Screen, type ScreenScrollHandle } from '../screen';
 
 describe('Screen', () => {
   it('renders the heading and its children', async () => {
@@ -14,6 +15,18 @@ describe('Screen', () => {
     expect(screen.getByText('Picky')).toBeOnTheScreen();
     expect(screen.getByText('Skeleton')).toBeOnTheScreen();
     expect(screen.getByText('content')).toBeOnTheScreen();
+  });
+
+  it('hands its scroll view to a screen that has to scroll something into view', async () => {
+    const scrollRef = createRef<ScreenScrollHandle>();
+    await render(
+      <Screen scrollRef={scrollRef} title="Account">
+        <AppText>content</AppText>
+      </Screen>,
+    );
+
+    expect(scrollRef.current).not.toBeNull();
+    expect(typeof scrollRef.current?.scrollToEnd).toBe('function');
   });
 
   it('announces its title as the screen’s heading', async () => {
