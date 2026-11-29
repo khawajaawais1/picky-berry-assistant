@@ -27,7 +27,7 @@
 > document, not a chronological diary: update it when the project state materially
 > changes, never for trivial changes.
 
-Last updated: 2026-10-24.
+Last updated: 2026-10-24 (the API-integration banner at the top was refreshed 2026-11-29; the rest of this file is the October record — the current status of each screen is `docs/design-source.md` and of each endpoint `docs/plans/api-integration-plan.md`).
 
 ## Purpose
 
