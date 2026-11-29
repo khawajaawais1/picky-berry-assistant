@@ -21,12 +21,17 @@ import {
   useToast,
 } from '../components/ui';
 import { errorMessage } from '../lib/errors';
-import { formatDate, formatNumber, formatRelative, titleCase } from '../lib/format';
+import { formatTrust } from '../lib/format';
+import {
+  formatDate,
+  formatNumber,
+  formatRelative,
+  titleCase,
+} from '../lib/format';
 import { useApi, useDebouncedValue } from '../lib/useApi';
 
 const PAGE_SIZE = 25;
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const RATING_FILTERS = [
   { value: '', label: 'Any rating' },
@@ -50,6 +55,58 @@ const AGE_FILTERS = [
   { value: '90', label: 'Last 90 days' },
 ] as const;
 
+type VerdictAction = 'hide' | 'restore' | 'confirm' | 'reject';
+
+/** What the decision dialog says for each verdict; trust verdicts need a longer reason (ADR 0012). */
+const VERDICT_COPY: Record<
+  VerdictAction,
+  {
+    title: string;
+    consequence: string;
+    reasonLabel: string;
+    tone: 'primary' | 'danger';
+    destructive: boolean;
+    minReason: number;
+  }
+> = {
+  hide: {
+    title: 'Hide report',
+    consequence:
+      'The report will be removed from public zone reads, analytics and scoring. Its history stays intact and the action can be reversed.',
+    reasonLabel: 'Why is this report being hidden?',
+    tone: 'danger',
+    destructive: true,
+    minReason: 3,
+  },
+  restore: {
+    title: 'Restore report',
+    consequence:
+      'The report will count in public zone reads, analytics and scoring again. Other moderation flags are unchanged, so it may stay hidden.',
+    reasonLabel: 'Why is this report safe to restore?',
+    tone: 'primary',
+    destructive: false,
+    minReason: 3,
+  },
+  confirm: {
+    title: 'Confirm report',
+    consequence:
+      'The report is judged accurate. The reporter’s trust rises by 0.05 and the zone score is recomputed. A report can be judged once.',
+    reasonLabel: 'Why is this report accurate?',
+    tone: 'primary',
+    destructive: true,
+    minReason: 10,
+  },
+  reject: {
+    title: 'Reject report',
+    consequence:
+      'This will hide the report and lower the reporter’s trust by 0.10, then recompute the zone score. A report can be judged once; restoring it later does not give the trust back.',
+    reasonLabel: 'Why is this report being rejected?',
+    tone: 'danger',
+    destructive: true,
+    minReason: 10,
+  },
+};
+
 export function ModerationPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
@@ -57,7 +114,7 @@ export function ModerationPage() {
   const [selected, setSelected] = useState<Report | null>(null);
   const [verdict, setVerdict] = useState<{
     report: Report;
-    action: 'hide' | 'restore';
+    action: VerdictAction;
   } | null>(null);
   const [verdictBusy, setVerdictBusy] = useState(false);
   const [verdictError, setVerdictError] = useState<string | null>(null);
@@ -138,6 +195,7 @@ export function ModerationPage() {
         hidden: boolean;
         admin_hidden: boolean;
         job_id: number | null;
+        trust_after?: number;
       }>(`/admin/reports/${verdict.report.id}/verdict`, {
         method: 'POST',
         body: { verdict: verdict.action, reason },
@@ -145,11 +203,13 @@ export function ModerationPage() {
       });
       toast(
         'good',
-        result.admin_hidden
-          ? 'Report hidden from public reads and scoring.'
-          : result.hidden
-            ? 'Admin hide removed. Other moderation flags still hide the report.'
-            : 'Report restored to public reads and scoring.',
+        verdict.action === 'confirm' || verdict.action === 'reject'
+          ? `${verdict.action === 'reject' ? 'Report rejected and hidden. ' : 'Report confirmed. '}Reporter trust is now ${formatTrust(result.trust_after ?? 0)}.`
+          : result.admin_hidden
+            ? 'Report hidden from public reads and scoring.'
+            : result.hidden
+              ? 'Admin hide removed. Other moderation flags still hide the report.'
+              : 'Report restored to public reads and scoring.',
       );
       setVerdict(null);
       closeDrawer();
@@ -190,8 +250,8 @@ export function ModerationPage() {
       <div className="notice">
         <strong>Hiding changes visibility, not trust.</strong> A hidden report
         disappears from public zone reads, analytics and scoring until it is
-        restored. The reason and before/after flags are written to the audit log;
-        feature 6.5 still owns the trust rule.
+        restored. The reason and before/after flags are written to the audit
+        log; feature 6.5 still owns the trust rule.
       </div>
 
       <Card className="filter-card">
@@ -312,8 +372,8 @@ export function ModerationPage() {
         <Loading label="Reading reports…" />
       ) : !data ? null : data.reports.length === 0 ? (
         <EmptyState title="No reports match this triage">
-          Widen the rating, trust or age filter. Reports arrive from the field app
-          once feedback transport lands.
+          Widen the rating, trust or age filter. Reports arrive from the field
+          app once feedback transport lands.
         </EmptyState>
       ) : (
         <Card
@@ -356,7 +416,10 @@ export function ModerationPage() {
                       {formatRelative(report.created_at)}
                     </td>
                     <td>
-                      <Link className="cell-title" to={`/zones/${report.zone_id}`}>
+                      <Link
+                        className="cell-title"
+                        to={`/zones/${report.zone_id}`}
+                      >
                         {report.zone_name ?? 'Unnamed zone'}
                       </Link>
                       <span className="mono small muted block">
@@ -466,13 +529,19 @@ export function ModerationPage() {
               </div>
             </div>
 
-            <Card title="Where it came from" subtitle="Open the zone or account.">
+            <Card
+              title="Where it came from"
+              subtitle="Open the zone or account."
+            >
               <div className="stack-tight">
                 <Link className="cell-title" to={`/zones/${selected.zone_id}`}>
                   {selected.zone_name ?? 'Unnamed zone'} · {selected.zone_h3}
                 </Link>
                 {selected.user_id ? (
-                  <Link className="cell-title" to={`/users/${selected.user_id}`}>
+                  <Link
+                    className="cell-title"
+                    to={`/users/${selected.user_id}`}
+                  >
                     {selected.user_email ?? 'Unnamed account'}
                   </Link>
                 ) : (
@@ -484,7 +553,10 @@ export function ModerationPage() {
               </div>
             </Card>
 
-            <Card title="Report id" subtitle="Use this in a support note or audit query.">
+            <Card
+              title="Report id"
+              subtitle="Use this in a support note or audit query."
+            >
               <div className="row gap">
                 <code className="mono small grow">{selected.id}</code>
                 <CopyButton value={selected.id} label="Copy id" />
@@ -495,14 +567,36 @@ export function ModerationPage() {
 
             <Card
               title="Decision"
-              subtitle="Visibility action with an audit reason. Trust stays read-only."
+              subtitle="Every decision needs a reason and is written to the audit log."
             >
               <p className="muted small">
                 Hiding is reversible and does not alter the reporter's trust.
-                If another moderation flag is present, restoring the admin flag
-                will not make the report public again.
+                Confirming or rejecting judges the report once and moves the
+                reporter's trust. If another moderation flag is present,
+                restoring the admin flag will not make the report public again.
               </p>
               <div className="dialog-actions">
+                {selected.user_id ? (
+                  <>
+                    <Button
+                      onClick={() => {
+                        setVerdictError(null);
+                        setVerdict({ report: selected, action: 'confirm' });
+                      }}
+                    >
+                      Confirm report
+                    </Button>
+                    <Button
+                      variant="danger"
+                      onClick={() => {
+                        setVerdictError(null);
+                        setVerdict({ report: selected, action: 'reject' });
+                      }}
+                    >
+                      Reject report
+                    </Button>
+                  </>
+                ) : null}
                 <Button
                   variant={selected.admin_hidden ? 'primary' : 'danger'}
                   onClick={() => {
@@ -523,26 +617,13 @@ export function ModerationPage() {
 
       <ActionDialog
         open={verdict !== null}
-        title={
-          verdict?.action === 'restore' ? 'Restore report' : 'Hide report'
-        }
-        consequence={
-          verdict
-            ? verdict.action === 'restore'
-              ? 'The report will count in public zone reads, analytics and scoring again. Other moderation flags are unchanged, so it may stay hidden.'
-              : 'The report will be removed from public zone reads, analytics and scoring. Its history stays intact and the action can be reversed.'
-            : ''
-        }
-        confirmLabel={
-          verdict?.action === 'restore' ? 'Restore report' : 'Hide report'
-        }
-        reasonLabel={
-          verdict?.action === 'restore'
-            ? 'Why is this report safe to restore?'
-            : 'Why is this report being hidden?'
-        }
-        tone={verdict?.action === 'restore' ? 'primary' : 'danger'}
-        destructive={verdict?.action === 'hide'}
+        title={VERDICT_COPY[verdict?.action ?? 'hide'].title}
+        consequence={verdict ? VERDICT_COPY[verdict.action].consequence : ''}
+        confirmLabel={VERDICT_COPY[verdict?.action ?? 'hide'].title}
+        reasonLabel={VERDICT_COPY[verdict?.action ?? 'hide'].reasonLabel}
+        minReasonLength={VERDICT_COPY[verdict?.action ?? 'hide'].minReason}
+        tone={VERDICT_COPY[verdict?.action ?? 'hide'].tone}
+        destructive={VERDICT_COPY[verdict?.action ?? 'hide'].destructive}
         busy={verdictBusy}
         error={verdictError}
         onClose={() => {

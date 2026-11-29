@@ -136,17 +136,14 @@ describe('ModerationPage report visibility', () => {
     expect(confirm).toBeEnabled();
     if (confirm) await user.click(confirm);
 
-    expect(api).toHaveBeenCalledWith(
-      `/admin/reports/${report.id}/verdict`,
-      {
-        method: 'POST',
-        body: {
-          verdict: 'restore',
-          reason: 'Reviewed the photo and notes.',
-        },
-        confirmation: '',
+    expect(api).toHaveBeenCalledWith(`/admin/reports/${report.id}/verdict`, {
+      method: 'POST',
+      body: {
+        verdict: 'restore',
+        reason: 'Reviewed the photo and notes.',
       },
-    );
+      confirmation: '',
+    });
     expect(
       await screen.findByText('Report restored to public reads and scoring.'),
     ).toBeInTheDocument();
@@ -193,5 +190,96 @@ describe('ModerationPage report visibility', () => {
         expect.stringContaining('visibility=hidden'),
       );
     });
+  });
+
+  it('confirms a report, moving the reporter’s trust, with a reason of at least 10 characters', async () => {
+    const user = userEvent.setup();
+    mockReportList({
+      ...report,
+      user_id: '00000000-0000-4000-8000-0000000000b1',
+      user_email: 'picker@example.com',
+      flags: [],
+      hidden: false,
+      admin_hidden: false,
+    });
+    vi.mocked(api).mockResolvedValue({
+      hidden: false,
+      admin_hidden: false,
+      job_id: 4,
+      verdict: 'confirm',
+      trust_before: 0.5,
+      trust_after: 0.55,
+    });
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /open report/i }));
+    await user.click(screen.getByRole('button', { name: 'Confirm report' }));
+
+    const reason = screen.getByLabelText(/why is this report accurate/i);
+    await user.type(reason, 'too short');
+    const confirm = screen
+      .getAllByRole('button', { name: 'Confirm report' })
+      .at(-1)!;
+    expect(confirm).toBeDisabled();
+    await user.type(reason, ' — now it is long enough');
+    await user.click(confirm);
+
+    expect(api).toHaveBeenCalledWith(`/admin/reports/${report.id}/verdict`, {
+      method: 'POST',
+      body: {
+        verdict: 'confirm',
+        reason: 'too short — now it is long enough',
+      },
+      confirmation: '',
+    });
+    expect(
+      await screen.findByText(/reporter trust is now 0\.55/i),
+    ).toBeInTheDocument();
+  });
+
+  it('rejects a report by hiding it and lowering trust, behind the production confirmation', async () => {
+    const user = userEvent.setup();
+    mockReportList({
+      ...report,
+      user_id: '00000000-0000-4000-8000-0000000000b1',
+      user_email: 'picker@example.com',
+      flags: [],
+      hidden: false,
+      admin_hidden: false,
+    });
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /open report/i }));
+    await user.click(screen.getByRole('button', { name: 'Reject report' }));
+
+    expect(
+      screen.getByText(
+        /hide the report and lower the reporter’s trust by 0\.10/i,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('offers no trust verdict when the reporter was anonymised', async () => {
+    const user = userEvent.setup();
+    mockReportList({
+      ...report,
+      user_id: null,
+      flags: [],
+      hidden: false,
+      admin_hidden: false,
+    });
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /open report/i }));
+
+    expect(
+      screen.queryByRole('button', { name: 'Confirm report' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Reject report' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Hide report' }),
+    ).toBeInTheDocument();
   });
 });

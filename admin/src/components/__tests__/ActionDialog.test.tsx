@@ -21,9 +21,7 @@ describe('ActionDialog', () => {
       />,
     );
 
-    expect(
-      screen.getByText(/all 3 active sessions/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/all 3 active sessions/i)).toBeInTheDocument();
     const confirm = screen.getByRole('button', { name: 'Revoke sessions' });
     expect(confirm).toBeDisabled();
 
@@ -126,8 +124,53 @@ describe('ActionDialog', () => {
     );
 
     expect(screen.getByRole('alert')).toHaveTextContent(/api refused/i);
-    expect(
-      screen.getByRole('button', { name: 'Working…' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Working…' })).toBeDisabled();
+  });
+
+  it('can demand a longer reason and an extra valid field before confirming', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+
+    const { rerender } = render(
+      <ActionDialog
+        open
+        minReasonLength={10}
+        extraValid={false}
+        title="Set trust"
+        consequence="Trust changes the weight of this user's reports."
+        confirmLabel="Set trust"
+        onClose={() => undefined}
+        onConfirm={onConfirm}
+      >
+        <label>
+          New trust
+          <input aria-label="New trust" />
+        </label>
+      </ActionDialog>,
+    );
+
+    expect(screen.getByLabelText('New trust')).toBeInTheDocument();
+    const confirm = screen.getByRole('button', { name: 'Set trust' });
+    await user.type(screen.getByLabelText('Reason'), 'too short');
+    expect(confirm).toBeDisabled();
+
+    await user.type(screen.getByLabelText('Reason'), ' and now long enough');
+    expect(confirm).toBeDisabled();
+
+    rerender(
+      <ActionDialog
+        open
+        minReasonLength={10}
+        extraValid
+        title="Set trust"
+        consequence="Trust changes the weight of this user's reports."
+        confirmLabel="Set trust"
+        onClose={() => undefined}
+        onConfirm={onConfirm}
+      >
+        <input aria-label="New trust" />
+      </ActionDialog>,
+    );
+    expect(screen.getByRole('button', { name: 'Set trust' })).toBeEnabled();
   });
 });
