@@ -6,38 +6,41 @@ type Handler = (req: IncomingMessage) => { status: number; body?: unknown };
 
 describe('runSmoke against a fake API', () => {
   let server: Server;
-  let handlers: Map<string, Handler>;
+  let handlers: Record<'health' | 'login' | 'zones' | 'analytics', Handler>;
   let baseUrl: string;
 
+  // A fixed route table: no handler is chosen by indexing with the request.
+  function respond(req: IncomingMessage, path: string) {
+    switch (`${req.method} ${path}`) {
+      case 'GET /health':
+        return handlers.health(req);
+      case 'POST /auth/login':
+        return handlers.login(req);
+      case 'GET /zones':
+        return handlers.zones(req);
+      case 'GET /me/analytics':
+        return handlers.analytics(req);
+      default:
+        return { status: 404, body: {} };
+    }
+  }
+
   beforeEach(async () => {
-    handlers = new Map<string, Handler>([
-      ['GET /health', () => ({ status: 200, body: { status: 'ok' } })],
-      [
-        'POST /auth/login',
-        () => ({
-          status: 200,
-          body: { access_token: 'token-1' },
-        }),
-      ],
-      [
-        'GET /zones',
-        (req) => ({
-          status: req.headers.authorization === 'Bearer token-1' ? 200 : 401,
-          body: { type: 'FeatureCollection', features: [] },
-        }),
-      ],
-      [
-        'GET /me/analytics',
-        (req) => ({
-          status: req.headers.authorization === 'Bearer token-1' ? 200 : 401,
-          body: {},
-        }),
-      ],
-    ]);
+    handlers = {
+      health: () => ({ status: 200, body: { status: 'ok' } }),
+      login: () => ({ status: 200, body: { access_token: 'token-1' } }),
+      zones: (req) => ({
+        status: req.headers.authorization === 'Bearer token-1' ? 200 : 401,
+        body: { type: 'FeatureCollection', features: [] },
+      }),
+      analytics: (req) => ({
+        status: req.headers.authorization === 'Bearer token-1' ? 200 : 401,
+        body: {},
+      }),
+    };
     server = createServer((req, res) => {
       const path = (req.url ?? '').split('?')[0].replace('/api/v1', '');
-      const handler = handlers.get(`${req.method} ${path}`);
-      const reply = handler ? handler(req) : { status: 404, body: {} };
+      const reply = respond(req, path);
       res.writeHead(reply.status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(reply.body ?? {}));
     });
@@ -68,7 +71,7 @@ describe('runSmoke against a fake API', () => {
   });
 
   it('fails the run when the health check fails but still tries the rest', async () => {
-    handlers.set('GET /health', () => ({ status: 503 }));
+    handlers.health = () => ({ status: 503 });
 
     const result = await runSmoke(options());
 
@@ -78,7 +81,7 @@ describe('runSmoke against a fake API', () => {
   });
 
   it('skips the authenticated steps when login fails', async () => {
-    handlers.set('POST /auth/login', () => ({ status: 401 }));
+    handlers.login = () => ({ status: 401 });
 
     const result = await runSmoke(options());
 
