@@ -3,6 +3,12 @@ import type { components, paths } from './schema';
 // Generated from picky-server/docs/openapi/admin.yaml by `npm run openapi:types`.
 // New admin endpoints use these aliases; older hand-written interfaces above remain
 // because their responses are still `additionalProperties: true` in the contract.
+export interface HealthResponse {
+  status: 'ok';
+  db: 'ok';
+  version?: string;
+}
+
 export type HealthStatus = components['schemas']['OperationsHealthCheck']['status'];
 export type OperationsBreakdown = NonNullable<
   components['schemas']['OperationsHealthCheck']['breakdown']
@@ -14,6 +20,9 @@ export type OperationsUnavailable =
   components['schemas']['OperationsHealthUnavailable'];
 export type OperationsHealth =
   paths['/admin/operations/health']['get']['responses'][200]['content']['application/json'];
+export type OperationsAlertEntry = components['schemas']['OperationsAlertEntry'];
+export type OperationsAlertsResponse =
+  paths['/admin/operations/alerts']['get']['responses'][200]['content']['application/json'];
 export type RevokeSessionsResponse =
   paths['/admin/users/{id}/revoke-sessions']['post']['responses'][200]['content']['application/json'];
 

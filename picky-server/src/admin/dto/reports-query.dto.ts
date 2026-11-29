@@ -24,6 +24,10 @@ export class ReportsQueryDto extends PaginationDto {
   zone_id?: string;
 
   @IsOptional()
+  @IsUUID()
+  report_id?: string;
+
+  @IsOptional()
   @Transform(({ value }) => parseNumericInput(value))
   @IsInt()
   @Min(1)

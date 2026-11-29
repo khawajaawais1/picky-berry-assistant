@@ -1,7 +1,7 @@
 # Feature E5 Deep Dive – Admin & verification tools
 
 **Lead:** Salman (frontend) · **Co-owners:** Hassan (API), Sayeem (QA) · **Sprint(s):** 3–4 ·
-**Status:** 🟡 v1 panel + admin API with report visibility control is complete; staging verification is still pending
+**Status:** 🟡 all in-scope implementation is complete; staging verification is still pending
 
 > This is the plan **and** the record of what the branch builds. The split between "built now"
 > (§9) and "next" (§11) is deliberate: the panel operates what the API already stores, and does
@@ -11,6 +11,9 @@
 geometry authoring and media review out of E5. They remain blocked on 6.5/ADR-009, a zone
 geometry design and a media store with image bytes. The delivered admin scope is the v1 panel,
 admin API, audit trail and report visibility control.
+
+All in-scope build work (phases 0–6e, 8a, 8c and 8d) is complete. Phase 7 is an operational
+sign-off against staging and the deployed console; phase 8b is the owner-deferred scope above.
 
 ## 1. What we are building
 
@@ -57,10 +60,12 @@ The panel answers three questions:
 | E5.7 | A finished job can be retried; a queued/running job cannot | API test of the conflict path; audit row |
 | E5.8 | An admin can change another account's role, and cannot remove their own admin role | API test of the conflict path; audit row |
 | E5.9 | Every privileged mutation writes actor, action, target, request id, before/after and outcome, with a reason where required | Query after each action |
-| E5.10 | The panel builds, typechecks and has no console errors on the main routes | `npm run build`, manual smoke |
+| E5.10 | The panel builds, typechecks and has no console errors on the main routes | `npm run build`, `npm run verify:smoke` + evidence pack |
 | E5.11 | No privileged token or personal data is placed in `localStorage` | Code review; session storage is tab-scoped |
 | E5.12 | Refused `403`/`409` privileged attempts are recorded, and audit rows reject `UPDATE`/`DELETE` | API integration test; SQL trigger test |
 | E5.13 | A worker claim has a live lease and heartbeat; expired claims are reaped, and stuck jobs are visible | SQL contract tests for claim/heartbeat/complete/reap; queue API |
+| E5.14 | The shell shows whether the API origin is local, staging or production, plus the console build SHA and API version; destructive actions on production require typed confirmation | Unit tests for origin classification and typed confirmation; local smoke for the rendered provenance; live production review remains in phase 7 |
+| E5.15 | The moderation drawer and audit screen show each report visibility verdict's actor, reason and before/after flags; report is an audit target and its audit entry links back to the report | API e2e for exact target filters and history; Vitest for the drawer, audit target link and transition rendering |
 
 **Not in this feature:** zone geometry authoring, trust-score editing (ADR-009 requires a
 versioned, auditable rule that does not exist yet), moderation verdicts that change trust (6.5
@@ -79,7 +84,7 @@ change the reporter's trust; it is not a 6.5 verdict.
 | D1 | Accounts, sessions and `admin` role in `picky-server` | Hassan | Sign-in, role gate | `DEV_AUTH_BYPASS` locally; `make-admin` script | ✅ built |
 | D2 | Zones, `zone_scores_current`, `zone_scores` | Awais / Hassan | Zone screens | `seed-dev-scores` | ✅ built |
 | D3 | `jobs` table and `JobsService.enqueue` | Hassan | Queue, recompute, retry | none needed | ✅ built |
-| D4 | `reports` / `visits` tables | Hassan | Activity reads | seed scores; insert report/visit rows for local checks | ✅ tables, ⬜ report API |
+| D4 | `reports` / `visits` tables and their read/submit API | Hassan | Activity reads | seed scores; insert report/visit rows for local checks | ✅ tables + report API |
 | D5 | `audit_log` | Hassan / Salman | Audit trail | migrations `0010`, `0011` in this branch | ✅ this branch |
 | D6 | Live API origin + CORS for the admin origin | Sabih / Hassan | Deployed panel | local Vite proxy | ✅ `CORS_ORIGINS` allow-list |
 | D7 | Zone validation/moderation rules (6.5) | Hassan | Trust edits and validation verdicts | report visibility works from existing flags; trust views stay read-only | ⬜ |
@@ -118,19 +123,20 @@ standard error envelope. Pagination is `page` (1-based) and `page_size` (default
 |---------------|---------|
 | `GET /admin/overview` | coverage, freshness, users/reports/visits/jobs counters, species, recent audit |
 | `GET /admin/operations/health` | server-side health checks with thresholds, owners, runbooks, per-species breakdowns and unavailable capabilities |
+| `GET /admin/operations/alerts?limit=` | recent operations-alert deliveries with check, transition, delivery outcome and HTTP error |
 | `GET /admin/map?species=` | every zone as a map spot (centroid, best score, report count), bounds, `truncated` above 10,000 |
 | `GET /admin/zones?q=&species=&sort=&page=&page_size=` | paged zone list with score/report summaries |
 | `GET /admin/zones/{id}` | zone facts, geometry, scores + explanations, species fit, reports, visits, jobs |
 | `GET /admin/jobs?status=&type=&page=&page_size=` | paged jobs + status counts, worker/lease/heartbeat, recovery and stuck state |
 | `POST /admin/jobs/{id}/retry` | `202` with the new or already-queued job |
-| `GET /admin/reports?species=&zone_id=&min_rating=&max_rating=&max_trust=&days=&visibility=&sort=&page=&page_size=` | paged reports with reporter trust, triage filters and visible/hidden/flagged visibility |
+| `GET /admin/reports?species=&zone_id=&report_id=&min_rating=&max_rating=&max_trust=&days=&visibility=&sort=&page=&page_size=` | paged reports with reporter trust, triage filters and visible/hidden/flagged visibility; `report_id` powers audit deep links |
 | `POST /admin/reports/{id}/verdict` | hide or restore a report (`{ "verdict": "hide" \| "restore", "reason": "…" }`), audited; queues score and analytics refreshes when visibility changes |
 | `GET /admin/users?q=&role=&page=&page_size=` | paged accounts with trust and activity counts |
 | `GET /admin/users/{id}` | account facts, active sessions, recent reports, visits and audit |
 | `POST /admin/users/{id}/revoke-sessions` | revoke active refresh tokens (body `{ "reason": "…" }`), audited |
 | `PATCH /admin/users/{id}/role` | changed role (body `{ "role": "picker" \| "buyer" \| "admin" }`) |
 | `GET /admin/analytics?days=7\|30\|90` | daily series, species coverage, score distribution, top zones |
-| `GET /admin/audit?q=&target_type=&days=&actor=&action=&request_id=&outcome=&page=&page_size=` | paged audit entries with actor email, reason, outcome and before/after evidence |
+| `GET /admin/audit?q=&target_type=&target_id=&days=&actor=&action=&request_id=&outcome=&page=&page_size=` | paged audit entries with actor email, reason, outcome and before/after evidence; exact `target_id` filters one report's visibility history (`target_type=report`) |
 | `POST /admin/scores/recompute` | existing: `202` with `job_id`, `deduplicated` |
 
 Example — `GET /admin/overview`:
@@ -169,7 +175,7 @@ CREATE TABLE audit_log (
   id bigserial PRIMARY KEY,
   actor_id uuid REFERENCES users(id),
   action text NOT NULL,             -- e.g. scores.recompute, job.retry, user.role
-  target_type text NOT NULL,        -- scores | job | user
+  target_type text NOT NULL,        -- scores | job | user | report | operations
   target_id text,
   detail jsonb NOT NULL DEFAULT '{}',
   reason text,                      -- operator-supplied justification, where required
@@ -225,6 +231,16 @@ and reaping functions and their exact semantics are in
   `explanation.model_version` and out-of-range numeric values are also checked. Every check
   names an owner, a threshold and a runbook. Ingest runs are checked only when `ingest_runs` is
   installed.
+- **Operations alerting** is opt-in (`OPS_ALERTS_ENABLED`) and pushes the same health snapshot
+  to `OPS_ALERTS_WEBHOOK_URL` on every job-runner tick. Warn/fail checks are delivered with a
+  cooldown (`OPS_ALERTS_COOLDOWN_MINUTES`) so an unchanged status is not repeated; a status
+  change escalates immediately and a return to ok sends one recovery. The payload is structured
+  JSON or Slack text (`OPS_ALERTS_WEBHOOK_FORMAT`). `ops_alert_state` stores the last notified
+  status so a restart does not repeat it, and every delivery attempt is written to `audit_log`
+  as `ops.alert` / `ops.alert.recovery` with the check id, status and delivery outcome. The
+  webhook URL is server configuration and is never written to the audit log or the browser.
+  Evaluation runs on every job-runner tick; the deployed schedule is the daily Vercel cron, so
+  tighten it (or call `/api/v1/internal/jobs/run`) where faster detection is needed.
 - **Recompute** keeps the existing dedupe keys (`recompute_all`, `recompute:<zone>`), so repeated
   clicks do not queue a flood.
 - **Retry** uses `retry:<job id>` as its dedupe key and only accepts `done` or `failed` jobs.
@@ -243,17 +259,17 @@ and reaping functions and their exact semantics are in
 |-------|--------|---------------|
 | `/sign-in` | Sign in | email + password, role check, API origin, error state |
 | `/` | Overview | coverage, freshness, volumes, queue, quick actions, recent audit |
-| `/operations` | Operations | server-side health checks with per-species detail, runbook/evidence links, unavailable capabilities and running jobs |
+| `/operations` | Operations | server-side health checks with per-species detail, runbook/evidence links, recent alert deliveries with transition and delivery outcome, unavailable capabilities and running jobs |
 | `/map` | Map | every spot on an OpenStreetMap basemap, coloured by best score, species filter, click-through to the zone |
 | `/zones` | Zones | search, species filter, sort, pagination |
 | `/zones/:id` | Zone detail | facts, geometry summary, scores + explanation, history chart, species fit, reports, visits, jobs |
 | `/jobs` | Queue | status counts, filters, live refresh, retry |
-| `/moderation` (`/reports` redirects) | Moderation | triage and visibility filters, reporter trust, detail drawer, reason-required hide/restore |
+| `/moderation` (`/reports` redirects) | Moderation | triage and visibility filters, reporter trust, detail drawer, visibility history with actor/reason/flags, reason-required hide/restore |
 | `/users` | Accounts | search, role, trust, activity, role change, account links |
 | `/users/:id` | Account detail | identity, trust, sessions, reports, visits, audit, reason-required session revoke |
 | `/analytics` | Analytics | daily trends, species coverage, score distribution, top zones |
 | `/lab` | Feature lab | request console, presets, recompute/retry actions, environment |
-| `/audit` | Audit log | searchable who/action/target/request id, before/after detail, target links |
+| `/audit` | Audit log | searchable who/action/target/request id, report visibility transitions with actor/reason/flags, before/after detail, target links back to reports |
 
 Every data screen has loading, empty, error (with request id and retry), permission-denied and
 "API not available" states; no screen shows demo or placeholder data in place of an API answer. A session that is not `admin` sees the sign-in screen with the reason, never a blank
@@ -298,9 +314,12 @@ and role carries a text label as well as a colour.
 | 6b | Testcontainers PostGIS integration suite and generated admin types | ✅ this branch |
 | 6c | Job lease/heartbeat/reaper contract and admin lease evidence | ✅ this branch |
 | 6d | Security headers + CSP for the static host; admin unit tests and server e2e gated in CI; route smoke against a seeded database | ✅ `feature/salman/admin-completion` |
+| 6e | Staging verification kit: deterministic edge-case fixtures, scripted smoke over every route, evidence pack; local run green | ✅ `feat/salman/ops-alerts` (staging execution in phase 7) |
 | 7 | Run against staging with pilot data; role/audit/retry checks; Vercel project + CORS allow-list | ⬜ operational check (needs staging access) |
 | 8a | Report visibility: hide/restore with audit, public-read exclusion, score and analytics refresh | ✅ this branch |
 | 8b | Zone geometry authoring, trust-rule editor, 6.5 validation verdicts, media review | ⬜ blocked on ADR-009/6.5 and missing media bytes |
+| 8c | Operations alerting: configurable webhook for warn/fail checks with cooldown, escalation, recovery and audit evidence | ✅ `feat/salman/ops-alerts` |
+| 8d | Report visibility history in moderation and audit, with report targets and audit deep links | ✅ this branch |
 
 The panel is deliberately built against the tables that exist. Report visibility uses the
 existing flags column; trust edits remain read-only and labelled with the feature that owns
@@ -321,18 +340,49 @@ them, rather than guessed into existence.
   `picky-server/docs/openapi/admin.yaml`; `npm run openapi:check` fails when the committed
 types drift, and the admin workflow runs it. New endpoints use the generated aliases. Existing
 hand-written types remain where the contract still says `additionalProperties: true`.
-- **Not yet covered:** moderation verdicts that rewrite trust (6.5 has not frozen the rule) and
-  media review. The suite covers report visibility, lease/reaper/stale-ack at the SQL contract
-  boundary; the Python worker itself is not in this repository.
 - **Query review:** every filter is parameterised; sort columns are chosen from a fixed map, never
   from the request string.
 - **Frontend:** `tsc --noEmit`, ESLint, Vitest/Testing Library and `vite build` gate the branch.
   Server tests cover the operations-health builder, thresholds and SQL availability path;
-  frontend tests cover the privileged-action/drawer primitives. Route smoke is manual against a
-  database, and empty states are part of the acceptance check. Last smoke (22 Nov 2026): the
-  production build, served with the `vercel.json` headers, against the integration fixtures —
-  every route in §7 rendered with data, a zone recompute landed in the audit log, there were no
-  console errors or CSP violations, and `localStorage` stayed empty (E5.10, E5.11).
+  `ops-alerts.service.spec.ts` covers the alert threshold, cooldown, escalation, recovery,
+  Slack payload and failed-delivery audit, and the runner spec proves a webhook failure cannot
+  fail the queue run. Vitest covers the operations alert card (including empty and error states)
+  and the audit target filter for `operations`. Frontend tests cover the privileged-action/drawer
+  primitives.
+- **Deploy provenance:** `admin/src/lib/environment.ts` resolves the environment from the API
+  origin (loopback/private hosts are local, staging/preview hosts are staging, anything else is
+  production). `AppShell` shows the environment, the build SHA injected by `vite.config.ts`
+  (Vercel/GitHub commit or local git fallback) and the API version from `GET /health`.
+  `ActionDialog` requires the operator to type `production` for privileged production mutations
+  (report hide, role and session changes, job retry, analytics refresh, score recompute and raw
+  mutating Feature-lab requests). The API enforces the same rule server-side: production
+  mutations must carry `X-Admin-Production-Confirmation: production` or return
+  `403 PRODUCTION_CONFIRMATION_REQUIRED`; report restore is exempt. Unit tests cover origin
+  classification, typed confirmation, the server guard and the raw Feature-lab request; the
+  local smoke confirms the shell renders the provenance and the health version.
+- **Report visibility history:** `GET /admin/audit?target_type=report&target_id=<report>` returns the
+  verdict trail (newest first), including actor email, reason and `before_data`/`after_data` flags.
+  The moderation drawer renders it, and the audit screen renders the same actor/reason/flags in a
+  visibility card while linking a `report` target to `/moderation?report_id=<report>`.
+  `GET /admin/reports?report_id=<report>` makes that deep link exact. Server e2e covers exact
+  target filters and the history shape; Vitest covers the drawer, audit target link and rendering.
+- **Staging verification kit:** `picky-server/scripts/seed-admin-verification.ts` loads
+  idempotent edge-case fixtures (visible, hidden and duplicate reports, a stale score, a failed
+  job, an expired lease, an overdue queued job and a soft-deleted account) and prints a manifest.
+  `admin/verification/smoke.mjs` signs in as an admin and a picker, visits every route in §7
+  including the `/reports` redirect and the wildcard, checks anonymous `401`/picker `403` on every
+  admin read, and checks the fixtures through both the API and the UI. It writes `summary.md`,
+  `results.json`, the fixture manifest and screenshots under
+  `admin/verification/evidence/runs/<timestamp>/`; credentials and tokens are redacted. The
+  loader refuses production and creates no passwords. `npm run verify:test` covers the route,
+  config and evidence logic; the server fixture loader has a Testcontainers integration test.
+  Run instructions are in `admin/verification/README.md`. Last local run (29 Nov 2026): the
+  production build against the local API and `picky_verify` — 15/15 routes, 13 admin read
+  authorization checks, 4 edge-case UI checks and 5 fixture checks passed with no console
+  errors (E5.10). Staging execution remains phase 7.
+- **Not yet covered:** moderation verdicts that rewrite trust (6.5 has not frozen the rule) and
+  media review. The suite covers report visibility, lease/reaper/stale-ack at the SQL contract
+  boundary; the Python worker itself is not in this repository.
 - **Data checks:** after `seed-dev-scores`, the overview's coverage should equal the seed's
   zone × species coverage; when local report rows are loaded, the reports screen and counters
   should match their count.

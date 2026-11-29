@@ -1,3 +1,4 @@
+import type { AppEnvironment } from '../lib/environment';
 import { ActionDialog } from './ActionDialog';
 
 export function ConfirmDialog({
@@ -5,6 +6,9 @@ export function ConfirmDialog({
   title,
   consequence,
   confirmLabel,
+  requireReason = true,
+  destructive = false,
+  environment,
   busy = false,
   error = null,
   tone = 'default',
@@ -15,11 +19,14 @@ export function ConfirmDialog({
   title: string;
   consequence: string;
   confirmLabel: string;
+  requireReason?: boolean;
+  destructive?: boolean;
+  environment?: AppEnvironment;
   busy?: boolean;
   error?: string | null;
   tone?: 'danger' | 'primary' | 'default';
   onClose: () => void;
-  onConfirm: (reason: string) => void;
+  onConfirm: (reason: string, confirmation: string) => void;
 }) {
   return (
     <ActionDialog
@@ -27,6 +34,9 @@ export function ConfirmDialog({
       title={title}
       consequence={consequence}
       confirmLabel={confirmLabel}
+      requireReason={requireReason}
+      destructive={destructive}
+      environment={environment}
       busy={busy}
       error={error}
       tone={tone}

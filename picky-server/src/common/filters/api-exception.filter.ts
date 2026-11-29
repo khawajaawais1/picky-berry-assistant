@@ -148,9 +148,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
       : this.errorCode(status, body?.error);
     const message = routeMissing
       ? 'This API endpoint is not available on this server.'
-      : status >= 500
-        ? 'An unexpected error occurred.'
-        : this.errorMessage(status, body?.message);
+      : code === 'PRODUCTION_CONFIRMATION_REQUIRED'
+        ? 'Production confirmation is required for this action.'
+        : status >= 500
+          ? 'An unexpected error occurred.'
+          : this.errorMessage(status, body?.message);
     const responseRequestId = response.getHeader('x-request-id');
     const requestId =
       request.id ??

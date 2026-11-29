@@ -36,6 +36,7 @@ describe('AdminService recompute de-duplication', () => {
       } as unknown as DbService,
       { enqueue } as unknown as JobsService,
       { validate } as unknown as SpeciesService,
+      {} as never,
     );
   });
 

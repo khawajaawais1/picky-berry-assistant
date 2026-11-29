@@ -14,7 +14,11 @@ describe('AppController', () => {
     }).compile();
 
     appController = app.get<AppController>(AppController);
-    health.check.mockResolvedValue({ status: 'ok', db: 'ok' });
+    health.check.mockResolvedValue({
+      status: 'ok',
+      db: 'ok',
+      version: 'test-version',
+    });
   });
 
   describe('health', () => {
@@ -22,6 +26,7 @@ describe('AppController', () => {
       await expect(appController.getHealth()).resolves.toEqual({
         status: 'ok',
         db: 'ok',
+        version: 'test-version',
       });
       expect(health.check).toHaveBeenCalledTimes(1);
     });

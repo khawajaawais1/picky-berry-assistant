@@ -1,4 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import {
+  CONSOLE_ENVIRONMENT,
+  PRODUCTION_CONFIRMATION,
+  requiresProductionConfirmation,
+  type AppEnvironment,
+} from '../lib/environment';
 import { Button, Field } from './ui';
 
 export function ActionDialog({
@@ -9,6 +15,8 @@ export function ActionDialog({
   reasonLabel = 'Reason',
   reasonHint = 'This is written to the audit log.',
   requireReason = true,
+  destructive = false,
+  environment = CONSOLE_ENVIRONMENT,
   tone = 'danger',
   busy = false,
   error = null,
@@ -22,25 +30,45 @@ export function ActionDialog({
   reasonLabel?: string;
   reasonHint?: string;
   requireReason?: boolean;
+  destructive?: boolean;
+  environment?: AppEnvironment;
   tone?: 'danger' | 'primary' | 'default';
   busy?: boolean;
   error?: string | null;
   onClose: () => void;
-  onConfirm: (reason: string) => void;
+  onConfirm: (reason: string, confirmation: string) => void;
 }) {
   const titleId = useId();
   const descriptionId = useId();
   const reasonId = useId();
+  const confirmationId = useId();
   const [reason, setReason] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const confirmationRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const needsProductionConfirmation = requiresProductionConfirmation(
+    destructive,
+    environment,
+  );
 
   useEffect(() => {
     if (!open) {
       setReason('');
+      setConfirmation('');
       return;
     }
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 0);
+    const timer = window.setTimeout(() => {
+      const focusTarget = requireReason
+        ? inputRef.current
+        : confirmationRef.current;
+      focusTarget?.focus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [open, requireReason]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !busy) {
         event.preventDefault();
@@ -62,15 +90,15 @@ export function ActionDialog({
       }
     };
     document.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('keydown', onKeyDown);
-    };
+    return () => document.removeEventListener('keydown', onKeyDown);
   }, [open, busy, onClose]);
 
   if (!open) return null;
 
   const reasonReady = !requireReason || reason.trim().length >= 3;
+  const confirmationReady =
+    !needsProductionConfirmation ||
+    confirmation.trim().toLowerCase() === PRODUCTION_CONFIRMATION;
 
   return (
     <div
@@ -106,6 +134,16 @@ export function ActionDialog({
           {consequence}
         </p>
 
+        {needsProductionConfirmation ? (
+          <div className="production-guard" role="note">
+            <strong>Production target</strong>
+            <span>
+              This action runs against production. Type{' '}
+              <code>{PRODUCTION_CONFIRMATION}</code> to unlock it.
+            </span>
+          </div>
+        ) : null}
+
         {requireReason ? (
           <Field label={reasonLabel} htmlFor={reasonId} hint={reasonHint}>
             <textarea
@@ -115,6 +153,25 @@ export function ActionDialog({
               rows={3}
               onChange={(event) => setReason(event.target.value)}
               placeholder="Explain what you observed and why this action is needed."
+            />
+          </Field>
+        ) : null}
+
+        {needsProductionConfirmation ? (
+          <Field
+            label={`Type ${PRODUCTION_CONFIRMATION} to confirm`}
+            htmlFor={confirmationId}
+            hint="Required only when the target is production."
+          >
+            <input
+              ref={confirmationRef}
+              id={confirmationId}
+              type="text"
+              value={confirmation}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={PRODUCTION_CONFIRMATION}
+              onChange={(event) => setConfirmation(event.target.value)}
             />
           </Field>
         ) : null}
@@ -132,8 +189,15 @@ export function ActionDialog({
           <Button
             variant={tone === 'danger' ? 'danger' : tone === 'primary' ? 'primary' : 'default'}
             loading={busy}
-            disabled={!reasonReady}
-            onClick={() => onConfirm(reason.trim())}
+            disabled={!reasonReady || !confirmationReady}
+            onClick={() =>
+              onConfirm(
+                reason.trim(),
+                needsProductionConfirmation
+                  ? confirmation.trim().toLowerCase()
+                  : '',
+              )
+            }
           >
             {confirmLabel}
           </Button>

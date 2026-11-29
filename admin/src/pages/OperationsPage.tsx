@@ -4,6 +4,8 @@ import { api } from '../api/client';
 import type {
   EnqueueResult,
   JobsResponse,
+  OperationsAlertEntry,
+  OperationsAlertsResponse,
   OperationsCheck,
   OperationsHealth,
   Overview,
@@ -47,6 +49,25 @@ function checkLabel(status: HealthStatus): string {
   if (status === 'warn') return 'Watch';
   if (status === 'fail') return 'Needs action';
   return 'No snapshot';
+}
+
+function alertTransitionTone(
+  transition: OperationsAlertEntry['transition'],
+  status: OperationsAlertEntry['status'],
+): Tone {
+  if (transition === 'recovery') return 'good';
+  if (transition === 'escalation') return 'bad';
+  if (transition === 'initial') return status === 'fail' ? 'bad' : 'warn';
+  return 'neutral';
+}
+
+function alertTransitionLabel(
+  transition: OperationsAlertEntry['transition'],
+): string {
+  if (transition === 'recovery') return 'Recovered';
+  if (transition === 'escalation') return 'Escalated';
+  if (transition === 'initial') return 'Initial alert';
+  return 'Updated';
 }
 
 function CheckRow({ check }: { check: OperationsCheck }) {
@@ -102,6 +123,9 @@ export function OperationsPage() {
   const running = useApi<JobsResponse>(
     '/admin/jobs?status=running&page_size=100',
   );
+  const alertHistory = useApi<OperationsAlertsResponse>(
+    '/admin/operations/alerts?limit=10',
+  );
   const toast = useToast();
   const [recomputing, setRecomputing] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -116,14 +140,16 @@ export function OperationsPage() {
     overview.reload();
     health.reload();
     running.reload();
+    alertHistory.reload();
   };
 
-  const recomputeAll = async (reason: string) => {
+  const recomputeAll = async (reason: string, confirmation: string) => {
     setRecomputing(true);
     try {
       const result = await api<EnqueueResult>('/admin/scores/recompute', {
         method: 'POST',
         body: { reason },
+        confirmation,
       });
       toast(
         'good',
@@ -151,6 +177,7 @@ export function OperationsPage() {
 
   const data = overview.data;
   const runningJobs = running.data?.jobs ?? [];
+  const alerts = alertHistory.data?.alerts ?? [];
 
   return (
     <div className="stack">
@@ -277,6 +304,101 @@ export function OperationsPage() {
             </ul>
           </div>
         ) : null}
+      </Card>
+
+      <Card
+        title="Recent alert deliveries"
+        subtitle="What operations alerting pushed to the configured channel; newest first."
+        actions={
+          <Link className="text-link" to="/audit?target_type=operations">
+            Open alert audit →
+          </Link>
+        }
+      >
+        {alertHistory.error ? (
+          <ErrorState error={alertHistory.error} onRetry={alertHistory.reload} />
+        ) : alertHistory.loading && !alertHistory.data ? (
+          <Loading label="Reading alert deliveries…" />
+        ) : alerts.length === 0 ? (
+          <EmptyState title="No alert deliveries yet">
+            When a health check warns or fails, its delivery appears here and in
+            the audit log.
+          </EmptyState>
+        ) : (
+          <div
+            className="table-wrap"
+            role="region"
+            aria-label="Recent operations alert deliveries"
+            tabIndex={0}
+          >
+            <table>
+              <caption className="sr-only">
+                Recent operations alert deliveries
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">When</th>
+                  <th scope="col">Check</th>
+                  <th scope="col">Transition</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Delivery</th>
+                </tr>
+              </thead>
+              <tbody>
+                {alerts.map((alert) => (
+                  <tr key={alert.id}>
+                    <td title={alert.created_at}>
+                      <RelativeTime value={alert.created_at} />
+                      <span className="muted small block">
+                        {formatDate(alert.created_at)}
+                      </span>
+                    </td>
+                    <td>
+                      <strong>{alert.label ?? alert.check_id}</strong>
+                      <span className="mono small muted block">
+                        {alert.check_id}
+                      </span>
+                    </td>
+                    <td>
+                      <Badge
+                        tone={alertTransitionTone(
+                          alert.transition,
+                          alert.status,
+                        )}
+                      >
+                        {alertTransitionLabel(alert.transition)}
+                      </Badge>
+                    </td>
+                    <td>
+                      <span className="mono small">
+                        {alert.previous_status ?? '—'}
+                      </span>
+                      <span className="muted"> → </span>
+                      <Badge tone={checkTone(alert.status)}>
+                        {alert.status}
+                      </Badge>
+                    </td>
+                    <td>
+                      <Badge
+                        tone={alert.delivery === 'failed' ? 'bad' : 'good'}
+                      >
+                        {alert.delivery === 'failed' ? 'Failed' : 'Delivered'}
+                      </Badge>
+                      {alert.response_status !== null ? (
+                        <span className="mono small block">
+                          HTTP {alert.response_status}
+                        </span>
+                      ) : null}
+                      {alert.error ? (
+                        <span className="muted small block">{alert.error}</span>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
 
       <div className="split split-wide">
@@ -420,11 +542,12 @@ export function OperationsPage() {
         title="Recompute all scores"
         consequence="Every zone score is requeued for the worker. The API deduplicates the request, so clicking twice is safe."
         confirmLabel="Recompute all scores"
+        destructive
         busy={recomputing}
         onClose={() => setConfirmOpen(false)}
-        onConfirm={(reason) => {
+        onConfirm={(reason, confirmation) => {
           setConfirmOpen(false);
-          void recomputeAll(reason);
+          void recomputeAll(reason, confirmation);
         }}
       />
     </div>

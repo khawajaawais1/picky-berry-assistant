@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 
@@ -5,9 +6,7 @@ import { defineConfig, loadEnv } from 'vite';
  * On Vercel the console is served from its own domain, so `/api/v1` would hit the
  * static host instead of the API. Refuse to build until the API origin is set.
  */
-function assertDeployableApiBase(mode: string): void {
-  // loadEnv also reads the process environment for these prefixes (Vercel's settings).
-  const env = loadEnv(mode, '.', ['VITE_', 'VERCEL']);
+function assertDeployableApiBase(env: Record<string, string>): void {
   if (!env.VERCEL) return;
   const base = env.VITE_API_BASE_URL?.trim();
   if (!base) {
@@ -26,10 +25,45 @@ function assertDeployableApiBase(mode: string): void {
   }
 }
 
+/**
+ * Keep the console's provenance tied to the commit that produced the bundle. Vercel
+ * and GitHub provide a SHA automatically; local builds fall back to git HEAD.
+ */
+function resolveBuildSha(env: Record<string, string>): string {
+  const explicit =
+    env.VITE_BUILD_SHA?.trim() ||
+    env.VERCEL_GIT_COMMIT_SHA?.trim() ||
+    process.env.GITHUB_SHA?.trim();
+  if (explicit) return explicit;
+  try {
+    const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    try {
+      execFileSync('git', ['diff-index', '--quiet', 'HEAD', '--'], {
+        cwd: process.cwd(),
+        stdio: 'ignore',
+      });
+      return sha;
+    } catch {
+      return `${sha}-dirty`;
+    }
+  } catch {
+    return 'unknown';
+  }
+}
+
 export default defineConfig(({ mode }) => {
-  assertDeployableApiBase(mode);
+  // loadEnv also reads the process environment for these prefixes (Vercel's settings).
+  const env = loadEnv(mode, '.', ['VITE_', 'VERCEL']);
+  assertDeployableApiBase(env);
   return {
     plugins: [react()],
+    define: {
+      __ADMIN_BUILD_SHA__: JSON.stringify(resolveBuildSha(env)),
+    },
     server: {
       port: 5173,
       proxy: {

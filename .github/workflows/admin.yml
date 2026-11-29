@@ -48,6 +48,9 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Verification kit tests
+        run: npm run verify:test
+
       - name: Generated admin types are current
         run: npm run openapi:check
 

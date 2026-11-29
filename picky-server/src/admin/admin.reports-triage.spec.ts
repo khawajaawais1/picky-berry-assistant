@@ -16,6 +16,7 @@ describe('AdminService report triage filters', () => {
       { pool: { query } } as unknown as DbService,
       {} as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
   });
 
@@ -28,6 +29,7 @@ describe('AdminService report triage filters', () => {
       page: 1,
       page_size: 25,
       species: 'bilberry',
+      report_id: reportId,
       min_rating: 1,
       max_rating: 2,
       max_trust: 0.5,
@@ -44,8 +46,9 @@ describe('AdminService report triage filters', () => {
     expect(rowsSql).toContain('COALESCE(t.trust, 0.5) <=');
     expect(rowsSql).toContain('r.created_at >=');
     expect(rowsSql).toContain("$7 = 'hidden'");
+    expect(rowsSql).toContain('$8::uuid IS NULL OR r.id = $8');
     expect(rowsSql).toContain('ORDER BY r.created_at ASC');
-    expect(rowsParams.slice(0, 7)).toEqual([
+    expect(rowsParams.slice(0, 8)).toEqual([
       'bilberry',
       null,
       1,
@@ -53,6 +56,7 @@ describe('AdminService report triage filters', () => {
       0.5,
       expect.any(Date),
       'hidden',
+      reportId,
     ]);
     expect(rowsParams).not.toContain(actorId);
   });
@@ -126,6 +130,7 @@ describe('AdminService report triage filters', () => {
       } as unknown as DbService,
       { enqueue } as unknown as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
 
     const result = await service.setReportVerdict(
@@ -206,6 +211,7 @@ describe('AdminService report triage filters', () => {
       } as unknown as DbService,
       { enqueue } as unknown as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
 
     const result = await service.setReportVerdict(
@@ -253,6 +259,7 @@ describe('AdminService report triage filters', () => {
       } as unknown as DbService,
       { enqueue } as unknown as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
 
     const result = await service.setReportVerdict(
@@ -296,6 +303,7 @@ describe('AdminService report triage filters', () => {
       } as unknown as DbService,
       { enqueue: jest.fn() } as unknown as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
 
     await expect(

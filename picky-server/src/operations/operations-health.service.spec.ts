@@ -1,21 +1,17 @@
 import { DbService } from '../db/db.service';
-import { JobsService } from '../jobs/jobs.service';
-import { SpeciesService } from '../species/species.service';
-import { AdminService } from './admin.service';
+import { OperationsHealthService } from './operations-health.service';
 
 const NOW = new Date('2026-11-22T12:00:00.000Z');
 
-describe('AdminService operations health', () => {
-  let service: AdminService;
+describe('OperationsHealthService', () => {
+  let service: OperationsHealthService;
   let query: jest.Mock;
 
   beforeEach(() => {
     query = jest.fn();
-    service = new AdminService(
-      { pool: { query } } as unknown as DbService,
-      {} as JobsService,
-      {} as SpeciesService,
-    );
+    service = new OperationsHealthService({
+      pool: { query },
+    } as unknown as DbService);
   });
 
   function mockHealthyQueries(ingestAvailable = true) {

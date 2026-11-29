@@ -46,6 +46,16 @@ default operator account is `admin@picky.fi` (override with `DEV_ADMIN_EMAIL`) a
 signs in to the admin console with `DEV_ADMIN_PASSWORD`; the picker signs in with
 `DEV_PICKER_PASSWORD`. Reseeding resets both passwords.
 
+For the admin staging verification kit, load its idempotent fixtures after `seed:users`:
+
+```bash
+npm run seed:admin-verification -- --out ../admin/verification/.local/fixtures.json
+```
+
+It writes one verification zone, visible/hidden/duplicate/deleted-account reports, a stale
+score and failed/expired-lease/overdue jobs. It refuses production and creates no passwords. Use
+it only against a disposable or staging database; see `../admin/verification/README.md`.
+
 The local example enables `DEV_AUTH_BYPASS`; never use it in production. The API
 refuses to start in production when this bypass is enabled. Set
 `DATABASE_URL`, `DB_SSL`, `JWT_SECRET` and `CORS_ORIGINS` for the target
@@ -174,6 +184,11 @@ One-time project setup:
    | `ANALYTICS_REFRESH_MINUTES` | `60` — lazy refresh interval |
    | `JOBS_RUN_TOKEN` | secret for manual internal queue runs |
    | `CRON_SECRET` | Vercel Cron bearer secret |
+   | `OPS_ALERTS_ENABLED` | `true` to push operations-health alerts on each cron tick |
+   | `OPS_ALERTS_WEBHOOK_URL` | Slack incoming webhook or custom JSON endpoint (server-only) |
+   | `OPS_ALERTS_WEBHOOK_FORMAT` | `slack` or `json` (default `json`) |
+   | `OPS_ALERTS_MIN_STATUS` | `warn` (default) or `fail` |
+   | `OPS_ALERTS_PANEL_URL` | console origin used in the “Open Operations” link |
 
    `DEV_AUTH_BYPASS` must be unset or `false`; the API refuses to start in production with it
    on. Without `CORS_ORIGINS` the API allows only the localhost development origins, so the

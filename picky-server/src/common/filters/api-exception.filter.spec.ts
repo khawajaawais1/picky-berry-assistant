@@ -202,6 +202,33 @@ describe('ApiExceptionFilter', () => {
     expect(response.status).toHaveBeenCalledWith(403);
   });
 
+  it('keeps the production confirmation code and message', async () => {
+    const { host, response } = hostFor({
+      method: 'POST',
+      url: '/api/v1/admin/scores/recompute',
+      originalUrl: '/api/v1/admin/scores/recompute',
+      headers: {},
+    });
+    const filter = new ApiExceptionFilter(logger, audit);
+
+    await filter.catch(
+      new ForbiddenException({
+        error: 'PRODUCTION_CONFIRMATION_REQUIRED',
+        message: 'Production confirmation is required for this action.',
+      }),
+      host,
+    );
+
+    expect(response.status).toHaveBeenCalledWith(403);
+    expect(response.json).toHaveBeenCalledWith({
+      error: {
+        code: 'PRODUCTION_CONFIRMATION_REQUIRED',
+        message: 'Production confirmation is required for this action.',
+      },
+      request_id: 'request-404',
+    });
+  });
+
   it('records a refused report visibility change against the report', async () => {
     const { host } = hostFor({
       id: 'request-report',

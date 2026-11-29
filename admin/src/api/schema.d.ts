@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/operations/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent operations-health alert deliveries
+         * @description Read-only view of the `ops.alert` and `ops.alert.recovery` audit rows. Each delivery records the check, transition, outcome and HTTP error; the webhook URL is never stored or returned.
+         */
+        get: operations["listAdminOperationsAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/map": {
         parameters: {
             query?: never;
@@ -160,7 +180,7 @@ export interface paths {
         put?: never;
         /**
          * Hide or restore a report
-         * @description Hiding adds the `admin_hidden` flag and removes the report from public reads, analytics and scoring until it is restored. Restoring removes that flag; other moderation flags are left untouched. This route does not change reporter trust. The change and its reason are written to the audit log, and score and analytics refreshes are queued when visibility changes.
+         * @description Hiding adds the `admin_hidden` flag and removes the report from public reads, analytics and scoring until it is restored. Restoring removes that flag; other moderation flags are left untouched. This route does not change reporter trust. The change and its reason are written to the audit log, and score and analytics refreshes are queued when visibility changes. Read the trail with `GET /admin/audit?target_type=report&target_id={id}`.
          */
         post: operations["setAdminReportVerdict"];
         delete?: never;
@@ -349,6 +369,28 @@ export interface components {
                 max_lng: number;
             } | null;
             spots: components["schemas"]["AdminMapSpot"][];
+        };
+        OperationsAlertEntry: {
+            id: number;
+            /** @enum {string} */
+            action: "ops.alert" | "ops.alert.recovery";
+            /** @enum {string} */
+            kind: "alert" | "recovery";
+            /** @enum {string} */
+            transition: "initial" | "escalation" | "recovery" | "update";
+            check_id: string;
+            label: string | null;
+            /** @enum {string} */
+            status: "ok" | "warn" | "fail";
+            /** @enum {string|null} */
+            previous_status: "ok" | "warn" | "fail" | null;
+            /** @enum {string} */
+            delivery: "delivered" | "failed";
+            response_status: number | null;
+            error: string | null;
+            request_id: string | null;
+            /** Format: date-time */
+            created_at: string;
         };
         OperationsHealthCheck: {
             id: string;
@@ -588,6 +630,8 @@ export interface components {
         Page: number;
         PageSize: number;
         ZoneId: string;
+        /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+        ProductionConfirmation: "production";
     };
     requestBodies: never;
     headers: never;
@@ -646,6 +690,33 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listAdminOperationsAlerts: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first, limited to `limit` rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        alerts: components["schemas"]["OperationsAlertEntry"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Validation"];
         };
     };
     getAdminMap: {
@@ -776,7 +847,10 @@ export interface operations {
     retryAdminJob: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+                "X-Admin-Production-Confirmation"?: components["parameters"]["ProductionConfirmation"];
+            };
             path: {
                 id: number;
             };
@@ -813,6 +887,8 @@ export interface operations {
             query?: {
                 species?: string;
                 zone_id?: string;
+                /** @description Return exactly this report, used by audit deep links */
+                report_id?: string;
                 min_rating?: number;
                 /** @description Triage upper bound on rating */
                 max_rating?: number;
@@ -854,7 +930,10 @@ export interface operations {
     setAdminReportVerdict: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+                "X-Admin-Production-Confirmation"?: components["parameters"]["ProductionConfirmation"];
+            };
             path: {
                 id: string;
             };
@@ -947,7 +1026,10 @@ export interface operations {
     revokeAdminUserSessions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+                "X-Admin-Production-Confirmation"?: components["parameters"]["ProductionConfirmation"];
+            };
             path: {
                 id: string;
             };
@@ -983,7 +1065,10 @@ export interface operations {
     updateAdminUserRole: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+                "X-Admin-Production-Confirmation"?: components["parameters"]["ProductionConfirmation"];
+            };
             path: {
                 id: string;
             };
@@ -1054,7 +1139,10 @@ export interface operations {
             query?: {
                 /** @description Action, actor email, target id or request id */
                 q?: string;
+                /** @description Exact target type, for example user, zone, job, report or operations */
                 target_type?: string;
+                /** @description Exact target id; use with target_type=report to read one report's visibility history */
+                target_id?: string;
                 /** @description Only entries created in the last N days */
                 days?: number;
                 /** @description Actor email contains */
@@ -1095,7 +1183,10 @@ export interface operations {
     recomputeAdminScores: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+                "X-Admin-Production-Confirmation"?: components["parameters"]["ProductionConfirmation"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1129,7 +1220,10 @@ export interface operations {
     refreshAdminAnalytics: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+                "X-Admin-Production-Confirmation"?: components["parameters"]["ProductionConfirmation"];
+            };
             path?: never;
             cookie?: never;
         };

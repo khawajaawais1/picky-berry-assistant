@@ -3,6 +3,11 @@ import { Link, useSearchParams } from "react-router-dom";
 import type { AuditEntry, AuditResponse } from "../api/types";
 import { Drawer } from "../components/Drawer";
 import {
+  ReportVisibilityEntry,
+  visibilityFlags,
+  visibilityFlagsLabel,
+} from "../components/ReportVisibilityHistory";
+import {
   Badge,
   Button,
   Card,
@@ -29,6 +34,8 @@ const TARGET_TYPES = [
   { value: "zone", label: "Zones" },
   { value: "scores", label: "Scores" },
   { value: "job", label: "Jobs" },
+  { value: "report", label: "Reports" },
+  { value: "operations", label: "Operations alerts" },
 ] as const;
 
 const AGE_FILTERS = [
@@ -57,10 +64,19 @@ function targetOf(entry: AuditEntry): { label: string; to: string | null } {
   if (entry.target_type === "zone" || entry.target_type === "scores") {
     return { label, to: `/zones/${entry.target_id}` };
   }
+  if (entry.target_type === "report") {
+    return { label, to: `/moderation?report_id=${entry.target_id}` };
+  }
   return { label, to: null };
 }
 
 function detailSummary(entry: AuditEntry): string {
+  if (entry.action === "report.visibility") {
+    const before = visibilityFlags(entry.before_data);
+    const after = visibilityFlags(entry.after_data);
+    const transition = `${visibilityFlagsLabel(before)} → ${visibilityFlagsLabel(after)}`;
+    return entry.reason ? `${entry.reason} · ${transition}` : transition;
+  }
   if (entry.reason) return entry.reason;
   const detail = entry.detail ?? {};
   if (typeof detail.reason === "string") return detail.reason;
@@ -146,6 +162,7 @@ export function AuditPage() {
   const [selected, setSelected] = useState<AuditEntry | null>(null);
 
   const targetType = searchParams.get("target_type") ?? "";
+  const targetId = searchParams.get("target_id") ?? "";
   const days = searchParams.get("days") ?? "";
   const outcome = searchParams.get("outcome") ?? "";
 
@@ -164,13 +181,29 @@ export function AuditPage() {
     [setSearchParams],
   );
 
+  const setTargetType = useCallback(
+    (value: string) => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (value) next.set("target_type", value);
+          else next.delete("target_type");
+          next.delete("target_id");
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
   useEffect(() => {
     setParam("q", q.trim());
   }, [q, setParam]);
 
   useEffect(() => {
     setPage(1);
-  }, [q, targetType, days, outcome]);
+  }, [q, targetType, targetId, days, outcome]);
 
   const params = new URLSearchParams({
     page: String(page),
@@ -178,6 +211,7 @@ export function AuditPage() {
   });
   if (q.trim()) params.set("q", q.trim());
   if (targetType) params.set("target_type", targetType);
+  if (targetId) params.set("target_id", targetId);
   if (days) params.set("days", days);
   if (outcome) params.set("outcome", outcome);
 
@@ -185,7 +219,7 @@ export function AuditPage() {
     `/admin/audit?${params.toString()}`,
   );
 
-  const activeFilters = [q.trim(), targetType, days, outcome].filter(
+  const activeFilters = [q.trim(), targetType, targetId, days, outcome].filter(
     Boolean,
   ).length;
 
@@ -219,7 +253,7 @@ export function AuditPage() {
             <select
               id="audit-target"
               value={targetType}
-              onChange={(event) => setParam("target_type", event.target.value)}
+              onChange={(event) => setTargetType(event.target.value)}
             >
               {TARGET_TYPES.map((item) => (
                 <option key={item.value} value={item.value}>
@@ -267,6 +301,18 @@ export function AuditPage() {
             Clear filters
           </Button>
         </div>
+        {targetId ? (
+          <p className="hint audit-target-filter">
+            Exact target <code className="mono">{targetId}</code>{" "}
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => setParam("target_id", "")}
+            >
+              Clear target
+            </button>
+          </p>
+        ) : null}
       </Card>
 
       {error ? (
@@ -466,6 +512,15 @@ export function AuditPage() {
                 <small className="mono">{selected.user_agent ?? "—"}</small>
               </div>
             </div>
+
+            {selected.action === "report.visibility" ? (
+              <Card
+                title="Visibility change"
+                subtitle="The actor, reason and flags recorded for this report verdict."
+              >
+                <ReportVisibilityEntry entry={selected} />
+              </Card>
+            ) : null}
 
             {selected.reason ? (
               <Card

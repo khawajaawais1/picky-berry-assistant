@@ -41,6 +41,32 @@ const schema = Joi.object({
   JOBS_RUN_TOKEN: Joi.string().allow('').default(''),
   CRON_SECRET: Joi.string().allow('').default(''),
   JOBS_RUN_BUDGET_MS: Joi.number().integer().min(1000).default(40_000),
+  OPS_ALERTS_ENABLED: Joi.boolean()
+    .truthy('true')
+    .falsy('false')
+    .default(false),
+  OPS_ALERTS_WEBHOOK_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .allow('')
+    .default(''),
+  OPS_ALERTS_WEBHOOK_FORMAT: Joi.string()
+    .valid('json', 'slack')
+    .default('json'),
+  OPS_ALERTS_MIN_STATUS: Joi.string().valid('warn', 'fail').default('warn'),
+  OPS_ALERTS_COOLDOWN_MINUTES: Joi.number()
+    .integer()
+    .min(1)
+    .max(1440)
+    .default(60),
+  OPS_ALERTS_TIMEOUT_MS: Joi.number()
+    .integer()
+    .min(1000)
+    .max(30_000)
+    .default(5000),
+  OPS_ALERTS_PANEL_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .allow('')
+    .default(''),
   MAX_PHOTO_BYTES: Joi.number()
     .integer()
     .min(1)
@@ -72,6 +98,15 @@ export function validateEnvironment(
   }
   if (value.NODE_ENV === 'production' && value.DEV_AUTH_BYPASS === true) {
     throw new Error('DEV_AUTH_BYPASS must be disabled in production.');
+  }
+  if (
+    value.OPS_ALERTS_ENABLED === true &&
+    (typeof value.OPS_ALERTS_WEBHOOK_URL !== 'string' ||
+      value.OPS_ALERTS_WEBHOOK_URL.trim() === '')
+  ) {
+    throw new Error(
+      'OPS_ALERTS_WEBHOOK_URL is required when OPS_ALERTS_ENABLED=true.',
+    );
   }
   if (value.NODE_ENV === 'production') {
     const required = ['ML_API_KEY', 'JOBS_RUN_TOKEN', 'CRON_SECRET'];

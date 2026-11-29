@@ -6,6 +6,7 @@ import { DbService } from '../db/db.service';
 import { MlJobsService } from './ml-jobs.service';
 import { PrivacyJobsService } from './privacy-jobs.service';
 import { JobsService } from './jobs.service';
+import { OpsAlertsService } from '../operations/ops-alerts.service';
 
 export interface JobRunFailure {
   job_id: string;
@@ -35,6 +36,7 @@ export class JobsRunnerService {
     private readonly privacy: PrivacyJobsService,
     private readonly jobs: JobsService,
     private readonly config: ConfigService,
+    private readonly alerts: OpsAlertsService,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(JobsRunnerService.name);
@@ -99,6 +101,14 @@ export class JobsRunnerService {
       `SELECT count(*)::int AS count FROM jobs
        WHERE status = 'queued' AND run_at <= now()`,
     );
+    // Alerting reads the health snapshot after the queue has moved, so a job
+    // that just failed or recovered is reflected in this tick. A webhook
+    // problem must never fail the queue run itself.
+    try {
+      await this.alerts.evaluate();
+    } catch (error) {
+      this.logger.warn({ err: error }, 'Operations alert evaluation failed');
+    }
     return {
       ran,
       failed,

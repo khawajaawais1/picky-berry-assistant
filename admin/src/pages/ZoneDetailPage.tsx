@@ -8,6 +8,7 @@ import type {
   ZoneDetail,
 } from '../api/types';
 import { LineChart } from '../components/charts';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { VisibilityBadge } from '../components/VisibilityBadge';
 import {
   Badge,
@@ -56,6 +57,9 @@ export function ZoneDetailPage() {
   );
   const [selected, setSelected] = useState<string | null>(null);
   const [busySpecies, setBusySpecies] = useState<string | null>(null);
+  const [recomputeTarget, setRecomputeTarget] = useState<{
+    species?: string;
+  } | null>(null);
   const toast = useToast();
 
   const history = useApi<HistoryResponse>(
@@ -75,7 +79,7 @@ export function ZoneDetailPage() {
     }
   }, [data, selected]);
 
-  const recompute = async (species?: string) => {
+  const recompute = async (species?: string, confirmation?: string) => {
     if (!id) return;
     setBusySpecies(species ?? 'all');
     try {
@@ -84,6 +88,7 @@ export function ZoneDetailPage() {
       const result = await api<EnqueueResult>('/admin/scores/recompute', {
         method: 'POST',
         body,
+        confirmation,
       });
       toast(
         'good',
@@ -121,7 +126,7 @@ export function ZoneDetailPage() {
             <Button
               variant="primary"
               loading={busySpecies === 'all'}
-              onClick={() => void recompute()}
+              onClick={() => setRecomputeTarget({})}
             >
               Recompute zone
             </Button>
@@ -237,7 +242,9 @@ export function ZoneDetailPage() {
                       <Button
                         className="small ghost"
                         loading={busySpecies === score.species}
-                        onClick={() => void recompute(score.species)}
+                        onClick={() =>
+                          setRecomputeTarget({ species: score.species })
+                        }
                       >
                         Recompute
                       </Button>
@@ -524,6 +531,25 @@ export function ZoneDetailPage() {
         {formatTrust(0.5)}. Editing it belongs to feature 6.5 and is not
         available here.
       </p>
+      <ConfirmDialog
+        open={recomputeTarget !== null}
+        title={
+          recomputeTarget?.species
+            ? `Recompute ${recomputeTarget.species}`
+            : 'Recompute zone'
+        }
+        consequence="The worker will recompute the selected score and replace its current row. The API deduplicates while a job is queued."
+        confirmLabel="Recompute"
+        requireReason={false}
+        destructive
+        busy={busySpecies !== null}
+        onClose={() => setRecomputeTarget(null)}
+        onConfirm={(_reason, confirmation) => {
+          const target = recomputeTarget;
+          setRecomputeTarget(null);
+          void recompute(target?.species, confirmation);
+        }}
+      />
     </div>
   );
 }

@@ -11,6 +11,11 @@ info:
     `Cache-Control: no-store` because they contain operational data and account emails.
 
     Mutating routes write one row to `audit_log` with the caller, the target and the request id.
+
+    When the API runs with `NODE_ENV=production`, every mutating admin request must also send
+    `X-Admin-Production-Confirmation: production`. The console only sends this header after the
+    operator types the phrase in the production dialog. A missing or wrong value returns
+    `403 PRODUCTION_CONFIRMATION_REQUIRED`; report restore is exempt because it widens visibility.
 servers:
   - url: /api/v1
 security:
@@ -63,6 +68,35 @@ paths:
                       }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/operations/alerts:
+    get:
+      operationId: listAdminOperationsAlerts
+      tags: [admin]
+      summary: Recent operations-health alert deliveries
+      description: >-
+        Read-only view of the `ops.alert` and `ops.alert.recovery` audit rows.
+        Each delivery records the check, transition, outcome and HTTP error; the
+        webhook URL is never stored or returned.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        '200':
+          description: Newest first, limited to `limit` rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [alerts]
+                properties:
+                  alerts:
+                    type: array
+                    items:
+                      { $ref: '#/components/schemas/OperationsAlertEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
   /admin/map:
     get:
       operationId: getAdminMap
@@ -194,6 +228,7 @@ paths:
             required: true,
             schema: { type: integer, minimum: 1 },
           }
+        - $ref: '#/components/parameters/ProductionConfirmation'
       requestBody:
         required: false
         content:
@@ -226,6 +261,12 @@ paths:
       parameters:
         - { name: species, in: query, schema: { type: string } }
         - { name: zone_id, in: query, schema: { type: string, format: uuid } }
+        - {
+            name: report_id,
+            in: query,
+            description: 'Return exactly this report, used by audit deep links',
+            schema: { type: string, format: uuid },
+          }
         - {
             name: min_rating,
             in: query,
@@ -291,12 +332,14 @@ paths:
         that flag; other moderation flags are left untouched. This route does
         not change reporter trust. The change and its reason are written to
         the audit log, and score and analytics refreshes are queued when
-        visibility changes.
+        visibility changes. Read the trail with
+        `GET /admin/audit?target_type=report&target_id={id}`.
       parameters:
         - name: id
           in: path
           required: true
           schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/ProductionConfirmation'
       requestBody:
         required: true
         content:
@@ -387,6 +430,7 @@ paths:
             required: true,
             schema: { type: string, format: uuid },
           }
+        - $ref: '#/components/parameters/ProductionConfirmation'
       requestBody:
         required: true
         content:
@@ -424,6 +468,7 @@ paths:
             required: true,
             schema: { type: string, format: uuid },
           }
+        - $ref: '#/components/parameters/ProductionConfirmation'
       requestBody:
         required: true
         content:
@@ -488,7 +533,14 @@ paths:
         - {
             name: target_type,
             in: query,
+            description: 'Exact target type, for example user, zone, job, report or operations',
             schema: { type: string, maxLength: 40 },
+          }
+        - {
+            name: target_id,
+            in: query,
+            description: 'Exact target id; use with target_type=report to read one report''s visibility history',
+            schema: { type: string, maxLength: 128 },
           }
         - {
             name: days,
@@ -545,6 +597,8 @@ paths:
       tags: [admin]
       summary: Enqueue a score recomputation
       description: With neither `zone_id` nor `species`, enqueues today's `score_zones_daily`; supply both fields to enqueue a zone/species recomputation. An optional `reason` is recorded for the audit entry. Repeats are deduplicated while a job is queued.
+      parameters:
+        - $ref: '#/components/parameters/ProductionConfirmation'
       requestBody:
         required: false
         content:
@@ -576,6 +630,8 @@ paths:
       tags: [admin]
       summary: Enqueue a materialized analytics refresh
       description: Enqueues refresh_analytics; repeated requests are deduplicated while a job is queued and audited.
+      parameters:
+        - $ref: '#/components/parameters/ProductionConfirmation'
       responses:
         '202':
           description: The queued refresh job
@@ -604,6 +660,15 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ProductionConfirmation:
+      name: X-Admin-Production-Confirmation
+      in: header
+      required: false
+      description: >-
+        Required in production for mutating admin requests. The value must be
+        `production`; the console sends it only after the typed confirmation.
+        Report restore is exempt.
+      schema: { type: string, enum: [production] }
   schemas:
     AdminMapSpot:
       type: object
@@ -655,6 +720,41 @@ components:
         spots:
           type: array
           items: { $ref: '#/components/schemas/AdminMapSpot' }
+    OperationsAlertEntry:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          action,
+          kind,
+          transition,
+          check_id,
+          label,
+          status,
+          previous_status,
+          delivery,
+          response_status,
+          error,
+          request_id,
+          created_at,
+        ]
+      properties:
+        id: { type: integer }
+        action: { type: string, enum: [ops.alert, ops.alert.recovery] }
+        kind: { type: string, enum: [alert, recovery] }
+        transition:
+          { type: string, enum: [initial, escalation, recovery, update] }
+        check_id: { type: string }
+        label: { type: string, nullable: true }
+        status: { type: string, enum: [ok, warn, fail] }
+        previous_status:
+          { type: string, enum: [ok, warn, fail], nullable: true }
+        delivery: { type: string, enum: [delivered, failed] }
+        response_status: { type: integer, nullable: true }
+        error: { type: string, nullable: true }
+        request_id: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
     OperationsHealthCheck:
       type: object
       required:
