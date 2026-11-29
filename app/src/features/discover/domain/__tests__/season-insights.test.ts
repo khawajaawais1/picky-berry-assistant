@@ -101,7 +101,9 @@ describe('the visits this device has actually saved', () => {
       {
         amountText: '',
         date: '24 Aug',
-        minutes: 0,
+        // The feedback contract sends no visit length, so the API has none to give: it stays
+        // unknown rather than becoming a visit that lasted no time at all.
+        minutes: null,
         recordedAt: '2026-08-24T09:30:00.000Z',
         speciesId: 'lingonberry',
         status: 'synced',
@@ -109,6 +111,25 @@ describe('the visits this device has actually saved', () => {
       },
     ]);
     expect(syncedHistoryRows(api, new Set(), 'fi')[0]?.amountText).toBe('1,5 kg');
+  });
+
+  it('leaves the length out of a synced row whose length is unknown', () => {
+    const [row] = syncedHistoryRows(
+      [
+        {
+          clientId: null,
+          zoneName: 'Laajavuori 1',
+          species: 'bilberry',
+          amount: { value: 2, unit: 'L' as const },
+          minutes: null,
+          recordedAt: '2026-08-27T09:30:00.000Z',
+        },
+      ],
+      new Set(),
+      'en',
+    );
+
+    expect(historyRowMeta(row!)).toBe('27 Aug · 2 L');
   });
 
   it('has no rows for a device that has saved nothing', () => {
