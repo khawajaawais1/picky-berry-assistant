@@ -8,8 +8,10 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cspViolations } from '../lib/browser.mjs';
 import {
+  apiBaseUrlFromHealthUrl,
+  apiHealthUrlFromBase,
   assertApiHealth,
-  assertBuildApiOrigin,
+  assertBuildApiBase,
   assertBuildDeploymentId,
   assertBuildVersion,
   assertIgnoreCommandBuildsOnMissing,
@@ -20,6 +22,7 @@ import {
   expectedBuildSha,
   DEFAULT_ADMIN_DIR,
   readVercelIgnoreCommand,
+  resolveDeployConfig,
   runIgnoreCommand,
   SIGN_IN_PATH,
   signInUrl,
@@ -175,28 +178,84 @@ test('the deployed build identity matches the expected commit', () => {
   assert.throws(() => assertBuildVersion({ build_sha: sha }, sha), /no version/);
 });
 
-test('the built admin API origin must match the expected API origin', () => {
+test('the built admin API base path must match the expected API base', () => {
   const payload = {
     build_sha: 'a'.repeat(40),
     version: '0.1.0',
-    api_base_url: 'https://api.example.com/api/v1',
+    api_base_url: 'https://api.example.com/api/v1/',
   };
   assert.equal(
-    assertBuildApiOrigin(payload, 'https://api.example.com'),
-    'https://api.example.com',
+    assertBuildApiBase(payload, 'https://api.example.com/api/v1'),
+    'https://api.example.com/api/v1',
   );
   assert.throws(
-    () => assertBuildApiOrigin(payload, 'https://staging-api.example.com'),
+    () =>
+      assertBuildApiBase(
+        { ...payload, api_base_url: 'https://api.example.com/api/v2' },
+        'https://api.example.com/api/v1',
+      ),
+    /API base.*does not match/,
+  );
+  assert.throws(
+    () =>
+      assertBuildApiBase(
+        { ...payload, api_base_url: 'https://api.example.com/api/v1/extra' },
+        'https://api.example.com/api/v1',
+      ),
     /does not match/,
   );
   assert.throws(
-    () => assertBuildApiOrigin({ ...payload, api_base_url: '/api/v1' }, 'https://api.example.com'),
+    () => assertBuildApiBase({ ...payload, api_base_url: '/api/v1' }, 'https://api.example.com/api/v1'),
     /absolute URL/,
   );
   assert.throws(
-    () => assertBuildApiOrigin({ ...payload, api_base_url: undefined }, 'https://api.example.com'),
+    () => assertBuildApiBase({ ...payload, api_base_url: undefined }, 'https://api.example.com/api/v1'),
     /api_base_url/,
   );
+  assert.throws(
+    () =>
+      assertBuildApiBase(
+        { ...payload, api_base_url: 'https://api.example.com/api/v1?tenant=other' },
+        'https://api.example.com/api/v1',
+      ),
+    /query or fragment/,
+  );
+});
+
+test('the API health probe is derived from the built API base path', () => {
+  assert.equal(
+    apiBaseUrlFromHealthUrl('https://api.example.com/api/v1/health'),
+    'https://api.example.com/api/v1',
+  );
+  assert.equal(
+    apiBaseUrlFromHealthUrl('https://api.example.com/health'),
+    'https://api.example.com',
+  );
+  assert.equal(
+    apiHealthUrlFromBase('https://api.example.com/api/v1/'),
+    'https://api.example.com/api/v1/health',
+  );
+  assert.equal(
+    apiHealthUrlFromBase('https://api.example.com'),
+    'https://api.example.com/health',
+  );
+  assert.throws(
+    () => apiBaseUrlFromHealthUrl('https://api.example.com/api/v1'),
+    /must end with \/health/,
+  );
+  assert.throws(
+    () => apiBaseUrlFromHealthUrl('https://api.example.com/api/v1/health?tenant=other'),
+    /query or fragment/,
+  );
+});
+
+test('the expected API base comes from the configured health endpoint', () => {
+  const config = resolveDeployConfig({
+    ADMIN_URL: 'https://admin.example.com',
+    API_HEALTH_URL: 'https://api.example.com/api/v1/health',
+  });
+  assert.equal(config.apiHealthUrl, 'https://api.example.com/api/v1/health');
+  assert.equal(config.expectedApiBaseUrl, 'https://api.example.com/api/v1');
 });
 
 test('the built deployment ID must match the deployment that triggered the check', () => {

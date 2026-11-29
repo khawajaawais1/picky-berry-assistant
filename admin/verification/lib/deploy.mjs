@@ -14,6 +14,7 @@ const ASSET_TAG_PATTERN =
   /<(?:script|link|img|source)\b[^>]*\b(?:src|href)\s*=\s*["']([^"']+)["'][^>]*>/gi;
 const DEFAULT_API_HEALTH_URL =
   'https://picky-berry-assistant.vercel.app/api/v1/health';
+const API_HEALTH_PATH = '/health';
 const REQUIRED_CSP = [
   "default-src 'self'",
   "script-src 'self'",
@@ -46,13 +47,50 @@ function httpUrl(value, name) {
   return url.href.replace(/\/+$/, '');
 }
 
+function normalizeApiBase(value, name) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`${name} is not an absolute URL: ${value}.`);
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`${name} must be an http(s) URL: ${value}.`);
+  }
+  if (url.search || url.hash) {
+    throw new Error(`${name} must not include a query or fragment: ${value}.`);
+  }
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
+}
+
+export function apiBaseUrlFromHealthUrl(healthUrl) {
+  const normalized = httpUrl(healthUrl, 'API_HEALTH_URL');
+  const url = new URL(normalized);
+  if (url.search || url.hash) {
+    throw new Error('API_HEALTH_URL must not include a query or fragment.');
+  }
+  if (!url.pathname.endsWith(API_HEALTH_PATH)) {
+    throw new Error(`API_HEALTH_URL must end with ${API_HEALTH_PATH}; got ${url.pathname}.`);
+  }
+  return normalizeApiBase(
+    `${url.origin}${url.pathname.slice(0, -API_HEALTH_PATH.length)}`,
+    'The expected API base',
+  );
+}
+
+export function apiHealthUrlFromBase(apiBaseUrl) {
+  return `${normalizeApiBase(apiBaseUrl, 'API base')}${API_HEALTH_PATH}`;
+}
+
 export function resolveDeployConfig(env = process.env, { cwd = DEFAULT_ADMIN_DIR } = {}) {
+  const apiHealthUrl = httpUrl(
+    env.API_HEALTH_URL?.trim() || DEFAULT_API_HEALTH_URL,
+    'API_HEALTH_URL',
+  );
   return {
     adminUrl: httpUrl(required(env, 'ADMIN_URL'), 'ADMIN_URL'),
-    apiHealthUrl: httpUrl(
-      env.API_HEALTH_URL?.trim() || DEFAULT_API_HEALTH_URL,
-      'API_HEALTH_URL',
-    ),
+    apiHealthUrl,
+    expectedApiBaseUrl: apiBaseUrlFromHealthUrl(apiHealthUrl),
     bypassSecret: env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim() || null,
     expectedDeploymentId: env.EXPECTED_DEPLOYMENT_ID?.trim() || null,
     cwd,
@@ -162,7 +200,7 @@ export function assertBuildDeploymentId(payload, expectedId) {
   return actual;
 }
 
-export function assertBuildApiOrigin(payload, expectedOrigin) {
+export function assertBuildApiBase(payload, expectedBaseUrl) {
   if (!payload || typeof payload !== 'object') {
     throw new Error('The deployed version endpoint did not return a JSON object.');
   }
@@ -170,18 +208,14 @@ export function assertBuildApiOrigin(payload, expectedOrigin) {
   if (!base) {
     throw new Error('The deployed version endpoint has no api_base_url.');
   }
-  let actualOrigin;
-  try {
-    actualOrigin = new URL(base).origin;
-  } catch {
-    throw new Error(`The deployed api_base_url is not an absolute URL: ${base}.`);
-  }
-  if (actualOrigin !== expectedOrigin) {
+  const actual = normalizeApiBase(base, 'The deployed api_base_url');
+  const expected = normalizeApiBase(expectedBaseUrl, 'The expected API base');
+  if (actual !== expected) {
     throw new Error(
-      `The built admin API origin ${actualOrigin} does not match expected ${expectedOrigin}.`,
+      `The built admin API base ${actual} does not match expected ${expected}.`,
     );
   }
-  return actualOrigin;
+  return actual;
 }
 
 export function assetReferences(html, pageUrl) {

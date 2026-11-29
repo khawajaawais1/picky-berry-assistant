@@ -166,7 +166,8 @@ One-time setup in the Vercel project:
 2. Add the repository variable `VERCEL_ADMIN_PROJECT_ID` with the admin project's `prj_…` ID. The
    workflow ignores production events from other Vercel projects in this repository.
 3. Optionally set the repository variable `ADMIN_API_HEALTH_URL`; otherwise the smoke uses the
-   production API health endpoint already documented in `deploy.mjs`.
+   production API health endpoint already documented in `deploy.mjs`. Its origin and path define
+   the required built API base, and the smoke derives the health probe from the build's own base.
 4. In **Settings → Build and Deployment → Deployment Checks**, add a GitHub check named
    `Vercel - picky-admin: post-deploy smoke`. Keep automatic production aliasing enabled. Until
    that check is selected, the workflow result is visible but does not block promotion.
@@ -188,11 +189,14 @@ npm run verify:deploy
 The bypass secret is only needed when Vercel Deployment Protection is enabled. Without it, the
 sign-in page redirects to Vercel SSO and the check reports that protection is active. The check
 verifies that `/sign-in` serves the built console, that `/version.json` reports the expected
-commit, deployment ID and an `api_base_url` whose origin matches `API_HEALTH_URL`, that every
-script/stylesheet/image referenced by the sign-in page returns its expected content type, and
-that the CSP and security headers from `vercel.json` are present. It then loads the real sign-in
-form in Chromium, fails on CSP console violations, and proves an API health request from the admin
-origin passes CORS. Install the browser once locally with `npx playwright install chromium`.
+commit, deployment ID and an `api_base_url` whose origin and full path match the base of
+`API_HEALTH_URL`, that every script/stylesheet/image referenced by the sign-in page returns its
+expected content type, and that the CSP and security headers from `vercel.json` are present. Both
+the API health fetch and the browser CORS probe use the health URL derived from the build's
+`api_base_url`, so a wrong API path fails even when the origin is correct. It then loads the real
+sign-in form in Chromium, fails on CSP console violations, and proves an API health request from
+the admin origin passes CORS. Install the browser once locally with
+`npx playwright install chromium`.
 
 The check also executes the actual Vercel `ignoreCommand` with a missing previous SHA and expects
 exit `1` (build), then with an unchanged tree and expects exit `0` (skip). The same regression test
