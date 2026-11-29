@@ -53,6 +53,37 @@ describe('AppController (e2e)', () => {
       .expect({ status: 'ok', db: 'ok', version: '1.0.0' });
   });
 
+  describe('/reset-password (GET), the page an emailed link opens', () => {
+    it('hands a valid token to the app and keeps it out of caches and referrers', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/reset-password?token=abcDEF123_-token')
+        .expect(200);
+
+      expect(response.headers['content-type']).toMatch(/text\/html/);
+      expect(response.headers['cache-control']).toMatch(/no-store/);
+      expect(response.headers['referrer-policy']).toBe('no-referrer');
+      expect(response.text).toContain(
+        'picky://reset-password?token=abcDEF123_-token',
+      );
+    });
+
+    it('shows no app link when the token is missing or malformed, and echoes nothing back', async () => {
+      for (const query of [
+        '',
+        '?token=',
+        '?token=<script>alert(1)</script>',
+        '?token=a b',
+      ]) {
+        const response = await request(app.getHttpServer())
+          .get(`/reset-password${query}`)
+          .expect(400);
+        expect(response.text).not.toContain('picky://');
+        expect(response.text).not.toContain('<script>alert');
+        expect(response.headers['cache-control']).toMatch(/no-store/);
+      }
+    });
+  });
+
   it('allows only the configured browser origins', async () => {
     const server = app.getHttpServer();
     const allowed = await request(server)
