@@ -6,14 +6,14 @@ import { enqueueReport, readReportQueue, type VisitReport } from '@/services/rep
 import {
   createReportsApi,
   flushReportQueue,
-  parseKilograms,
+  parseLitres,
   parseSeason,
   parseZoneReportPage,
   ReportsReadError,
 } from '../reports-api';
 
 const REPORT: VisitReport = {
-  amountText: '1,3 kg',
+  amountText: '1,3 l',
   minutes: 52,
   recordedAt: '2026-08-28T10:55:00.000Z',
   speciesId: 'bilberry',
@@ -39,12 +39,24 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
-describe('parseKilograms', () => {
-  it('reads the picker’s typed harvest in either decimal mark', () => {
-    expect(parseKilograms('1,3 kg')).toBe(1.3);
-    expect(parseKilograms('2')).toBe(2);
-    expect(parseKilograms('a bucket')).toBeNull();
-    expect(parseKilograms('')).toBeNull();
+describe('parseLitres', () => {
+  it('reads the picker’s typed harvest in litres, in either decimal mark', () => {
+    expect(parseLitres('1,3 l')).toBe(1.3);
+    expect(parseLitres('1.3 L')).toBe(1.3);
+    expect(parseLitres('2')).toBe(2);
+    expect(parseLitres('a bucket')).toBeNull();
+    expect(parseLitres('')).toBeNull();
+  });
+
+  it('does not send kilograms as litres', () => {
+    // A report queued before the form asked for litres may say "1,3 kg": there is no honest
+    // litre figure for it, so it goes without one rather than with the wrong unit.
+    expect(parseLitres('1,3 kg')).toBeNull();
+  });
+
+  it('keeps to the API’s 0–200 litre range', () => {
+    expect(parseLitres('200')).toBe(200);
+    expect(parseLitres('201')).toBeNull();
   });
 });
 

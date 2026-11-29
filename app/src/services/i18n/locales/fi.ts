@@ -355,8 +355,8 @@ export const fi: Record<TranslationKey, string> = {
   'report.rating.fair': 'Kohtalaisesti',
   'report.rating.good': 'Hyvin',
   'report.rating.lots': 'Paljon',
-  'report.amount.label': 'Kerätty määrä · valinnainen',
-  'report.amount.placeholder': '1,3 kg',
+  'report.amount.label': 'Kerätty määrä litroina · valinnainen',
+  'report.amount.placeholder': '1,3 l',
   'report.offline.title': 'Offline-tila · valmis jonoon',
   'report.offline.body':
     'Käyntisi ja raporttisi pysyvät tällä puhelimella ja siirtyvät, kun olet verkossa.',

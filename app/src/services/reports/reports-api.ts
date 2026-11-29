@@ -80,13 +80,19 @@ const str = (value: unknown): string | null => (typeof value === 'string' ? valu
 const num = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
 
-/** The picker's typed harvest ("1,3", "1.3 kg") as kilograms, or nothing when it is not one. */
-export function parseKilograms(text: string): number | null {
-  const match = /^\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:kg)?\s*$/i.exec(text);
+/** The API's ceiling for one rating's `amount_l`. */
+const MAX_LITRES = 200;
+
+/**
+ * The picker's typed harvest ("1,3", "1.3 l") as litres, or nothing when it is not one. The
+ * feedback contract stores litres (`amount_l`), so a figure typed in another unit is not one.
+ */
+export function parseLitres(text: string): number | null {
+  const match = /^\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:l)?\s*$/i.exec(text);
   if (!match) return null;
 
   const value = Number(match[1]!.replace(',', '.'));
-  return value >= 0 && value <= 500 ? value : null;
+  return value >= 0 && value <= MAX_LITRES ? value : null;
 }
 
 function parseZoneReport(value: unknown): ZoneReport | null {
@@ -184,7 +190,7 @@ export function createReportsApi({ client }: { client: ApiClient }): ReportsApi 
   return {
     async send(report) {
       if (!report.clientId) return 'refused';
-      const amountL = parseKilograms(report.amountText);
+      const amountL = parseLitres(report.amountText);
       const rating = {
         species: report.speciesId,
         rating: report.yieldRating,
