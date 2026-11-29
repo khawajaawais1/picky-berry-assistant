@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-import { assertBrowserSignIn } from './lib/browser.mjs';
+import { assertAuthenticatedAdmin, assertBrowserSignIn } from './lib/browser.mjs';
 import {
   assertApiHealth,
-  assertBuildApiOrigin,
+  assertBuildApiBase,
+  assertBuildDeploymentId,
   assertBuildVersion,
   assertIgnoreCommandBuildsOnMissing,
   assertIgnoreCommandSkipsUnchanged,
   assertSignInPage,
+  apiHealthUrlFromBase,
   assetReferences,
   expectedAssetType,
   expectedBuildSha,
@@ -70,12 +72,21 @@ async function assertAssets(adminUrl, html, bypassSecret) {
 async function main() {
   const config = resolveDeployConfig();
   const expectedSha = expectedBuildSha();
-  const expectedApiOrigin = new URL(config.apiHealthUrl).origin;
   const ignoreCommand = readVercelIgnoreCommand({ cwd: config.cwd });
   const results = [];
+  let builtApiHealthUrl = null;
+
+  function requireBuiltApiHealthUrl() {
+    if (!builtApiHealthUrl) {
+      throw new Error(
+        'The built API base is unavailable; the version metadata check must pass before probing health.',
+      );
+    }
+    return builtApiHealthUrl;
+  }
 
   results.push(
-    await verify('deployed build identity and API origin', async () => {
+    await verify('deployed build identity and API base', async () => {
       const response = await fetch(`${config.adminUrl}/version.json?smoke=${Date.now()}`, {
         headers: protectionHeaders(config.bypassSecret, 'application/json'),
         cache: 'no-store',
@@ -91,8 +102,12 @@ async function main() {
         throw new Error('The version endpoint did not return JSON.');
       }
       const identity = assertBuildVersion(payload, expectedSha);
-      const apiOrigin = assertBuildApiOrigin(payload, expectedApiOrigin);
-      return `${identity}; API ${apiOrigin}`;
+      const apiBase = assertBuildApiBase(payload, config.expectedApiBaseUrl);
+      builtApiHealthUrl = apiHealthUrlFromBase(apiBase);
+      const deploymentId = config.expectedDeploymentId
+        ? `; deployment ${assertBuildDeploymentId(payload, config.expectedDeploymentId)}`
+        : '';
+      return `${identity}; API ${apiBase}${deploymentId}`;
     }),
   );
 
@@ -131,7 +146,19 @@ async function main() {
     await verify('browser sign-in, CSP and admin-origin CORS', () =>
       assertBrowserSignIn({
         adminUrl: config.adminUrl,
-        apiHealthUrl: config.apiHealthUrl,
+        apiHealthUrl: requireBuiltApiHealthUrl(),
+        bypassSecret: config.bypassSecret,
+      }),
+    ),
+  );
+
+  results.push(
+    await verify('authenticated admin login, session and logout', () =>
+      assertAuthenticatedAdmin({
+        adminUrl: config.adminUrl,
+        credentials: config.testAccount,
+        protectedPath: '/operations',
+        protectedHeading: 'Operations',
         bypassSecret: config.bypassSecret,
       }),
     ),
@@ -139,7 +166,7 @@ async function main() {
 
   results.push(
     await verify('API health', async () => {
-      const response = await fetch(config.apiHealthUrl, {
+      const response = await fetch(requireBuiltApiHealthUrl(), {
         headers: { Accept: 'application/json' },
       });
       const payload = await response.json();

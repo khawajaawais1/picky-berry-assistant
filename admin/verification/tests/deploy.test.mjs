@@ -8,8 +8,11 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cspViolations } from '../lib/browser.mjs';
 import {
+  apiBaseUrlFromHealthUrl,
+  apiHealthUrlFromBase,
   assertApiHealth,
-  assertBuildApiOrigin,
+  assertBuildApiBase,
+  assertBuildDeploymentId,
   assertBuildVersion,
   assertIgnoreCommandBuildsOnMissing,
   assertIgnoreCommandSkipsUnchanged,
@@ -19,6 +22,7 @@ import {
   expectedBuildSha,
   DEFAULT_ADMIN_DIR,
   readVercelIgnoreCommand,
+  resolveDeployConfig,
   runIgnoreCommand,
   SIGN_IN_PATH,
   signInUrl,
@@ -174,27 +178,126 @@ test('the deployed build identity matches the expected commit', () => {
   assert.throws(() => assertBuildVersion({ build_sha: sha }, sha), /no version/);
 });
 
-test('the built admin API origin must match the expected API origin', () => {
+test('the built admin API base path must match the expected API base', () => {
+  const payload = {
+    build_sha: 'a'.repeat(40),
+    version: '0.1.0',
+    api_base_url: 'https://api.example.com/api/v1/',
+  };
+  assert.equal(
+    assertBuildApiBase(payload, 'https://api.example.com/api/v1'),
+    'https://api.example.com/api/v1',
+  );
+  assert.throws(
+    () =>
+      assertBuildApiBase(
+        { ...payload, api_base_url: 'https://api.example.com/api/v2' },
+        'https://api.example.com/api/v1',
+      ),
+    /API base.*does not match/,
+  );
+  assert.throws(
+    () =>
+      assertBuildApiBase(
+        { ...payload, api_base_url: 'https://api.example.com/api/v1/extra' },
+        'https://api.example.com/api/v1',
+      ),
+    /does not match/,
+  );
+  assert.throws(
+    () => assertBuildApiBase({ ...payload, api_base_url: '/api/v1' }, 'https://api.example.com/api/v1'),
+    /absolute URL/,
+  );
+  assert.throws(
+    () => assertBuildApiBase({ ...payload, api_base_url: undefined }, 'https://api.example.com/api/v1'),
+    /api_base_url/,
+  );
+  assert.throws(
+    () =>
+      assertBuildApiBase(
+        { ...payload, api_base_url: 'https://api.example.com/api/v1?tenant=other' },
+        'https://api.example.com/api/v1',
+      ),
+    /query or fragment/,
+  );
+});
+
+test('the API health probe is derived from the built API base path', () => {
+  assert.equal(
+    apiBaseUrlFromHealthUrl('https://api.example.com/api/v1/health'),
+    'https://api.example.com/api/v1',
+  );
+  assert.equal(
+    apiBaseUrlFromHealthUrl('https://api.example.com/health'),
+    'https://api.example.com',
+  );
+  assert.equal(
+    apiHealthUrlFromBase('https://api.example.com/api/v1/'),
+    'https://api.example.com/api/v1/health',
+  );
+  assert.equal(
+    apiHealthUrlFromBase('https://api.example.com'),
+    'https://api.example.com/health',
+  );
+  assert.throws(
+    () => apiBaseUrlFromHealthUrl('https://api.example.com/api/v1'),
+    /must end with \/health/,
+  );
+  assert.throws(
+    () => apiBaseUrlFromHealthUrl('https://api.example.com/api/v1/health?tenant=other'),
+    /query or fragment/,
+  );
+});
+
+test('the expected API base comes from the configured health endpoint', () => {
+  const config = resolveDeployConfig({
+    ADMIN_URL: 'https://admin.example.com',
+    API_HEALTH_URL: 'https://api.example.com/api/v1/health',
+    ADMIN_TEST_EMAIL: 'verify-admin@example.com',
+    ADMIN_TEST_PASSWORD: 'dedicated-test-password',
+  });
+  assert.equal(config.apiHealthUrl, 'https://api.example.com/api/v1/health');
+  assert.equal(config.expectedApiBaseUrl, 'https://api.example.com/api/v1');
+  assert.deepEqual(config.testAccount, {
+    email: 'verify-admin@example.com',
+    password: 'dedicated-test-password',
+  });
+});
+
+test('the authenticated smoke requires dedicated account environment variables', () => {
+  assert.throws(
+    () =>
+      resolveDeployConfig({
+        ADMIN_URL: 'https://admin.example.com',
+        ADMIN_TEST_PASSWORD: 'dedicated-test-password',
+      }),
+    /ADMIN_TEST_EMAIL/,
+  );
+  assert.throws(
+    () =>
+      resolveDeployConfig({
+        ADMIN_URL: 'https://admin.example.com',
+        ADMIN_TEST_EMAIL: 'verify-admin@example.com',
+      }),
+    /ADMIN_TEST_PASSWORD/,
+  );
+});
+
+test('the built deployment ID must match the deployment that triggered the check', () => {
   const payload = {
     build_sha: 'a'.repeat(40),
     version: '0.1.0',
     api_base_url: 'https://api.example.com/api/v1',
+    deployment_id: 'dpl_123',
   };
-  assert.equal(
-    assertBuildApiOrigin(payload, 'https://api.example.com'),
-    'https://api.example.com',
-  );
+  assert.equal(assertBuildDeploymentId(payload, 'dpl_123'), 'dpl_123');
   assert.throws(
-    () => assertBuildApiOrigin(payload, 'https://staging-api.example.com'),
+    () => assertBuildDeploymentId(payload, 'dpl_other'),
     /does not match/,
   );
   assert.throws(
-    () => assertBuildApiOrigin({ ...payload, api_base_url: '/api/v1' }, 'https://api.example.com'),
-    /absolute URL/,
-  );
-  assert.throws(
-    () => assertBuildApiOrigin({ ...payload, api_base_url: undefined }, 'https://api.example.com'),
-    /api_base_url/,
+    () => assertBuildDeploymentId({ ...payload, deployment_id: undefined }, 'dpl_123'),
+    /deployment_id/,
   );
 });
 
@@ -248,6 +351,24 @@ test('sign-in HTML and API health require the deployed contracts', () => {
   );
   assert.doesNotThrow(() => assertApiHealth(200, { status: 'ok', db: 'ok' }));
   assert.throws(() => assertApiHealth(200, { status: 'ok', db: 'down' }), /database health/);
+});
+
+test('the post-deploy workflow is driven by Vercel deployment metadata', () => {
+  const workflow = readFileSync(
+    path.join(DEFAULT_ADMIN_DIR, '..', '.github', 'workflows', 'admin-post-deploy.yml'),
+    'utf8',
+  );
+  assert.match(workflow, /repository_dispatch:/);
+  assert.match(workflow, /vercel\.deployment\.ready/);
+  assert.match(workflow, /client_payload\.url/);
+  assert.match(workflow, /client_payload\.git\.sha/);
+  assert.match(workflow, /client_payload\.id/);
+  assert.match(workflow, /vercel\/repository-dispatch\/actions\/status@v1/);
+  assert.match(workflow, /EXPECTED_DEPLOYMENT_ID/);
+  assert.match(workflow, /ADMIN_TEST_EMAIL/);
+  assert.match(workflow, /ADMIN_TEST_PASSWORD/);
+  assert.doesNotMatch(workflow, /workflow_dispatch/);
+  assert.doesNotMatch(workflow, /inputs\.admin_url/);
 });
 
 test('the checked-in vercel.json still has an ignore command', () => {
