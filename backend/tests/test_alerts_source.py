@@ -8,6 +8,8 @@ with no alerts must give an empty list.
 
 from __future__ import annotations
 
+import sys
+import types
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -64,8 +66,13 @@ def _row(**over) -> dict:
 
 
 def _read(rows: list[dict]) -> tuple[list, str]:
+    # The `job` extra (sqlalchemy) is not installed in the unit-test environment, so the
+    # source gets a stand-in module: only the SQL it sends and the rows it maps are under test.
     seen: list[str] = []
-    with patch("sqlalchemy.create_engine", return_value=_Engine(rows, seen)):
+    fake = types.ModuleType("sqlalchemy")
+    fake.create_engine = lambda *_a, **_k: _Engine(rows, seen)  # type: ignore[attr-defined]
+    fake.text = lambda sql: sql  # type: ignore[attr-defined]
+    with patch.dict(sys.modules, {"sqlalchemy": fake}):
         alerts = make_alerts_source("postgresql://test")()
     return alerts, " ".join(" ".join(seen).split())
 
