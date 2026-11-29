@@ -15,7 +15,10 @@ export function redact(value) {
 }
 
 function cell(value) {
-  return String(value ?? '—').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  return String(value ?? '—')
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|')
+    .replace(/\r?\n/g, ' ');
 }
 
 function status(value) {

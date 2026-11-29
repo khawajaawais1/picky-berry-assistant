@@ -68,6 +68,16 @@ test('a run with only passes is green', () => {
   assert.match(result.markdown, /PASS/);
 });
 
+test('escapes backslashes and pipes in table cells', () => {
+  const result = buildSummary({
+    ...context,
+    routes: [{ ...context.routes[0], heading: 'C:\\data | x' }],
+    apiChecks: [],
+    edgeChecks: [],
+  });
+  assert.ok(result.markdown.includes('C:\\\\data \\| x'));
+});
+
 test('redacts credentials before writing evidence', () => {
   const redacted = redact({
     email: 'admin@example.com',
