@@ -1,4 +1,4 @@
-import { dailyBars, formatAverageRating, formatStay } from '../analytics-insights';
+import { dailyBars, formatAverageRating, formatDay, formatStay } from '../analytics-insights';
 
 describe('formatStay', () => {
   it('writes minutes under an hour as minutes', () => {
@@ -58,6 +58,18 @@ describe('dailyBars', () => {
     // The API counts activity, so a negative day is a broken answer; it may not become a bar
     // taller than the days that are real.
     expect(dailyBars([-1, -2]).map((bar) => bar.height)).toEqual([0, 0]);
+  });
+});
+
+describe('formatDay', () => {
+  it('names the day in the reader’s short form', () => {
+    expect(formatDay('2026-11-01', 'en')).toBe('1 Nov');
+    expect(formatDay('2026-11-01', 'fi')).toBe('1.11.');
+  });
+
+  it('leaves a date it cannot read exactly as it came', () => {
+    expect(formatDay('2026-13-01', 'en')).toBe('2026-13-01');
+    expect(formatDay('yesterday', 'en')).toBe('yesterday');
   });
 });
 

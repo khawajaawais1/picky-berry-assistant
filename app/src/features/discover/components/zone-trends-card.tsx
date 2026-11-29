@@ -6,7 +6,8 @@ import type { ZoneAnalytics } from '@/services/analytics';
 import { interpolate, useTranslation } from '@/services/i18n';
 
 import { formatAverageRating, formatStay } from '../domain/analytics-insights';
-import { AnalyticsMetric } from './analytics-metric';
+import { AnalyticsMetric, AnalyticsMetricRow } from './analytics-metric';
+import { DailyChart } from './daily-chart';
 import { speciesLabelKey } from './species-copy';
 
 export type ZoneTrendsCardProps = {
@@ -39,23 +40,26 @@ export function ZoneTrendsCard({ analytics }: ZoneTrendsCardProps) {
           {interpolate(t('discover.zoneTrends.visitsHidden'), { min })}
         </AppText>
       ) : (
-        <View className="w-full flex-row gap-gap">
-          <AnalyticsMetric
-            label={t('discover.analytics.metric.visits')}
-            testID="zone-trends-visits"
-            value={String(visits.count)}
-          />
-          <AnalyticsMetric
-            label={t('discover.zoneTrends.metric.visitors')}
-            testID="zone-trends-visitors"
-            value={String(visits.visitors)}
-          />
-          <AnalyticsMetric
-            label={t('discover.analytics.metric.median')}
-            testID="zone-trends-median"
-            value={formatStay(visits.medianStayMin)}
-          />
-        </View>
+        <>
+          <AnalyticsMetricRow>
+            <AnalyticsMetric
+              label={t('discover.analytics.metric.visits')}
+              testID="zone-trends-visits"
+              value={String(visits.count)}
+            />
+            <AnalyticsMetric
+              label={t('discover.zoneTrends.metric.visitors')}
+              testID="zone-trends-visitors"
+              value={String(visits.visitors)}
+            />
+            <AnalyticsMetric
+              label={t('discover.analytics.metric.median')}
+              testID="zone-trends-median"
+              value={formatStay(visits.medianStayMin)}
+            />
+          </AnalyticsMetricRow>
+          <DailyChart days={analytics.daily} />
+        </>
       )}
 
       {reports.suppressed ? (
@@ -64,7 +68,7 @@ export function ZoneTrendsCard({ analytics }: ZoneTrendsCardProps) {
         </AppText>
       ) : (
         <>
-          <View className="w-full flex-row gap-gap">
+          <AnalyticsMetricRow>
             <AnalyticsMetric
               label={t('discover.analytics.metric.reports')}
               testID="zone-trends-reports"
@@ -75,7 +79,7 @@ export function ZoneTrendsCard({ analytics }: ZoneTrendsCardProps) {
               testID="zone-trends-rating"
               value={formatAverageRating(reports.avgRating, locale)}
             />
-          </View>
+          </AnalyticsMetricRow>
           {reports.bySpecies.map((entry) => {
             const key = speciesLabelKey(entry.species);
             return (

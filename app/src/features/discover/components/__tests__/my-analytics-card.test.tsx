@@ -49,6 +49,24 @@ describe('MyAnalyticsCard', () => {
     expect(card.getByText('Bilberry · 3 reports · 4.3 / 5')).toBeOnTheScreen();
   });
 
+  it('draws the window day by day', async () => {
+    await render(
+      <MyAnalyticsCard
+        analytics={{
+          ...ANALYTICS,
+          daily: [
+            { date: '2026-11-01', visits: 2, stayMin: 30, reports: 1 },
+            { date: '2026-11-02', visits: 0, stayMin: 0, reports: 0 },
+          ],
+        }}
+      />,
+    );
+
+    const card = within(screen.getByTestId('my-analytics'));
+    expect(card.getAllByTestId(/^daily-bar-/)).toHaveLength(2);
+    expect(card.getByLabelText('1 Nov: 2 visits')).toBeOnTheScreen();
+  });
+
   it('says so when the window holds no visits', async () => {
     await render(
       <MyAnalyticsCard

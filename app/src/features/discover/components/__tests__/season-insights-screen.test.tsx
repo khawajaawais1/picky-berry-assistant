@@ -70,6 +70,21 @@ describe('SeasonInsightsScreen', () => {
     expect(screen.getByTestId('season-bar-2')).toBeOnTheScreen();
   });
 
+  it('draws every season figure as a metric that can wrap at large text', async () => {
+    await render(<SeasonInsightsScreen reportsApi={reportsApi} />, { wrapper: QueryProvider });
+
+    const summary = within(await screen.findByTestId('season-summary'));
+    const metrics = summary.getAllByTestId('analytics-metric');
+
+    // Five figures in two rows; at 200 % text each keeps its own width so the row wraps
+    // instead of breaking “125 min” across lines.
+    expect(metrics).toHaveLength(5);
+    for (const metric of metrics) {
+      expect(metric).toHaveStyle({ flexShrink: 0 });
+    }
+    expect(summary.getByTestId('season-median')).toHaveTextContent('60 min');
+  });
+
   it('lists the API’s reports as synced and this phone’s queue as queued', async () => {
     await enqueueReport({
       amountText: '2.4 kg',

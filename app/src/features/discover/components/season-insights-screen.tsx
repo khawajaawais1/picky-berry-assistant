@@ -35,6 +35,7 @@ import {
   type VisitHistoryEntry,
   type VisitHistoryPeriod,
 } from '../domain/season-insights';
+import { AnalyticsMetric, AnalyticsMetricRow } from './analytics-metric';
 import { MyAnalyticsCard } from './my-analytics-card';
 import { speciesLabelKey } from './species-copy';
 
@@ -221,17 +222,19 @@ function SeasonFigures({ season }: { season: Season }) {
           {interpolate(t('discover.season.summary'), { year: String(season.year) })}
         </AppText>
 
-        <View className="w-full flex-row gap-gap">
-          <SeasonMetric
+        <AnalyticsMetricRow>
+          <AnalyticsMetric
             label={t('discover.season.metric.harvested')}
+            testID="season-harvested"
             value={
               season.harvestedL > 0
                 ? `${formatDecimal(season.harvestedL, locale)} L`
                 : `${formatDecimal(season.harvestedKg, locale)} kg`
             }
           />
-          <SeasonMetric
+          <AnalyticsMetric
             label={t('discover.season.metric.rate')}
+            testID="season-rate"
             value={
               season.harvestedL > 0
                 ? season.lPerHour === null
@@ -242,7 +245,7 @@ function SeasonFigures({ season }: { season: Season }) {
                   : formatDecimal(season.kgPerHour, locale)
             }
           />
-        </View>
+        </AnalyticsMetricRow>
 
         <View
           className="w-full"
@@ -250,20 +253,23 @@ function SeasonFigures({ season }: { season: Season }) {
           testID="season-divider"
         />
 
-        <View className="w-full flex-row gap-gap">
-          <SeasonMetric
+        <AnalyticsMetricRow>
+          <AnalyticsMetric
             label={t('discover.season.metric.zones')}
+            testID="season-zones"
             value={String(season.zonesVisited)}
           />
-          <SeasonMetric
+          <AnalyticsMetric
             label={t('discover.season.metric.stay')}
+            testID="season-stay"
             value={`${formatDecimal(season.stayHours, locale)} h`}
           />
-          <SeasonMetric
+          <AnalyticsMetric
             label={t('discover.season.metric.median')}
+            testID="season-median"
             value={season.medianMinutes === null ? '–' : `${season.medianMinutes} min`}
           />
-        </View>
+        </AnalyticsMetricRow>
       </View>
 
       <View
@@ -299,19 +305,6 @@ function SeasonFigures({ season }: { season: Season }) {
         )}
       </View>
     </>
-  );
-}
-
-function SeasonMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <View className="flex-1 gap-xs">
-      <AppText tone="accent" variant="stat">
-        {value}
-      </AppText>
-      <AppText tone="muted" variant="metadata">
-        {label}
-      </AppText>
-    </View>
   );
 }
 

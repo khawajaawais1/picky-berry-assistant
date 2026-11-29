@@ -21,6 +21,81 @@ const CORS = {
   'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
 };
 
+/**
+ * The picker's rolling analytics (`GET /me/analytics`), with the window's last day fixed so a
+ * chart does not move with the machine's clock. The values are deliberately long in the places
+ * the 200 % fix was about: “10 h 20 min” and “2 h 5 min” are the figures that used to break
+ * inside a half-width column.
+ */
+const ANALYTICS_WINDOW = {
+  days: 30,
+  from: '2026-10-31',
+  to: '2026-11-29',
+  timezone: 'Europe/Helsinki',
+};
+
+const ANALYTICS_DATES = Array.from({ length: ANALYTICS_WINDOW.days }, (_, index) =>
+  new Date(Date.UTC(2026, 9, 31) + index * 86_400_000).toISOString().slice(0, 10),
+);
+
+const MY_ANALYTICS = {
+  window: ANALYTICS_WINDOW,
+  visits: { count: 18, total_stay_min: 620, median_stay_min: 125, longest_stay_min: 240 },
+  zones_visited: {
+    count: 12,
+    top: [
+      {
+        zone_id: 'cc0e7929-de9f-516a-9049-7a25a1a6d092',
+        zone_name: 'Laajavuori 1',
+        visits: 6,
+        median_stay_min: 125,
+        last_visit_at: '2026-11-27T10:00:00.000Z',
+      },
+    ],
+  },
+  reports: {
+    count: 7,
+    by_species: [
+      { species: 'bilberry', count: 4, avg_rating: 3.6 },
+      { species: 'lingonberry', count: 3, avg_rating: 4.2 },
+    ],
+  },
+  daily: ANALYTICS_DATES.map((date, index) => ({
+    date,
+    visits: (index * 7) % 6,
+    stay_min: (index * 7) % 6 === 0 ? 0 : 30 + ((index * 13) % 60),
+    reports: index % 5 === 0 ? 1 : 0,
+  })),
+};
+
+/**
+ * A zone's privacy-suppressed analytics (`GET /analytics/zones/:id`). Three days are withheld
+ * (`null`), so the chart's masked columns are drawn and measured here too — a hidden day is not
+ * a zero, and the card says so. The figures match the card's three-over-two rows.
+ */
+function zoneAnalytics(zoneId: string) {
+  return {
+    zone_id: zoneId,
+    zone_name: 'Laajavuori 1',
+    window: ANALYTICS_WINDOW,
+    as_of: '2026-11-29T12:00:00.000Z',
+    min_users: 5,
+    visits: { suppressed: false, count: 12, visitors: 5, median_stay_min: 48 },
+    reports: {
+      suppressed: false,
+      count: 7,
+      reporters: 4,
+      avg_rating: 3.6,
+      by_species: [{ species: 'lingonberry', reports: 4, avg_rating: 3.8 }],
+    },
+    daily: ANALYTICS_DATES.map((date, index) =>
+      index % 10 === 3
+        ? { date, visits: null, reports: null }
+        : { date, visits: (index * 3) % 5, reports: index % 6 === 0 ? 1 : 0 },
+    ),
+  };
+}
+
 export async function fakeAccountService(page: Page): Promise<void> {
   const nicknames = new Map<string, string | null>();
   const emailByToken = new Map<string, string>();
@@ -160,6 +235,10 @@ export async function fakeAccountService(page: Page): Promise<void> {
         return;
       }
 
+      case '/api/v1/me/analytics':
+        // `/visits` reads the picker's rolling window; the cards only draw with this answer.
+        await answer(route, 200, MY_ANALYTICS);
+        return;
       case '/api/v1/auth/register': {
         // The service's own rule: a registration without both consent versions is refused.
         const consents = (body.consents ?? {}) as Record<string, unknown>;
@@ -235,6 +314,15 @@ export async function fakeAccountService(page: Page): Promise<void> {
         return;
       }
       default:
+        if (path.startsWith('/api/v1/analytics/zones/')) {
+          // `/zone-reports` asks for the zone's trends; the id is the path's own last segment.
+          await answer(
+            route,
+            200,
+            zoneAnalytics(decodeURIComponent(path.slice('/api/v1/analytics/zones/'.length))),
+          );
+          return;
+        }
         if (order !== null && path === `/api/v1/market/orders/${String(order.id)}`) {
           await answer(route, 200, order);
           return;

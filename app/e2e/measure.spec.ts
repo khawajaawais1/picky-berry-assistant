@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { LARGEST_FONT_SCALE, applyFontScale, findPageOverflow, measureCopy } from './measure';
+import {
+  LARGEST_FONT_SCALE,
+  applyFontScale,
+  findPageOverflow,
+  measureCopy,
+  measureFigures,
+} from './measure';
 
 /**
  * The probes are the instrument, so they are tested like one. A measurement that can
@@ -12,6 +18,29 @@ import { LARGEST_FONT_SCALE, applyFontScale, findPageOverflow, measureCopy } fro
  * independent of any screen the app happens to ship today.
  */
 test.describe('the measurement probes', () => {
+  test('reads a figure that fits as one line and one that wraps as more', async ({ page }) => {
+    // The two shapes the analytics cards' rows exist for: a value that fits, a value squeezed
+    // into a column too narrow for it, and a value clipped by a box that hides the rest. The
+    // third is what the first attempt at the cards looked like at 200 %.
+    await page.setContent(`
+      <div data-testid="fits" style="font: 27px/38px sans-serif; white-space: pre-wrap">10 h 20 min</div>
+      <div data-testid="squeezed" style="font: 54px/76px sans-serif; white-space: pre-wrap; width: 140px">10 h 20 min</div>
+      <div data-testid="clipped" style="font: 27px/38px sans-serif; white-space: nowrap; width: 40px; overflow: hidden">10 h 20 min</div>
+    `);
+
+    const [fits, squeezed, clipped, missing] = await measureFigures(page, [
+      'fits',
+      'squeezed',
+      'clipped',
+      'not-drawn',
+    ]);
+
+    expect(fits).toMatchObject({ found: true, lines: 1, clipped: false });
+    expect(squeezed!.lines).toBeGreaterThan(1);
+    expect(clipped).toMatchObject({ found: true, lines: 1, clipped: true });
+    expect(missing).toMatchObject({ found: false, lines: 0 });
+  });
+
   test('counts copy that wraps as more than one line', async ({ page }) => {
     await page.setContent('<div style="font: 16px/20px sans-serif; width: 24px">aaa bbb ccc</div>');
 

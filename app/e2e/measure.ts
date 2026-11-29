@@ -160,6 +160,56 @@ export async function measureCopy(page: Page, text: string): Promise<CopyMeasure
   }, text);
 }
 
+/**
+ * One analytics figure, measured where its value is drawn.
+ *
+ * The figures share a wrapping row, so the defect this measures is a figure that breaks
+ * *inside* itself — “10 h 20 min” across three lines — rather than the row moving it to a line
+ * of its own, which is the row's job. `lines` counts the line boxes the text occupies (the
+ * same distinct-tops reading `measureCopy` uses), and `clipped` catches a value cut off in a
+ * box too narrow for it.
+ *
+ * The value is found by its testID: the card's rows carry no ids of their own, and a container
+ * would include the label under the value as a second line.
+ */
+export type FigureMeasurement = {
+  testID: string;
+  /** False when nothing with this testID is on the page — a card that was never drawn. */
+  found: boolean;
+  lines: number;
+  height: number;
+  clipped: boolean;
+};
+
+export async function measureFigures(
+  page: Page,
+  testIDs: readonly string[],
+): Promise<FigureMeasurement[]> {
+  return page.evaluate((ids) => {
+    return ids.map((testID) => {
+      const element = document.querySelector<HTMLElement>(`[data-testid="${testID}"]`);
+
+      if (element === null) {
+        return { testID, found: false, lines: 0, height: 0, clipped: false };
+      }
+
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const fragments = Array.from(range.getClientRects()).filter(
+        (rect) => rect.width >= 1 && rect.height >= 1,
+      );
+
+      return {
+        testID,
+        found: true,
+        lines: new Set(fragments.map((rect) => Math.round(rect.top))).size,
+        height: Math.round(element.getBoundingClientRect().height),
+        clipped: element.scrollWidth > element.clientWidth + 1,
+      };
+    });
+  }, testIDs);
+}
+
 export type PageOverflow = {
   /** True when the document is wider than the viewport — the screen scrolls sideways. */
   scrollsHorizontally: boolean;
