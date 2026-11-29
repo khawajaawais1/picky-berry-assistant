@@ -632,6 +632,8 @@ export const fi: Record<TranslationKey, string> = {
   'privacy.accountSecurity.absent.title': 'Ei vielä täällä',
   'privacy.accountSecurity.absent.service':
     'Nimeäsi ja sähköpostiosoitettasi ei voi vielä muuttaa sovelluksessa.',
+  'privacy.accountSecurity.absent.email':
+    'Sähköpostiosoitettasi ei voi vielä muuttaa sovelluksessa.',
   'privacy.accountSecurity.absent.devices': 'Laitelistaa ei ole, eikä toista istuntoa voi päättää.',
   // Deleting the account at the service (ADR-065, the API plan's phase 5).
   'privacy.accountSecurity.delete.title': 'Poista tili',

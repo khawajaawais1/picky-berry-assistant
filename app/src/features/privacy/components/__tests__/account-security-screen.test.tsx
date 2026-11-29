@@ -43,6 +43,19 @@ describe('AccountSecurityScreen, editing the name (ADR-067)', () => {
     expect(screen.getByRole('button', { name: 'Save name' })).toBeOnTheScreen();
   });
 
+  it('does not say the name cannot be changed while the name is editable', async () => {
+    await signedIn();
+    await render(<AccountSecurityScreen accountApi={fakeAccountApi()} />);
+
+    expect(await screen.findByDisplayValue('Aino Korhonen')).toBeOnTheScreen();
+    expect(
+      screen.queryByText('Your name and email address cannot be changed in the app yet.'),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.getByText('Your email address cannot be changed in the app yet.'),
+    ).toBeOnTheScreen();
+  });
+
   it('saves a new name to the account and draws it in the account row', async () => {
     await signedIn();
     const api = fakeAccountApi();

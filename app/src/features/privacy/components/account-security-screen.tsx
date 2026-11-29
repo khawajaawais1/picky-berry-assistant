@@ -209,7 +209,11 @@ export function AccountSecurityScreen({
             {t('privacy.accountSecurity.absent.title')}
           </AppText>
           <AppText tone="muted" variant="bodySmall">
-            {t('privacy.accountSecurity.absent.service')}
+            {t(
+              session && profile
+                ? 'privacy.accountSecurity.absent.email'
+                : 'privacy.accountSecurity.absent.service',
+            )}
           </AppText>
           <AppText tone="muted" variant="bodySmall">
             {t('privacy.accountSecurity.absent.devices')}

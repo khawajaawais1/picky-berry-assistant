@@ -743,6 +743,7 @@ export const en = {
   'privacy.accountSecurity.absent.title': 'Not here yet',
   'privacy.accountSecurity.absent.service':
     'Your name and email address cannot be changed in the app yet.',
+  'privacy.accountSecurity.absent.email': 'Your email address cannot be changed in the app yet.',
   'privacy.accountSecurity.absent.devices':
     'There is no list of your devices and no second session to end.',
   // Deleting the account at the service (ADR-065, the API plan's phase 5).
