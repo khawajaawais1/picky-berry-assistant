@@ -2,6 +2,7 @@
 # Usage:  docker compose -f docker-compose.dev.yml up -d --build
 services:
   db:
+    platform: linux/amd64
     build: ./docker/postgres
     image: picky/postgis-h3:17-3.5
     container_name: picky-db

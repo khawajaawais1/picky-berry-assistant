@@ -3,7 +3,9 @@
 # which ships h3-pg as postgresql-17-h3.
 FROM postgis/postgis:17-3.5
 
-RUN apt-get update \
+# PostgreSQL moved the bullseye PGDG repository to the archive; point apt at it.
+RUN sed -i 's|http://apt.postgresql.org/pub/repos/apt|http://apt-archive.postgresql.org/pub/repos/apt|g' /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update \
  && apt-get install -y --no-install-recommends postgresql-17-h3 \
  && rm -rf /var/lib/apt/lists/*
 
