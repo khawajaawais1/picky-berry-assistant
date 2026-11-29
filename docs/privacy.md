@@ -37,6 +37,7 @@ part the app already records and states on the device
 | Refresh tokens | Sessions | Contract | Firebase; no session row in our database | Until sign-out | 6.1 |
 | Crash reports | Reliability, security | Legitimate interest | Sentry, Frankfurt (EU) | **90 days**; no position, email or token | — |
 | Server logs | Security, debugging | Legitimate interest | API host (EU) | **30 days**; no coordinates, tokens or personal bodies | — |
+| Email address in account mail (reset, verification) | Deliver the message the user asked for | Contract | Resend (mail processor); not stored by us beyond the account | Held by the processor per its policy; confirm before launch | 6.1 |
 | Backups | Recovery | Operation of the service | API host (EU) | **30 days maximum** | — |
 
 Not collected in v1: background location (ADR-056), and therefore no background track, foreground

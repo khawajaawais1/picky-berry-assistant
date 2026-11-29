@@ -18,7 +18,9 @@ const schema = Joi.object({
     .lowercase()
     .default('admin@picky.fi'),
   DEV_ADMIN_PASSWORD: Joi.string().min(10).max(128),
-  MAIL_MODE: Joi.string().valid('console').default('console'),
+  MAIL_MODE: Joi.string().valid('console', 'resend').default('console'),
+  RESEND_API_KEY: Joi.string().allow('').default(''),
+  MAIL_FROM: Joi.string().allow('').default(''),
   APP_PUBLIC_URL: Joi.string().uri().default('http://localhost:3000'),
   CORS_ORIGINS: Joi.string().default(DEFAULT_CORS_ORIGINS.join(',')),
   DEV_AUTH_BYPASS: Joi.boolean().truthy('true').falsy('false').default(false),
@@ -106,6 +108,14 @@ export function validateEnvironment(
   ) {
     throw new Error(
       'OPS_ALERTS_WEBHOOK_URL is required when OPS_ALERTS_ENABLED=true.',
+    );
+  }
+  if (
+    value.MAIL_MODE === 'resend' &&
+    (!String(value.RESEND_API_KEY).trim() || !String(value.MAIL_FROM).trim())
+  ) {
+    throw new Error(
+      'RESEND_API_KEY and MAIL_FROM are required when MAIL_MODE=resend.',
     );
   }
   if (value.NODE_ENV === 'production') {
