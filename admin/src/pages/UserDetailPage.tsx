@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { RevokeSessionsResponse, UserDetail } from '../api/types';
 import { ActionDialog } from '../components/ActionDialog';
+import { VisibilityBadge } from '../components/VisibilityBadge';
 import {
   Badge,
   Button,
@@ -249,6 +250,7 @@ export function UserDetailPage() {
                     <th scope="col">Zone</th>
                     <th scope="col">Species</th>
                     <th scope="col">Rating</th>
+                    <th scope="col">Visibility</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -271,6 +273,9 @@ export function UserDetailPage() {
                       <td>{report.species}</td>
                       <td>
                         <Stars rating={report.rating} />
+                      </td>
+                      <td>
+                        <VisibilityBadge flags={report.flags} />
                       </td>
                     </tr>
                   ))}

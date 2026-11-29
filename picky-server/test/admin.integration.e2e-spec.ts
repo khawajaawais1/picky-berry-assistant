@@ -29,6 +29,9 @@ interface ModerationReport {
   rating: number;
   user_email: string;
   trust: number;
+  flags?: string[];
+  hidden?: boolean;
+  admin_hidden?: boolean;
 }
 
 interface ModerationListResponse {
@@ -54,6 +57,15 @@ interface RetryResponse {
   status: string;
   deduplicated: boolean;
   source_job_id?: number;
+}
+
+interface ReportVerdictResponse {
+  id: string;
+  flags: string[];
+  hidden: boolean;
+  admin_hidden: boolean;
+  job_id: number | null;
+  deduplicated: boolean;
 }
 
 interface AnalyticsRefreshResponse {
@@ -102,9 +114,9 @@ interface AuditIntegrityRow {
 }
 
 /**
- * The suite covers the current read-only moderation queue: feature 6.5 has not frozen
- * verdict or trust rules. Queue coverage is limited to the retry/dedupe/conflict paths
- * that the current jobs schema implements; lease/reaper tests arrive with P0.2.
+ * The suite covers moderation visibility (hide/restore) but not trust verdicts: feature
+ * 6.5 has not frozen those rules. Queue coverage is limited to the retry/dedupe/conflict
+ * paths that the current jobs schema implements; lease/reaper tests arrive with P0.2.
  */
 describe('Admin API against PostGIS (integration)', () => {
   let app: INestApplication<App>;
@@ -127,6 +139,12 @@ describe('Admin API against PostGIS (integration)', () => {
       },
       { method: 'get', path: '/api/v1/admin/jobs', status: 200 },
       { method: 'get', path: '/api/v1/admin/reports', status: 200 },
+      {
+        method: 'post',
+        path: `/api/v1/admin/reports/${f.lowReportId}/verdict`,
+        status: 200,
+        body: { verdict: 'hide', reason: 'authorization matrix' },
+      },
       { method: 'get', path: '/api/v1/admin/users', status: 200 },
       {
         method: 'get',
@@ -425,6 +443,169 @@ describe('Admin API against PostGIS (integration)', () => {
     });
     expect(report.trust).toBeCloseTo(0.4, 5);
     expect(JSON.stringify(body)).not.toContain('token_hash');
+  });
+
+  it('hides and restores a report without changing reporter trust', async () => {
+    const server = app.getHttpServer();
+    const publicPath = `/api/v1/zones/${fixtures.zoneId}/reports`;
+
+    const before = await request(server)
+      .get(publicPath)
+      .query({ species: 'bilberry' })
+      .set('Authorization', `Bearer ${pickerToken}`)
+      .expect(200);
+    expect((before.body as ModerationListResponse).reports).toHaveLength(1);
+
+    const hidden = await request(server)
+      .post(`/api/v1/admin/reports/${fixtures.lowReportId}/verdict`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .set('x-request-id', 'hide-report-test')
+      .send({ verdict: 'hide', reason: 'The report shows the wrong species.' })
+      .expect(200);
+    const verdict = hidden.body as ReportVerdictResponse;
+    expect(verdict).toMatchObject({
+      id: fixtures.lowReportId,
+      flags: ['admin_hidden'],
+      hidden: true,
+      admin_hidden: true,
+      deduplicated: false,
+    });
+    expect(typeof verdict.job_id).toBe('number');
+
+    const afterHide = await request(server)
+      .get(publicPath)
+      .query({ species: 'bilberry' })
+      .set('Authorization', `Bearer ${pickerToken}`)
+      .expect(200);
+    expect((afterHide.body as ModerationListResponse).reports).toEqual([]);
+
+    const adminList = await request(server)
+      .get('/api/v1/admin/reports')
+      .query({ species: 'bilberry' })
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((adminList.body as ModerationListResponse).reports[0]).toMatchObject(
+      {
+        id: fixtures.lowReportId,
+        flags: ['admin_hidden'],
+        hidden: true,
+        admin_hidden: true,
+      },
+    );
+
+    const hiddenList = await request(server)
+      .get('/api/v1/admin/reports')
+      .query({ species: 'bilberry', visibility: 'hidden' })
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((hiddenList.body as ModerationListResponse).reports).toHaveLength(1);
+
+    const visibleList = await request(server)
+      .get('/api/v1/admin/reports')
+      .query({ species: 'bilberry', visibility: 'visible' })
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((visibleList.body as ModerationListResponse).reports).toEqual([]);
+
+    const job = await database.pool.query<{
+      type: string;
+      payload: Record<string, unknown>;
+      status: string;
+    }>(`SELECT type, payload, status FROM jobs WHERE dedupe_key = $1`, [
+      `recompute:${fixtures.zoneId}:bilberry`,
+    ]);
+    expect(job.rows[0]).toMatchObject({
+      type: 'recompute_zone_score',
+      payload: { zone_id: fixtures.zoneId, species: 'bilberry' },
+      status: 'queued',
+    });
+
+    const analyticsJob = await database.pool.query<{
+      type: string;
+      status: string;
+    }>(`SELECT type, status FROM jobs WHERE dedupe_key = 'refresh_analytics'`);
+    expect(analyticsJob.rows[0]).toMatchObject({
+      type: 'refresh_analytics',
+      status: 'queued',
+    });
+
+    const audit = await database.pool.query<
+      AuditIntegrityRow & {
+        action: string;
+        target_id: string;
+      }
+    >(
+      `SELECT action, target_id, actor_id, reason, before_data, after_data,
+              outcome, detail, request_id
+       FROM audit_log WHERE action = 'report.visibility' ORDER BY id`,
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0]).toMatchObject({
+      action: 'report.visibility',
+      target_id: fixtures.lowReportId,
+      actor_id: fixtures.adminId,
+      reason: 'The report shows the wrong species.',
+      before_data: { flags: [], hidden: false },
+      after_data: { flags: ['admin_hidden'], hidden: true },
+      outcome: 'success',
+      request_id: 'hide-report-test',
+    });
+    expect(audit.rows[0].detail).toMatchObject({
+      verdict: 'hide',
+      zone_id: fixtures.zoneId,
+      species: 'bilberry',
+    });
+
+    const duplicate = await request(server)
+      .post(`/api/v1/admin/reports/${fixtures.lowReportId}/verdict`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ verdict: 'hide', reason: 'Trying to hide it twice.' })
+      .expect(409);
+    expect((duplicate.body as ProblemResponse).error.code).toBe(
+      'REPORT_ALREADY_HIDDEN',
+    );
+    const refused = await database.pool.query<AuditIntegrityRow>(
+      `SELECT actor_id, reason, outcome, detail, request_id
+       FROM audit_log
+       WHERE action = 'report.visibility' AND outcome = 'failure'`,
+    );
+    expect(refused.rows).toHaveLength(1);
+    expect(refused.rows[0]).toMatchObject({
+      actor_id: fixtures.adminId,
+      reason: 'Trying to hide it twice.',
+      outcome: 'failure',
+      detail: { code: 'REPORT_ALREADY_HIDDEN', requested_verdict: 'hide' },
+    });
+
+    const restored = await request(server)
+      .post(`/api/v1/admin/reports/${fixtures.lowReportId}/verdict`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .set('x-request-id', 'restore-report-test')
+      .send({ verdict: 'restore', reason: 'Second look confirmed the report.' })
+      .expect(200);
+    const restoredVerdict = restored.body as ReportVerdictResponse;
+    expect(restoredVerdict).toMatchObject({
+      id: fixtures.lowReportId,
+      flags: [],
+      hidden: false,
+      admin_hidden: false,
+    });
+    expect(typeof restoredVerdict.job_id).toBe('number');
+
+    const afterRestore = await request(server)
+      .get(publicPath)
+      .query({ species: 'bilberry' })
+      .set('Authorization', `Bearer ${pickerToken}`)
+      .expect(200);
+    expect((afterRestore.body as ModerationListResponse).reports).toHaveLength(
+      1,
+    );
+
+    const trust = await database.pool.query<{ trust: number }>(
+      'SELECT trust FROM user_trust WHERE user_id = $1',
+      [fixtures.pickerId],
+    );
+    expect(trust.rows[0].trust).toBeCloseTo(0.4, 5);
   });
 
   it('shows reporter trust and evidence in the zone detail', async () => {

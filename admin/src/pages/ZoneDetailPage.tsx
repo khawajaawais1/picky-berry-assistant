@@ -8,6 +8,7 @@ import type {
   ZoneDetail,
 } from '../api/types';
 import { LineChart } from '../components/charts';
+import { VisibilityBadge } from '../components/VisibilityBadge';
 import {
   Badge,
   Button,
@@ -394,6 +395,7 @@ export function ZoneDetailPage() {
                     <th scope="col">Rating</th>
                     <th scope="col">Reporter</th>
                     <th scope="col">Trust</th>
+                    <th scope="col">Visibility</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -413,6 +415,9 @@ export function ZoneDetailPage() {
                       </td>
                       <td>
                         <TrustBadge value={report.trust} />
+                      </td>
+                      <td>
+                        <VisibilityBadge flags={report.flags} />
                       </td>
                     </tr>
                   ))}

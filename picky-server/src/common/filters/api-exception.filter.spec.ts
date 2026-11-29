@@ -1,5 +1,6 @@
 import {
   ArgumentsHost,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
   UnprocessableEntityException,
@@ -199,5 +200,45 @@ describe('ApiExceptionFilter', () => {
       },
     });
     expect(response.status).toHaveBeenCalledWith(403);
+  });
+
+  it('records a refused report visibility change against the report', async () => {
+    const { host } = hostFor({
+      id: 'request-report',
+      method: 'POST',
+      originalUrl:
+        '/api/v1/admin/reports/00000000-0000-4000-8000-000000000001/verdict',
+      ip: '127.0.0.1',
+      headers: { 'user-agent': 'vitest' },
+      user: { id: 'actor-1', role: 'admin' },
+      body: { verdict: 'hide', reason: 'already hidden' },
+    });
+    const filter = new ApiExceptionFilter(logger, audit);
+
+    await filter.catch(
+      new ConflictException({
+        error: 'REPORT_ALREADY_HIDDEN',
+        message: 'This report is already hidden by an administrator.',
+      }),
+      host,
+    );
+
+    expect(recordFailure).toHaveBeenCalledWith({
+      actorId: 'actor-1',
+      action: 'report.visibility',
+      targetType: 'report',
+      targetId: '00000000-0000-4000-8000-000000000001',
+      reason: 'already hidden',
+      requestId: 'request-report',
+      ip: '127.0.0.1',
+      userAgent: 'vitest',
+      detail: {
+        method: 'POST',
+        path: '/api/v1/admin/reports/00000000-0000-4000-8000-000000000001/verdict',
+        status: 409,
+        code: 'REPORT_ALREADY_HIDDEN',
+        requested_verdict: 'hide',
+      },
+    });
   });
 });

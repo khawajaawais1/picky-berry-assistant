@@ -12,7 +12,12 @@ import { AuditService } from '../../audit/audit.service';
 type AuditedRequest = Omit<Request, 'body'> & {
   id?: string;
   user?: { id: string; role: string };
-  body?: { reason?: unknown; role?: unknown; zone_id?: unknown };
+  body?: {
+    reason?: unknown;
+    role?: unknown;
+    zone_id?: unknown;
+    verdict?: unknown;
+  };
 };
 
 interface FailedAttempt {
@@ -44,28 +49,35 @@ function failedAttemptOf(
   const method = request.method.toUpperCase();
   const userMatch = path.match(/\/admin\/users\/([^/]+)/);
   const jobMatch = path.match(/\/admin\/jobs\/([^/]+)\/retry/);
+  const reportVerdictMatch = path.match(/\/admin\/reports\/([^/]+)\/verdict/);
   const isRoleChange = path.endsWith('/role');
   const isRevoke = path.endsWith('/revoke-sessions');
   const isRetry = path.endsWith('/retry');
   const isRecompute = path.endsWith('/scores/recompute');
+  const isReportVerdict = reportVerdictMatch !== null;
 
-  const action = isRetry
-    ? 'job.retry'
-    : isRevoke
-      ? 'user.sessions_revoke'
-      : isRoleChange
-        ? 'user.role'
-        : isRecompute
-          ? 'scores.recompute'
-          : `admin.${method.toLowerCase()}`;
+  const action = isReportVerdict
+    ? 'report.visibility'
+    : isRetry
+      ? 'job.retry'
+      : isRevoke
+        ? 'user.sessions_revoke'
+        : isRoleChange
+          ? 'user.role'
+          : isRecompute
+            ? 'scores.recompute'
+            : `admin.${method.toLowerCase()}`;
   const targetType = userMatch
     ? 'user'
     : jobMatch
       ? 'job'
-      : isRecompute
-        ? 'scores'
-        : 'admin';
+      : isReportVerdict
+        ? 'report'
+        : isRecompute
+          ? 'scores'
+          : 'admin';
   const targetId =
+    reportVerdictMatch?.[1] ??
     userMatch?.[1] ??
     jobMatch?.[1] ??
     (typeof body.zone_id === 'string' ? body.zone_id : null);
@@ -79,6 +91,7 @@ function failedAttemptOf(
     status,
     code,
   };
+  if (typeof body.verdict === 'string') detail.requested_verdict = body.verdict;
   if (typeof body.role === 'string') detail.requested_role = body.role;
   if (typeof body.zone_id === 'string') detail.zone_id = body.zone_id;
 

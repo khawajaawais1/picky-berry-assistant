@@ -1,11 +1,16 @@
 # Feature E5 Deep Dive – Admin & verification tools
 
 **Lead:** Salman (frontend) · **Co-owners:** Hassan (API), Sayeem (QA) · **Sprint(s):** 3–4 ·
-**Status:** 🟡 v1 panel + admin API on `feature/salman/admin-panel`; not yet run against pilot data
+**Status:** 🟡 v1 panel + admin API with report visibility control is complete; staging verification is still pending
 
 > This is the plan **and** the record of what the branch builds. The split between "built now"
 > (§9) and "next" (§11) is deliberate: the panel operates what the API already stores, and does
 > not invent the modules that do not exist yet.
+
+**Scope decision (2026-11-29):** the owner kept trust-changing verdicts, the trust editor, zone
+geometry authoring and media review out of E5. They remain blocked on 6.5/ADR-009, a zone
+geometry design and a media store with image bytes. The delivered admin scope is the v1 panel,
+admin API, audit trail and report visibility control.
 
 ## 1. What we are building
 
@@ -57,11 +62,15 @@ The panel answers three questions:
 | E5.12 | Refused `403`/`409` privileged attempts are recorded, and audit rows reject `UPDATE`/`DELETE` | API integration test; SQL trigger test |
 | E5.13 | A worker claim has a live lease and heartbeat; expired claims are reaped, and stuck jobs are visible | SQL contract tests for claim/heartbeat/complete/reap; queue API |
 
-**Not in this feature:** zone geometry authoring, moderation verdicts on reports (6.5 owns the
-validation rules), trust-score editing (ADR-009 requires a versioned, auditable rule that does not
-exist yet), media review (the media module is unbuilt), push-alert authoring, marketplace
-operations, user impersonation, automated moderation, and localisation of the panel (operator
-surface ships in English; FI/EN remains the field app's contract).
+**Not in this feature:** zone geometry authoring, trust-score editing (ADR-009 requires a
+versioned, auditable rule that does not exist yet), moderation verdicts that change trust (6.5
+owns those validation rules), media review (the media module is unbuilt), push-alert authoring,
+marketplace operations, user impersonation, automated moderation, and localisation of the panel
+(operator surface ships in English; FI/EN remains the field app's contract).
+
+Report **visibility** is in this feature: an admin can add or remove the `admin_hidden` flag so
+a bad report leaves public reads, analytics and scoring. That action is audited and does not
+change the reporter's trust; it is not a 6.5 verdict.
 
 ## 2. Dependencies
 
@@ -73,7 +82,7 @@ surface ships in English; FI/EN remains the field app's contract).
 | D4 | `reports` / `visits` tables | Hassan | Activity reads | seed scores; insert report/visit rows for local checks | ✅ tables, ⬜ report API |
 | D5 | `audit_log` | Hassan / Salman | Audit trail | migrations `0010`, `0011` in this branch | ✅ this branch |
 | D6 | Live API origin + CORS for the admin origin | Sabih / Hassan | Deployed panel | local Vite proxy | ✅ `CORS_ORIGINS` allow-list |
-| D7 | Zone validation/moderation rules (6.5) | Hassan | Report verdicts, trust edits | read-only views now | ⬜ |
+| D7 | Zone validation/moderation rules (6.5) | Hassan | Trust edits and validation verdicts | report visibility works from existing flags; trust views stay read-only | ⬜ |
 
 ## 3. Architecture
 
@@ -114,7 +123,8 @@ standard error envelope. Pagination is `page` (1-based) and `page_size` (default
 | `GET /admin/zones/{id}` | zone facts, geometry, scores + explanations, species fit, reports, visits, jobs |
 | `GET /admin/jobs?status=&type=&page=&page_size=` | paged jobs + status counts, worker/lease/heartbeat, recovery and stuck state |
 | `POST /admin/jobs/{id}/retry` | `202` with the new or already-queued job |
-| `GET /admin/reports?species=&zone_id=&min_rating=&max_rating=&max_trust=&days=&sort=&page=&page_size=` | paged reports with reporter trust and triage filters |
+| `GET /admin/reports?species=&zone_id=&min_rating=&max_rating=&max_trust=&days=&visibility=&sort=&page=&page_size=` | paged reports with reporter trust, triage filters and visible/hidden/flagged visibility |
+| `POST /admin/reports/{id}/verdict` | hide or restore a report (`{ "verdict": "hide" \| "restore", "reason": "…" }`), audited; queues score and analytics refreshes when visibility changes |
 | `GET /admin/users?q=&role=&page=&page_size=` | paged accounts with trust and activity counts |
 | `GET /admin/users/{id}` | account facts, active sessions, recent reports, visits and audit |
 | `POST /admin/users/{id}/revoke-sessions` | revoke active refresh tokens (body `{ "reason": "…" }`), audited |
@@ -218,6 +228,11 @@ and reaping functions and their exact semantics are in
 - **Recompute** keeps the existing dedupe keys (`recompute_all`, `recompute:<zone>`), so repeated
   clicks do not queue a flood.
 - **Retry** uses `retry:<job id>` as its dedupe key and only accepts `done` or `failed` jobs.
+- **Report visibility** adds or removes the `admin_hidden` flag in one transaction with the
+  audit row and, when the report crosses between visible and hidden, a deduplicated
+  `recompute_zone_score` job plus a `refresh_analytics` job. Other moderation flags are preserved,
+  so restoring the admin flag does not make a report public while another flag remains. Trust is
+  never written.
 - **Role change** refuses to remove the acting admin's own admin role; every other change is
   allowed and audited. The database's `role` CHECK remains the final constraint.
 - **Analytics** fills missing days with zero in the API, so the chart does not invent gaps.
@@ -233,7 +248,7 @@ and reaping functions and their exact semantics are in
 | `/zones` | Zones | search, species filter, sort, pagination |
 | `/zones/:id` | Zone detail | facts, geometry summary, scores + explanation, history chart, species fit, reports, visits, jobs |
 | `/jobs` | Queue | status counts, filters, live refresh, retry |
-| `/moderation` (`/reports` redirects) | Moderation | triage filters, reporter trust, detail drawer; read-only until 6.5 lands |
+| `/moderation` (`/reports` redirects) | Moderation | triage and visibility filters, reporter trust, detail drawer, reason-required hide/restore |
 | `/users` | Accounts | search, role, trust, activity, role change, account links |
 | `/users/:id` | Account detail | identity, trust, sessions, reports, visits, audit, reason-required session revoke |
 | `/analytics` | Analytics | daily trends, species coverage, score distribution, top zones |
@@ -283,19 +298,21 @@ and role carries a text label as well as a colour.
 | 6b | Testcontainers PostGIS integration suite and generated admin types | ✅ this branch |
 | 6c | Job lease/heartbeat/reaper contract and admin lease evidence | ✅ this branch |
 | 6d | Security headers + CSP for the static host; admin unit tests and server e2e gated in CI; route smoke against a seeded database | ✅ `feature/salman/admin-completion` |
-| 7 | Run against staging with pilot data; role/audit/retry checks; Vercel project + CORS allow-list | ⬜ next (needs staging access) |
-| 8 | Zone geometry authoring, report verdicts (6.5), trust-rule editor, media review | ⬜ next |
+| 7 | Run against staging with pilot data; role/audit/retry checks; Vercel project + CORS allow-list | ⬜ operational check (needs staging access) |
+| 8a | Report visibility: hide/restore with audit, public-read exclusion, score and analytics refresh | ✅ this branch |
+| 8b | Zone geometry authoring, trust-rule editor, 6.5 validation verdicts, media review | ⬜ blocked on ADR-009/6.5 and missing media bytes |
 
-The panel is deliberately built against the tables that exist. Report moderation and trust edits
-are shown as read-only and labelled with the feature that owns them, rather than guessed into
-existence.
+The panel is deliberately built against the tables that exist. Report visibility uses the
+existing flags column; trust edits remain read-only and labelled with the feature that owns
+them, rather than guessed into existence.
 
 ## 10. Testing
 
 - **API integration (Testcontainers):** `npm run test:e2e` starts a pinned PostGIS container,
   applies the test baseline and every API migration, and covers anonymous `401`, picker `403`
   and admin success for every admin route; no-store headers and foreign-origin CORS; moderation
-  filter reads; session revocation (active/expired/already-revoked tokens, audit, idempotence);
+  filter reads; report hide/restore (public disappearance, audit, recompute job, conflict and
+  trust non-mutation); session revocation (active/expired/already-revoked tokens, audit, idempotence);
   failed/running/queued/missing job retry paths; worker claim/heartbeat/complete fencing and
   stale-lease recovery; role and session reasons; explicit before/after evidence; recorded
   `403`/`409` attempts; and the append-only trigger. The container is the only database the
@@ -304,9 +321,9 @@ existence.
   `picky-server/docs/openapi/admin.yaml`; `npm run openapi:check` fails when the committed
 types drift, and the admin workflow runs it. New endpoints use the generated aliases. Existing
 hand-written types remain where the contract still says `additionalProperties: true`.
-- **Not yet covered:** moderation verdict transaction and trust writes (6.5 has not frozen the
-  rule). The suite covers lease/reaper/stale-ack at the SQL contract boundary; the Python worker
-  itself is not in this repository.
+- **Not yet covered:** moderation verdicts that rewrite trust (6.5 has not frozen the rule) and
+  media review. The suite covers report visibility, lease/reaper/stale-ack at the SQL contract
+  boundary; the Python worker itself is not in this repository.
 - **Query review:** every filter is parameterised; sort columns are chosen from a fixed map, never
   from the request string.
 - **Frontend:** `tsc --noEmit`, ESLint, Vitest/Testing Library and `vite build` gate the branch.
@@ -327,7 +344,7 @@ hand-written types remain where the contract still says `additionalProperties: t
 | A new console origin is missing from `CORS_ORIGINS` | The browser blocks the panel | The API lists only explicit origins; add the deployed console origin to the environment |
 | Refresh token in `sessionStorage` is XSS-reachable | Token theft through a future XSS | Strict CSP and `frame-ancestors 'none'` in `admin/vercel.json` (no `unsafe-inline`), no third-party scripts, `HttpOnly` cookie later |
 | Admin queries scan large tables (`reports`, `jobs`) | Slow panel on a big pilot | Indexes exist for zone/time paths; add `created_at` indexes if p95 > 500 ms |
-| Report moderation is read-only | Admins cannot resolve a bad report yet | 6.5 owns the verdict rules; the panel adds the action when the service exposes it. The integration suite covers the read-only queue until then. |
+| Report visibility is a flag, not a trust verdict | Hiding a report leaves existing trust unchanged | Deliberate: 6.5 owns trust validation and ADR-009 requires a versioned rule. The UI labels the action visibility-only and the API never writes `user_trust`. |
 | The Python worker is not in this repository | A worker deployed without the lease contract can strand a `running` job | `0009` provides tested SQL functions; `docs/contracts/job-types.md` is the coordinated contract, and the worker must adopt it with the migration |
 | Trust scores are read-only | No manual trust overrides | Deliberate: ADR-009 requires a versioned rule and an explanation; a free-number editor would violate it |
 | Panel and app drift on vocabulary | Two names for one concept | Both link to CONTEXT.md's glossary; domain terms are copied, not re-invented |

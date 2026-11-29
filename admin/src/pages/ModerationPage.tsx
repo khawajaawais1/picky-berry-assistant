@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { api } from '../api/client';
 import type { Report, ReportsResponse, Species } from '../api/types';
+import { ActionDialog } from '../components/ActionDialog';
 import { Drawer } from '../components/Drawer';
+import { VisibilityBadge } from '../components/VisibilityBadge';
 import {
   Badge,
   Button,
@@ -14,7 +17,9 @@ import {
   Pagination,
   Stars,
   TrustBadge,
+  useToast,
 } from '../components/ui';
+import { errorMessage } from '../lib/errors';
 import { formatDate, formatNumber, formatRelative, titleCase } from '../lib/format';
 import { useApi, useDebouncedValue } from '../lib/useApi';
 
@@ -46,8 +51,15 @@ const AGE_FILTERS = [
 
 export function ModerationPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const toast = useToast();
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Report | null>(null);
+  const [verdict, setVerdict] = useState<{
+    report: Report;
+    action: 'hide' | 'restore';
+  } | null>(null);
+  const [verdictBusy, setVerdictBusy] = useState(false);
+  const [verdictError, setVerdictError] = useState<string | null>(null);
   const [zoneInput, setZoneInput] = useState(searchParams.get('zone_id') ?? '');
   const zone = useDebouncedValue(zoneInput);
 
@@ -55,6 +67,11 @@ export function ModerationPage() {
   const maxRating = searchParams.get('max_rating') ?? '';
   const maxTrust = searchParams.get('max_trust') ?? '';
   const days = searchParams.get('days') ?? '';
+  const visibilityValue = searchParams.get('visibility');
+  const visibilityFilter =
+    visibilityValue === 'visible' || visibilityValue === 'hidden'
+      ? visibilityValue
+      : '';
   const sort = searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest';
   const zoneFilter = zone.trim();
   const zoneValid = zoneFilter === '' || UUID.test(zoneFilter);
@@ -68,7 +85,7 @@ export function ModerationPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [species, maxRating, maxTrust, days, sort, zone]);
+  }, [species, maxRating, maxTrust, days, visibilityFilter, sort, zone]);
 
   useEffect(() => {
     setParam('zone_id', zoneValid ? zoneFilter : '');
@@ -86,17 +103,50 @@ export function ModerationPage() {
   if (maxRating) params.set('max_rating', maxRating);
   if (maxTrust) params.set('max_trust', maxTrust);
   if (days) params.set('days', days);
+  if (visibilityFilter) params.set('visibility', visibilityFilter);
 
   const { data, error, loading, reload } = useApi<ReportsResponse>(
     `/admin/reports?${params.toString()}`,
   );
   const speciesList = useApi<{ species: Species[] }>('/species');
 
+  const submitVerdict = async (reason: string) => {
+    if (!verdict) return;
+    setVerdictBusy(true);
+    setVerdictError(null);
+    try {
+      const result = await api<{
+        hidden: boolean;
+        admin_hidden: boolean;
+        job_id: number | null;
+      }>(`/admin/reports/${verdict.report.id}/verdict`, {
+        method: 'POST',
+        body: { verdict: verdict.action, reason },
+      });
+      toast(
+        'good',
+        result.admin_hidden
+          ? 'Report hidden from public reads and scoring.'
+          : result.hidden
+            ? 'Admin hide removed. Other moderation flags still hide the report.'
+            : 'Report restored to public reads and scoring.',
+      );
+      setVerdict(null);
+      setSelected(null);
+      reload();
+    } catch (cause) {
+      setVerdictError(errorMessage(cause));
+    } finally {
+      setVerdictBusy(false);
+    }
+  };
+
   const activeFilters = [
     species && 'species',
     maxRating && 'rating',
     maxTrust && 'trust',
     days && 'age',
+    visibilityFilter && 'visibility',
     zoneFilter && 'zone',
   ].filter(Boolean).length;
 
@@ -105,10 +155,10 @@ export function ModerationPage() {
       <PageHeader
         eyebrow="Operate"
         title="Moderation triage"
-        description="Find the reports that need a human. Verdicts stay read-only until feature 6.5 exposes its versioned rule."
+        description="Find reports that need a human. Hide a report from public reads and scoring, or restore it; trust is not edited here."
         actions={
           <>
-            <Badge tone="warn">Read-only triage</Badge>
+            <Badge tone="accent">Visibility control</Badge>
             <Button onClick={reload} loading={loading}>
               Refresh
             </Button>
@@ -117,10 +167,10 @@ export function ModerationPage() {
       />
 
       <div className="notice">
-        <strong>Why can I not record a verdict?</strong> Report verdicts and trust
-        changes belong to feature 6.5. This screen finds and explains the report;
-        it does not invent a trust formula. When 6.5 ships, the same drawer gains
-        the verdict action and its before/after audit.
+        <strong>Hiding changes visibility, not trust.</strong> A hidden report
+        disappears from public zone reads, analytics and scoring until it is
+        restored. The reason and before/after flags are written to the audit log;
+        feature 6.5 still owns the trust rule.
       </div>
 
       <Card className="filter-card">
@@ -200,6 +250,18 @@ export function ModerationPage() {
             </select>
           </div>
           <div className="field">
+            <label htmlFor="moderation-visibility">Visibility</label>
+            <select
+              id="moderation-visibility"
+              value={visibilityFilter}
+              onChange={(event) => setParam('visibility', event.target.value)}
+            >
+              <option value="">All reports</option>
+              <option value="visible">Visible only</option>
+              <option value="hidden">Hidden or flagged</option>
+            </select>
+          </div>
+          <div className="field">
             <label htmlFor="moderation-sort">Order</label>
             <select
               id="moderation-sort"
@@ -256,6 +318,7 @@ export function ModerationPage() {
                   <th scope="col">Rating</th>
                   <th scope="col">Reporter</th>
                   <th scope="col">Trust</th>
+                  <th scope="col">Visibility</th>
                   <th scope="col">Report</th>
                   <th scope="col">
                     <span className="sr-only">Actions</span>
@@ -302,6 +365,9 @@ export function ModerationPage() {
                     </td>
                     <td>
                       <TrustBadge value={report.trust} />
+                    </td>
+                    <td>
+                      <VisibilityBadge flags={report.flags} />
                     </td>
                     <td className="mono small" title={report.id}>
                       {report.id.slice(0, 8)}…
@@ -366,6 +432,17 @@ export function ModerationPage() {
                 <strong>{titleCase(selected.species)}</strong>
                 <small>{selected.species}</small>
               </div>
+              <div className="kv">
+                <span>Visibility</span>
+                <strong>
+                  <VisibilityBadge flags={selected.flags} />
+                </strong>
+                <small>
+                  {selected.flags.length > 0
+                    ? selected.flags.join(', ')
+                    : 'No moderation flags'}
+                </small>
+              </div>
             </div>
 
             <Card title="Where it came from" subtitle="Open the zone or account.">
@@ -395,21 +472,63 @@ export function ModerationPage() {
 
             <Card
               title="Decision"
-              subtitle="The verdict path is owned by feature 6.5."
+              subtitle="Visibility action with an audit reason. Trust stays read-only."
             >
               <p className="muted small">
-                This report is visible for triage, but there is no versioned
-                verdict or trust rule in the API yet. A disabled button is
-                deliberate: recording a verdict here would create an unaudited
-                trust change.
+                Hiding is reversible and does not alter the reporter's trust.
+                If another moderation flag is present, restoring the admin flag
+                will not make the report public again.
               </p>
               <div className="dialog-actions">
-                <Button disabled>Record verdict</Button>
+                <Button
+                  variant={selected.admin_hidden ? 'primary' : 'danger'}
+                  onClick={() => {
+                    setVerdictError(null);
+                    setVerdict({
+                      report: selected,
+                      action: selected.admin_hidden ? 'restore' : 'hide',
+                    });
+                  }}
+                >
+                  {selected.admin_hidden ? 'Restore report' : 'Hide report'}
+                </Button>
               </div>
             </Card>
           </div>
         ) : null}
       </Drawer>
+
+      <ActionDialog
+        open={verdict !== null}
+        title={
+          verdict?.action === 'restore' ? 'Restore report' : 'Hide report'
+        }
+        consequence={
+          verdict
+            ? verdict.action === 'restore'
+              ? 'The report will count in public zone reads, analytics and scoring again. Other moderation flags are unchanged, so it may stay hidden.'
+              : 'The report will be removed from public zone reads, analytics and scoring. Its history stays intact and the action can be reversed.'
+            : ''
+        }
+        confirmLabel={
+          verdict?.action === 'restore' ? 'Restore report' : 'Hide report'
+        }
+        reasonLabel={
+          verdict?.action === 'restore'
+            ? 'Why is this report safe to restore?'
+            : 'Why is this report being hidden?'
+        }
+        tone={verdict?.action === 'restore' ? 'primary' : 'danger'}
+        busy={verdictBusy}
+        error={verdictError}
+        onClose={() => {
+          if (!verdictBusy) {
+            setVerdict(null);
+            setVerdictError(null);
+          }
+        }}
+        onConfirm={(reason) => void submitVerdict(reason)}
+      />
     </div>
   );
 }

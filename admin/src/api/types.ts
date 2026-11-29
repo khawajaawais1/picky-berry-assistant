@@ -157,6 +157,9 @@ export interface ZoneDetail {
     user_nickname: string | null;
     user_deleted: boolean;
     trust: number;
+    flags: string[];
+    hidden: boolean;
+    admin_hidden: boolean;
     created_at: string | null;
   }[];
   visits: {
@@ -223,6 +226,9 @@ export interface Report {
   user_nickname: string | null;
   user_deleted: boolean;
   trust: number;
+  flags: string[];
+  hidden: boolean;
+  admin_hidden: boolean;
   created_at: string | null;
 }
 
@@ -269,6 +275,9 @@ export interface UserReport {
   zone_h3: string;
   species: string;
   rating: number;
+  flags: string[];
+  hidden: boolean;
+  admin_hidden: boolean;
   created_at: string | null;
 }
 
