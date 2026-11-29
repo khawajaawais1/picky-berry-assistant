@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   assertApiHealth,
   assertIgnoreCommandBuildsOnMissing,
@@ -22,6 +25,47 @@ const ignoreCommand = readVercelIgnoreCommand({ cwd: adminDir });
 const oldIgnoreCommand =
   'git diff --quiet "${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}" HEAD -- .';
 
+function git(cwd, ...args) {
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  assert.equal(result.status, 0, `git ${args.join(' ')} failed: ${result.stderr}`);
+  return result.stdout.trim();
+}
+
+async function initAdminRepo(root) {
+  const adminDir = path.join(root, 'admin');
+  await mkdir(adminDir, { recursive: true });
+  await writeFile(path.join(adminDir, 'vercel.json'), JSON.stringify({ ignoreCommand }));
+  git(root, 'init', '--quiet', '--initial-branch=main');
+  git(root, 'config', 'user.email', 'smoke@example.test');
+  git(root, 'config', 'user.name', 'Smoke Test');
+  return adminDir;
+}
+
+function commitAll(root, message) {
+  git(root, 'add', '.');
+  git(root, 'commit', '--quiet', '--no-gpg-sign', '-m', message);
+  return git(root, 'rev-parse', 'HEAD');
+}
+
+async function makeDepthOneClone(root) {
+  const source = path.join(root, 'source');
+  const clone = path.join(root, 'clone');
+  const sourceAdmin = await initAdminRepo(source);
+  await writeFile(path.join(sourceAdmin, 'app.js'), 'first\n');
+  const first = commitAll(source, 'first');
+  await writeFile(path.join(sourceAdmin, 'app.js'), 'second\n');
+  commitAll(source, 'second');
+
+  git(root, 'clone', '--quiet', '--depth', '1', '--no-tags', pathToFileURL(source).href, clone);
+  const cloneAdmin = path.join(clone, 'admin');
+  assert.equal(git(clone, 'rev-list', '--count', 'HEAD'), '1');
+  assert.notEqual(
+    spawnSync('git', ['cat-file', '-e', first], { cwd: clone, encoding: 'utf8' }).status,
+    0,
+  );
+  return { cloneAdmin, first };
+}
+
 test('the configured Vercel ignoreCommand builds when the previous commit is missing', () => {
   assert.equal(assertIgnoreCommandBuildsOnMissing(ignoreCommand, { cwd: adminDir }), 1);
 });
@@ -40,6 +84,41 @@ test('the old raw git diff command fails the missing-commit case', () => {
 
 test('the configured ignoreCommand still skips an unchanged tree', () => {
   assert.equal(assertIgnoreCommandSkipsUnchanged(ignoreCommand, { cwd: adminDir }), 0);
+});
+
+test('the ignoreCommand builds in a depth-1 clone missing the previous commit', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'picky-ignore-shallow-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { cloneAdmin, first } = await makeDepthOneClone(root);
+
+  assert.equal(
+    runIgnoreCommand(ignoreCommand, { cwd: cloneAdmin, previousSha: first }),
+    1,
+    'a missing previous commit must build instead of failing the deployment',
+  );
+  assert.equal(
+    runIgnoreCommand(oldIgnoreCommand, { cwd: cloneAdmin, previousSha: first }),
+    128,
+    'the old raw git diff must still reproduce the bad-object failure',
+  );
+});
+
+test('the ignoreCommand builds in a depth-1 clone when the previous SHA is unset', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'picky-ignore-unset-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { cloneAdmin } = await makeDepthOneClone(root);
+
+  assert.equal(runIgnoreCommand(ignoreCommand, { cwd: cloneAdmin }), 1);
+});
+
+test('the ignoreCommand builds on a root commit with no previous SHA', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'picky-ignore-root-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const adminDir = await initAdminRepo(root);
+  await writeFile(path.join(adminDir, 'app.js'), 'only\n');
+  commitAll(root, 'root');
+
+  assert.equal(runIgnoreCommand(ignoreCommand, { cwd: adminDir }), 1);
 });
 
 test('the deployed CSP must contain the console directives', () => {
