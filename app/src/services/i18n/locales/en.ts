@@ -517,6 +517,10 @@ export const en = {
   'discover.analytics.species.one': '{species} · 1 report · {rating}',
   'discover.analytics.species.many': '{species} · {count} reports · {rating}',
   'discover.analytics.empty': 'No visits in the last {days} days.',
+  'discover.daily.title': 'Daily visits',
+  'discover.daily.day.one': '{date}: 1 visit',
+  'discover.daily.day.many': '{date}: {count} visits',
+  'discover.daily.hidden': '{date}: hidden',
   'discover.analytics.loading': 'Reading your recent activity…',
   'discover.analytics.failed': 'Your recent activity could not be read.',
   // A zone's privacy-suppressed trends (`GET /analytics/zones/:id`), on the zone's report list.
