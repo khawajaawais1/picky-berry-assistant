@@ -224,7 +224,11 @@ export function createReportsApi({ client }: { client: ApiClient }): ReportsApi 
         const visitResult = await client.request({
           method: 'POST',
           path: `/visits/${encodeURIComponent(report.visitId)}/feedback`,
-          body: { submission_id: report.clientId, ratings: [rating], recorded_at: report.recordedAt },
+          body: {
+            submission_id: report.clientId,
+            ratings: [rating],
+            recorded_at: report.recordedAt,
+          },
           parse,
         });
         if (visitResult.ok) return 'recorded';
@@ -255,7 +259,12 @@ export function createReportsApi({ client }: { client: ApiClient }): ReportsApi 
       const result = await client.request({
         method: 'POST',
         path: '/reports',
-        body: { submission_id: report.clientId, zone_id: report.zoneId, ratings: [rating], recorded_at: report.recordedAt },
+        body: {
+          submission_id: report.clientId,
+          zone_id: report.zoneId,
+          ratings: [rating],
+          recorded_at: report.recordedAt,
+        },
         parse,
       });
       if (result.ok) return 'recorded';
