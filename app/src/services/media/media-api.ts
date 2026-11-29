@@ -23,10 +23,15 @@ export type TokenProvider = {
   refresh(): Promise<string | null>;
 };
 
+export type MediaFetch = (
+  url: string,
+  init?: { method?: string; headers?: Record<string, string>; body?: unknown },
+) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+
 export type MediaApiOptions = {
   baseUrl: string;
   tokens: TokenProvider;
-  fetchImpl?: typeof fetch;
+  fetchImpl?: MediaFetch;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,7 +56,8 @@ export function parsePhotoAnalysis(body: unknown): PhotoAnalysis | null {
   return { photoId, submissionId, counts, total, modelVersion };
 }
 
-export function createMediaApi({ baseUrl, tokens, fetchImpl = fetch }: MediaApiOptions): MediaApi {
+export function createMediaApi({ baseUrl, tokens, fetchImpl }: MediaApiOptions): MediaApi {
+  const fetcher: MediaFetch = fetchImpl ?? (fetch as unknown as MediaFetch);
   const root = `${baseUrl.replace(/\/+$/, '')}/api/v1`;
 
   return {
@@ -63,9 +69,9 @@ export function createMediaApi({ baseUrl, tokens, fetchImpl = fetch }: MediaApiO
       const token = await tokens.accessToken();
       if (token === null) return { ok: false, error: { kind: 'unauthenticated' } };
 
-      let response: Response;
+      let response: { ok: boolean; status: number; json: () => Promise<unknown> };
       try {
-        response = await fetchImpl(
+        response = await fetcher(
           `${root}/media/analyze?submission_id=${encodeURIComponent(input.submissionId)}`,
           {
             method: 'POST',

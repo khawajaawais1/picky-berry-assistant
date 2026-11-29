@@ -50,7 +50,7 @@ describe('createMediaApi', () => {
     });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.data.total).toBe(3);
-    const [url, init] = fetchImpl.mock.calls[0] as [string, any];
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, any];
     expect(url).toContain('/api/v1/media/analyze');
     expect(url).toContain('submission_id=00000000-0000-4000-8000-000000000002');
     expect(init.method).toBe('POST');
