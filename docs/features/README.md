@@ -26,7 +26,7 @@ deep dive is still the gate before the service behind a screen is built.
 | 6.5 | Validation and trust weighting | `trust` | — (shows in scores) | Hassan · Remon | 2 | — | ⬜ |
 | 6.6 | Yield prediction (phenology baseline → XGBoost) | `prediction`, `ingest` | Zone sheet (why) | Remon · Awais | 2–3 | — | ⬜ |
 | 6.7 | Reasoning and explainable push alerts | `reasoning` | Alerts inbox | Asmer · Sabih (FCM), Hassan | 3 | [6.7-reasoning-push-alerts.md](6.7-reasoning-push-alerts.md) | ✅ backend deployed (Render) · DB migrated · 74 tests · FCM creds uploaded (Android) · app deep-link wired · iOS skipped |
-| 6.8 | Analytics (median stay time, trends) | `analytics` | My stats, admin page | Hassan · Sayeem | 3 | — | 🟡 app season screen (design sample) · API ⬜ |
+| 6.8 | Analytics (median stay time, trends) | `analytics` | My stats, admin page | Hassan · Sayeem | 3 | — | 🟡 app analytics cards (API wired) · API ✅ (endpoints + contracts) |
 | 6.9 | Offline mode and privacy (GDPR) | `accounts`, all | Profile & privacy, offline area | Salman · Hassan | 3 | — | 🟡 app privacy/offline screens + SQLite/Drizzle outbox · API ⬜ (export/delete pending) |
 
 ## Desired extras — after core is stable (architecture doc §16 hooks)
