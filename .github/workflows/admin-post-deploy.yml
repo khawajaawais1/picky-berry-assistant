@@ -42,9 +42,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install Chromium for the browser check
+        run: npx playwright install --with-deps chromium
+
       - name: Smoke the deployed console
         env:
           ADMIN_URL: ${{ inputs.admin_url }}
           API_HEALTH_URL: ${{ inputs.api_health_url }}
+          EXPECTED_BUILD_SHA: ${{ github.sha }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: npm run verify:deploy

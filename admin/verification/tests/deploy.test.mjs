@@ -6,11 +6,16 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { cspViolations } from '../lib/browser.mjs';
 import {
   assertApiHealth,
+  assertBuildVersion,
   assertIgnoreCommandBuildsOnMissing,
   assertIgnoreCommandSkipsUnchanged,
   assertSignInPage,
+  assetReferences,
+  expectedAssetType,
+  expectedBuildSha,
   DEFAULT_ADMIN_DIR,
   readVercelIgnoreCommand,
   runIgnoreCommand,
@@ -153,6 +158,50 @@ test('the post-deploy sign-in check uses the console route', () => {
   assert.equal(signInUrl('https://admin.example.com'), 'https://admin.example.com/sign-in');
   const app = readFileSync(path.join(DEFAULT_ADMIN_DIR, 'src/App.tsx'), 'utf8');
   assert.match(app, /<Route path="\/sign-in"/);
+});
+
+test('the deployed build identity matches the expected commit', () => {
+  const sha = 'a'.repeat(40);
+  assert.equal(
+    assertBuildVersion({ build_sha: sha, version: '0.1.0' }, sha),
+    `${sha} (0.1.0)`,
+  );
+  assert.throws(
+    () => assertBuildVersion({ build_sha: 'b'.repeat(40), version: '0.1.0' }, sha),
+    /does not match/,
+  );
+  assert.throws(() => assertBuildVersion({ build_sha: sha }, sha), /no version/);
+});
+
+test('the expected build SHA comes from the smoke environment or GitHub', () => {
+  const sha = 'a'.repeat(40);
+  assert.equal(expectedBuildSha({ EXPECTED_BUILD_SHA: sha }), sha);
+  assert.equal(expectedBuildSha({ GITHUB_SHA: sha }), sha);
+  assert.throws(() => expectedBuildSha({}), /EXPECTED_BUILD_SHA/);
+  assert.throws(() => expectedBuildSha({ EXPECTED_BUILD_SHA: 'not-a-sha' }), /Git SHA/);
+});
+
+test('every same-origin script, stylesheet and image is an asset reference', () => {
+  const html = [
+    '<script type="module" src="/assets/index.js"></script>',
+    '<link rel="stylesheet" href="/assets/index.css">',
+    '<link rel="icon" href="/berry.svg">',
+    '<img src="/berry.svg">',
+    '<a href="/ignored">ignored</a>',
+    '<script src="https://cdn.example/x.js"></script>',
+  ].join('');
+  assert.deepEqual(assetReferences(html, 'https://admin.example.com/sign-in'), [
+    'https://admin.example.com/assets/index.js',
+    'https://admin.example.com/assets/index.css',
+    'https://admin.example.com/berry.svg',
+  ]);
+  assert.equal(expectedAssetType('https://admin.example.com/assets/index.js'), 'javascript');
+  assert.equal(expectedAssetType('https://admin.example.com/berry.svg'), 'svg');
+});
+
+test('CSP console messages are separated from ordinary console errors', () => {
+  const csp = 'Refused to connect to https://api.example because it violates the Content Security Policy';
+  assert.deepEqual(cspViolations([csp, 'Failed to load resource']), [csp]);
 });
 
 test('sign-in HTML and API health require the deployed contracts', () => {

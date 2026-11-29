@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 /**
  * On Vercel the console is served from its own domain, so `/api/v1` would hit the
@@ -55,14 +56,31 @@ function resolveBuildSha(env: Record<string, string>): string {
   }
 }
 
+function buildVersionPlugin(buildSha: string, version: string): Plugin {
+  return {
+    name: 'picky-build-version',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: `${JSON.stringify({ build_sha: buildSha, version }, null, 2)}\n`,
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   // loadEnv also reads the process environment for these prefixes (Vercel's settings).
   const env = loadEnv(mode, '.', ['VITE_', 'VERCEL']);
   assertDeployableApiBase(env);
+  const buildSha = resolveBuildSha(env);
+  const packageVersion = JSON.parse(
+    readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+  ).version as string;
   return {
-    plugins: [react()],
+    plugins: [react(), buildVersionPlugin(buildSha, packageVersion)],
     define: {
-      __ADMIN_BUILD_SHA__: JSON.stringify(resolveBuildSha(env)),
+      __ADMIN_BUILD_SHA__: JSON.stringify(buildSha),
     },
     server: {
       port: 5173,
