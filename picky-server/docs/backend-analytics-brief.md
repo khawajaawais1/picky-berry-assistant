@@ -188,7 +188,7 @@ Three consequences of the same rule, all enforced in `AnalyticsService.zone`:
 
 - **Days.** A day that only one or two people contributed to is `null` in `daily` even when the window passes the threshold; an empty day stays `0`. The series is computed live and counts only shown species.
 - **Species.** A species with fewer than 3 reporters is left out of `by_species`, and `reports.count` and `reports.avg_rating` are then rebuilt from the species that are shown, so the hidden one cannot be found by subtraction. `reports.reporters` likewise counts only people who reported a shown species, and if no species reaches the threshold the whole `reports` group is `{ "suppressed": true }`.
-- **Known limits.** A suppressed day can still be recovered by subtracting the visible days from the live window total. Two requests for windows that differ by one day (`days=29` and `days=30`) still reveal that day's total. Closing that needs a minimum window length or fixed windows, which this endpoint does not impose.
+- **Known limits.** A suppressed day can still be recovered by subtracting the visible days from the live window total. Zone windows are fixed at 7, 30 and 90 days (changed 2026-11-29), so differencing two windows reveals weeks, not a single day; the residual risk is a quiet zone where a whole fortnight was one person's.
 
 ---
 
