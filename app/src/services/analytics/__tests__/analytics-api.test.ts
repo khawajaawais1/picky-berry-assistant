@@ -305,3 +305,85 @@ describe('parse analytics bad entries', () => {
     expect(parseZoneAnalytics(body)).not.toBeNull();
   });
 });
+
+describe('the analytics boundary', () => {
+  const WINDOW = { days: 30, from: '2026-11-01', to: '2026-11-30', timezone: 'Europe/Helsinki' };
+  const MINE = {
+    window: WINDOW,
+    visits: { count: 1, total_stay_min: 30, median_stay_min: 30, longest_stay_min: 30 },
+    zones_visited: { count: 1, top: [] },
+    reports: { count: 0, by_species: [] },
+    daily: [],
+  };
+  const ZONE = {
+    zone_id: 'z1',
+    zone_name: null,
+    window: WINDOW,
+    as_of: '2026-11-30T00:00:00.000Z',
+    min_users: 3,
+    visits: { suppressed: true },
+    reports: {
+      suppressed: false,
+      count: 1,
+      reporters: 3,
+      avg_rating: 4,
+      by_species: [{ species: 'bilberry', reports: 1, avg_rating: 4 }],
+    },
+    daily: [],
+  };
+
+  it('refuses a window it cannot place in Helsinki days', () => {
+    expect(parseMyAnalytics({ ...MINE, window: { ...WINDOW, timezone: 'UTC' } })).toBeNull();
+    expect(parseMyAnalytics({ ...MINE, window: { ...WINDOW, days: '30' } })).toBeNull();
+  });
+
+  it('refuses the caller’s analytics without its visit totals', () => {
+    expect(parseMyAnalytics({ ...MINE, visits: { count: 1 } })).toBeNull();
+  });
+
+  it('drops the caller’s rows that are not objects, keeping the readable ones', () => {
+    const parsed = parseMyAnalytics({
+      ...MINE,
+      zones_visited: {
+        count: 1,
+        top: [
+          'z1',
+          {
+            zone_id: 'z1',
+            zone_name: 'Zone',
+            visits: 1,
+            median_stay_min: 30,
+            last_visit_at: '2026-11-20T10:00:00.000Z',
+          },
+        ],
+      },
+      reports: { count: 1, by_species: [null, { species: 'bilberry', count: 1, avg_rating: 4 }] },
+      daily: [7, { date: '2026-11-20', visits: 1, stay_min: 30, reports: 1 }],
+    });
+
+    expect(parsed?.zonesVisited.top.map((zone) => zone.zoneId)).toEqual(['z1']);
+    expect(parsed?.reports.bySpecies.map((entry) => entry.species)).toEqual(['bilberry']);
+    expect(parsed?.daily.map((day) => day.date)).toEqual(['2026-11-20']);
+  });
+
+  it('refuses a zone’s analytics without its refresh time or its blocks', () => {
+    expect(parseZoneAnalytics({ ...ZONE, as_of: undefined })).toBeNull();
+    expect(parseZoneAnalytics({ ...ZONE, visits: 'hidden' })).toBeNull();
+  });
+
+  it('drops a zone’s rows that are not objects, keeping the readable ones', () => {
+    const parsed = parseZoneAnalytics({
+      ...ZONE,
+      reports: {
+        ...ZONE.reports,
+        by_species: ['bilberry', { species: 'bilberry', reports: 1, avg_rating: 4 }],
+      },
+      daily: [null, { date: '2026-11-20', visits: null, reports: 1 }],
+    });
+
+    expect(parsed?.reports).toMatchObject({
+      bySpecies: [{ species: 'bilberry', count: 1, avgRating: 4 }],
+    });
+    expect(parsed?.daily).toEqual([{ date: '2026-11-20', visits: null, reports: 1 }]);
+  });
+});
