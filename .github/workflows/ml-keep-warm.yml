@@ -1,0 +1,43 @@
+name: ml-keep-warm
+
+# The ML service runs on Render's free plan, which sleeps after ~15 minutes without traffic. The
+# first photo analysis or score after a sleep then times out. This calls its health route every
+# 10 minutes. GitHub may delay or skip scheduled runs under load, so treat 10 minutes as a target.
+# Secrets: ML_SERVICE_URL (the service origin) and, if the service requires it, ML_API_KEY.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+  pull_request:
+    paths: ["deploy/ml/**", ".github/workflows/ml-keep-warm.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ml-keep-warm
+  cancel-in-progress: false
+
+jobs:
+  script-tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash deploy/ml/test/run.sh
+
+  keep-warm:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: deploy/ml/keep-warm.sh
+        env:
+          ML_SERVICE_URL: ${{ secrets.ML_SERVICE_URL }}
+          ML_API_KEY: ${{ secrets.ML_API_KEY }}
