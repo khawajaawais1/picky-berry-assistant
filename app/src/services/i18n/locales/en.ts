@@ -829,6 +829,8 @@ export const en = {
   // Screen 15 · Browse (node 5:23780).
   'market.eyebrow.browse': 'MARKETPLACE · LOCAL HARVEST',
   'market.title.browse': 'The local harvest',
+  // Shown by every marketplace route while the API serves no `/market/*` endpoints.
+  'market.unavailable': 'The marketplace isn’t available right now.',
   // The field's own example (node 5:23798), and the field's accessible name: a placeholder is not
   // a label, and it disappears the moment the picker types.
   'market.search.placeholder': 'Berries near Jyväskylä',

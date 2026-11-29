@@ -1,15 +1,13 @@
-import { router } from 'expo-router';
+import { router, useCanGoBack } from 'expo-router';
 
-import { appMarketApi, MarketBrowseScreen } from '@/features/marketplace';
+import { MarketplaceUnavailable } from '@/features/marketplace';
 
-/** Screen 15 · Marketplace · Browse: the active listings from the API. */
+/**
+ * Screen 15 · Marketplace · Browse: the active listings from the API. Paused: the API no longer
+ * serves `/market/*`, so the route shows `MarketplaceUnavailable` (remaining-work-plan, task 1).
+ */
 export default function MarketBrowseRoute() {
-  return (
-    <MarketBrowseScreen
-      marketApi={appMarketApi}
-      onOpenListing={(listing) =>
-        router.push({ pathname: '/marketplace-listing', params: { listing } })
-      }
-    />
-  );
+  const canGoBack = useCanGoBack();
+
+  return <MarketplaceUnavailable onBack={canGoBack ? () => router.back() : undefined} />;
 }

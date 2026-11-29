@@ -708,6 +708,7 @@ export const fi: Record<TranslationKey, string> = {
   // Screen 15.
   'market.eyebrow.browse': 'MARKKINAPAIKKA · PAIKALLINEN SATO',
   'market.title.browse': 'Lähiseudun sato',
+  'market.unavailable': 'Kauppapaikka ei ole juuri nyt käytettävissä.',
   'market.search.placeholder': 'Marjoja Jyväskylän läheltä',
   // The frame's “Browse 12 local listings” with the app's own number in it, so the sentence and
   // the count the search leaves cannot disagree; Finnish writes the same word for both numbers.
