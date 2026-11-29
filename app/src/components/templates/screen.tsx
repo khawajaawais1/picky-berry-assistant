@@ -1,5 +1,5 @@
 import { Feather } from '@/components/atoms/app-icon';
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ViewProps } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
@@ -8,6 +8,9 @@ import { useAppTheme } from '@/hooks/use-app-theme';
 import { useTranslation } from '@/services/i18n';
 
 import { AppText } from '../atoms';
+
+/** What a `scrollRef` holds: the scroll view's methods (`scrollToEnd`, `scrollTo`). */
+export type ScreenScrollHandle = ComponentRef<typeof ScrollView>;
 
 export type ScreenProps = ViewProps & {
   /** Small accent label above the title (“ONBOARDING · 01 / 05”). */
@@ -23,6 +26,8 @@ export type ScreenProps = ViewProps & {
   onBack?: () => void;
   /** Screens are scrollable by default so long content can never be clipped. */
   scroll?: boolean;
+  /** The scroll view, for a screen that must bring something into view (a confirmation at the foot). */
+  scrollRef?: Ref<ScreenScrollHandle>;
   /**
    * Which safe-area edges this screen owns. Inside the app shell the core navigation bar owns the
    * bottom one — it paints its surface down into the home area — so a screen the bar sits under
@@ -47,6 +52,7 @@ export function Screen({
   headerAccessory,
   onBack,
   scroll = true,
+  scrollRef,
   edges = ['top', 'bottom'],
   children,
   style,
@@ -112,6 +118,7 @@ export function Screen({
     >
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
           automaticallyAdjustKeyboardInsets
           contentContainerStyle={styles.scrollContent}
           keyboardDismissMode="on-drag"

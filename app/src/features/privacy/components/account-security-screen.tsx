@@ -1,5 +1,5 @@
 import { Feather } from '@/components/atoms/app-icon';
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { View } from 'react-native';
 
 import { AppButton, AppText } from '@/components/atoms';
@@ -12,7 +12,7 @@ import {
   StatusMessage,
   TextAction,
 } from '@/components/molecules';
-import { Screen } from '@/components/templates';
+import { Screen, type ScreenScrollHandle } from '@/components/templates';
 import { layout, spacing } from '@/constants/theme';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useSession } from '@/hooks/use-session';
@@ -90,6 +90,12 @@ export function AccountSecurityScreen({
 }: AccountSecurityScreenProps) {
   const { colors } = useAppTheme();
   const { t } = useTranslation();
+  const scrollRef = useRef<ScreenScrollHandle>(null);
+  // The sign-out button is the last thing on the screen, so its confirmation grows downwards past
+  // the edge: scroll to the foot once it has laid out, or the user never sees what it asks.
+  const bringIntoView = () => {
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+  };
   const { error: sessionError, loading, session } = useSession();
 
   // No session to carry on with, and none expected: the screen says so and — when it has somewhere
@@ -116,6 +122,7 @@ export function AccountSecurityScreen({
 
   return (
     <Screen
+      scrollRef={scrollRef}
       edges={['top']}
       eyebrow={t('privacy.accountSecurity.eyebrow')}
       onBack={onBack}
@@ -242,7 +249,11 @@ export function AccountSecurityScreen({
         ) : null}
 
         {onSignOut ? (
-          <SignOutAction onSignOut={onSignOut} testID="account-security-sign-out" />
+          <SignOutAction
+            onOpen={bringIntoView}
+            onSignOut={onSignOut}
+            testID="account-security-sign-out"
+          />
         ) : null}
       </View>
     </Screen>
