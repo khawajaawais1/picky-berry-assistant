@@ -62,13 +62,17 @@ interface ZoneReportSummary extends QueryResultRow {
 interface ZoneSpeciesRow extends QueryResultRow {
   species: string;
   reports: number;
-  avg_rating: number | null;
+  reporters: number;
+  rating_sum: number | null;
+  rating_count: number;
 }
 
 interface ZoneDailyRow extends QueryResultRow {
   date: string;
   visits: number;
   reports: number;
+  visitors: number;
+  reporters: number;
 }
 
 interface RefreshRow extends QueryResultRow {
@@ -81,6 +85,22 @@ function nullableNumber(value: number | string | null): number | null {
 
 function asNumber(value: number | string): number {
   return Number(value);
+}
+
+function average(total: number, count: number): number | null {
+  return count > 0 ? Math.round((total / count) * 10) / 10 : null;
+}
+
+// A day with no activity shows 0. A day that one or two people produced is
+// hidden, because the window total passing the threshold does not make a
+// single day safe to publish.
+function dayCount(
+  count: number | string,
+  users: number | string,
+  minimumUsers: number,
+): number | null {
+  const people = asNumber(users);
+  return people > 0 && people < minimumUsers ? null : asNumber(count);
 }
 
 @Injectable()
@@ -264,28 +284,68 @@ export class AnalyticsService {
 
     const visitsVisible = asNumber(visitSummary.visitors) >= minimumUsers;
     const reportsVisible = asNumber(reportSummary.reporters) >= minimumUsers;
-    const species = reportsVisible
+    const allSpecies = reportsVisible
       ? await this.database.pool.query<ZoneSpeciesRow>(
           `SELECT species, count(*)::int AS reports,
-                  round(avg(rating)::numeric, 1)::float8 AS avg_rating
+                  count(DISTINCT user_id)::int AS reporters,
+                  sum(rating)::float8 AS rating_sum,
+                  count(rating)::int AS rating_count
            FROM reports
            WHERE zone_id = $1 AND cardinality(flags) = 0
              AND user_id IS NOT NULL AND created_at >= $2 AND created_at < $3
            GROUP BY species
-           HAVING count(DISTINCT user_id) >= $4
            ORDER BY species`,
-          [zoneId, bounds.start, bounds.end, minimumUsers],
+          [zoneId, bounds.start, bounds.end],
         )
       : { rows: [] as ZoneSpeciesRow[] };
+    // Totals are rebuilt from the species that may be shown, so a hidden
+    // species cannot be recovered by subtracting from the zone total.
+    const species = {
+      rows: allSpecies.rows.filter(
+        (row) => asNumber(row.reporters) >= minimumUsers,
+      ),
+    };
+    const hiddenSpecies = species.rows.length < allSpecies.rows.length;
+    // If every species is below the minimum, nothing about reports may be shown.
+    const reportsShown = reportsVisible && species.rows.length > 0;
+    const shownReporters =
+      reportsShown && hiddenSpecies
+        ? await this.database.pool.query<{ reporters: number }>(
+            `SELECT count(DISTINCT user_id)::int AS reporters
+             FROM reports
+             WHERE zone_id = $1 AND cardinality(flags) = 0
+               AND user_id IS NOT NULL AND created_at >= $2 AND created_at < $3
+               AND species = ANY($4::text[])`,
+            [
+              zoneId,
+              bounds.start,
+              bounds.end,
+              species.rows.map((row) => row.species),
+            ],
+          )
+        : null;
+    const shownReports = species.rows.reduce(
+      (sum, row) => sum + asNumber(row.reports),
+      0,
+    );
+    const shownRatings = species.rows.reduce(
+      (sum, row) => ({
+        total: sum.total + asNumber(row.rating_sum ?? 0),
+        count: sum.count + asNumber(row.rating_count),
+      }),
+      { total: 0, count: 0 },
+    );
     const daily =
-      visitsVisible || reportsVisible
+      visitsVisible || reportsShown
         ? await this.database.pool.query<ZoneDailyRow>(
             `WITH calendar AS (
                SELECT generate_series($2::date, $3::date, interval '1 day')::date AS day
              )
              SELECT to_char(c.day, 'YYYY-MM-DD') AS date,
                     COALESCE(m.visits, 0)::int AS visits,
-                    COALESCE(m.reports, 0)::int AS reports
+                    COALESCE(m.reports, 0)::int AS reports,
+                    COALESCE(m.visitors, 0)::int AS visitors,
+                    COALESCE(m.reporters, 0)::int AS reporters
              FROM calendar c
              LEFT JOIN mv_zone_daily m ON m.zone_id = $1 AND m.day = c.day
              ORDER BY c.day`,
@@ -312,23 +372,34 @@ export class AnalyticsService {
             median_stay_min: nullableNumber(visitSummary.median_stay_min),
           }
         : { suppressed: true },
-      reports: reportsVisible
+      reports: reportsShown
         ? {
             suppressed: false,
-            count: asNumber(reportSummary.count),
-            reporters: asNumber(reportSummary.reporters),
-            avg_rating: nullableNumber(reportSummary.avg_rating),
+            count: hiddenSpecies ? shownReports : asNumber(reportSummary.count),
+            reporters: shownReporters
+              ? asNumber(shownReporters.rows[0]?.reporters ?? 0)
+              : asNumber(reportSummary.reporters),
+            avg_rating: hiddenSpecies
+              ? average(shownRatings.total, shownRatings.count)
+              : nullableNumber(reportSummary.avg_rating),
             by_species: species.rows.map((row) => ({
               species: row.species,
               reports: asNumber(row.reports),
-              avg_rating: nullableNumber(row.avg_rating),
+              avg_rating: average(
+                asNumber(row.rating_sum ?? 0),
+                asNumber(row.rating_count),
+              ),
             })),
           }
         : { suppressed: true },
       daily: daily.rows.map((row) => ({
         date: row.date,
-        visits: visitsVisible ? asNumber(row.visits) : null,
-        reports: reportsVisible ? asNumber(row.reports) : null,
+        visits: visitsVisible
+          ? dayCount(row.visits, row.visitors, minimumUsers)
+          : null,
+        reports: reportsShown
+          ? dayCount(row.reports, row.reporters, minimumUsers)
+          : null,
       })),
     };
   }

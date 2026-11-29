@@ -184,6 +184,12 @@ Round `avg_rating` to one decimal and `median_stay_min` to one decimal **after**
 
 A number is shown only if at least `ANALYTICS_MIN_USERS` (3) **different** people contributed to it in the window. Otherwise the whole group is `{ "suppressed": true }`. Reason: with one or two contributors, a "median stay" or "average rating" is one picker's own data, which would reveal where a person was and when. The same rule is already used for `reports_7d`; use the same constant and helper. Never return user ids, emails or nicknames from this endpoint.
 
+Three consequences of the same rule, all enforced in `AnalyticsService.zone`:
+
+- **Days.** A day that only one or two people contributed to is `null` in `daily` even when the window passes the threshold; an empty day stays `0`.
+- **Species.** A species with fewer than 3 reporters is left out of `by_species`, and `reports.count` and `reports.avg_rating` are then rebuilt from the species that are shown, so the hidden one cannot be found by subtraction. `reports.reporters` likewise counts only people who reported a shown species, and if no species reaches the threshold the whole `reports` group is `{ "suppressed": true }`.
+- **Known limit.** Two requests for windows that differ by one day (`days=29` and `days=30`) still reveal that day's total. Closing that needs a minimum window length or fixed windows, which this endpoint does not impose.
+
 ---
 
 ## 5. Migration `0007_analytics.sql`

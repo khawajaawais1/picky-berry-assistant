@@ -372,9 +372,11 @@ describe('Analytics API against PostGIS (integration)', () => {
     const body = response.body as ZoneAnalyticsResponse;
 
     expect(body.visits).toEqual({ suppressed: true });
+    // The fixture's single lingonberry report is a hidden species, so it is
+    // left out of the total as well as the species list.
     expect(body.reports).toMatchObject({
       suppressed: false,
-      count: 4,
+      count: 3,
       reporters: 3,
       by_species: [{ species: 'bilberry', reports: 3 }],
     });
