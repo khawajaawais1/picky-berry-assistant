@@ -278,7 +278,7 @@ describe('the post-visit feedback screen on a Finnish device', () => {
     expect(screen.getByText('Kohtalaisesti')).toBeOnTheScreen();
     expect(screen.getByText('Hyvin')).toBeOnTheScreen();
     expect(screen.getByText('Paljon')).toBeOnTheScreen();
-    expect(screen.getByText('Kerätty määrä · valinnainen')).toBeOnTheScreen();
+    expect(screen.getByText('Kerätty määrä litroina · valinnainen')).toBeOnTheScreen();
     expect(screen.getByText('Offline-tila · valmis jonoon')).toBeOnTheScreen();
     expect(
       screen.getByText(
