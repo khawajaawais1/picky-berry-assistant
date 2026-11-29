@@ -87,7 +87,7 @@ them with the feature's owner.
 |---|-------|-----|--------|
 | 1 | Agreeing reports raise a user's trust; outliers and flagged reports do not move scores | Seed several reports, run the drain, read the zone score | |
 | 2 | An admin-hidden report disappears from public reads, scores and analytics, and comes back on restore | Admin moderation page | |
-| 3 | Trust is read-only in the console (editing is deferred, [ADR 0008](decisions/0008-defer-trust-editor-and-verdicts.md)) | Admin user detail | |
+| 3 | Trust is read-only in the console (editing is deferred, ADR 0008 (`docs/decisions/`)) | Admin user detail | |
 
 ### 6.6 Yield prediction
 
@@ -104,7 +104,7 @@ them with the feature's owner.
 | A1 | Daily job runs at 06:00 Helsinki; alert rows by 06:10 | `alert_rules_log.run_at`, `status = ok` | |
 | A2 | `GET /api/v1/alerts?as_of=2026-08-15` is non-empty | curl | |
 | A3 | Each alert has `ruleId`, `ruleVersion`, `sentence`, `score`, `confidence`, `zoneId` | JSON shape | |
-| A4 | A push reaches a test **Android** device (iOS is out for the demo, [ADR 0009](decisions/0009-skip-ios-push-for-demo.md)) | Firebase console receipt | |
+| A4 | A push reaches a test **Android** device (iOS is out for the demo, ADR 0009 (`docs/decisions/`)) | Firebase console receipt | |
 | A5 | At most 2 alerts per user per day; no repeat within 3 days for a zone and species; none from 21:00 to 07:00 | `push_log` | |
 | A6 | Low-confidence alerts are never pushed | `push_log` | |
 | A7 | Tapping the notification opens the right zone card | Device | |
