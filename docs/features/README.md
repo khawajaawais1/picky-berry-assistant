@@ -23,9 +23,9 @@ deep dive is still the gate before the service behind a screen is built.
 | 6.2 | Live site map with yield score & confidence | `zones`, `prediction`, `ingest` | Map home, zone sheet, near me | Awais, Hassan, Salman, Remon · Asmer, Sabih | 1–2 | [6.2-live-site-map.md](6.2-live-site-map.md) | ✅ app (map-first, live location, API wired) · data 🟡 · API ✅ (endpoints + contracts) |
 | 6.3 | GPS visit detection (arrive / pick / leave) | `visits` | Active visit | Salman · Hassan | 2 | — | ✅ app tracker (foreground, outbox, API wired) · API ✅ |
 | 6.4 | Feedback (rating, amount, photo) | `feedback`, `media` | Feedback | Hassan · Salman, Sabih, Remon (YOLO) | 2 | — | 🟡 app feedback + photo analysis (online only) · API ✅ reports/media · trust weighting 6.5 🟡 |
-| 6.5 | Validation and trust weighting | `trust` | — (shows in scores) | Hassan · Remon | 2 | — | 🟡 API ✅ trust updates, fraud flags, consensus · admin report visibility ✅; trust-changing verdicts/editor ⬜ |
+| 6.5 | Validation and trust weighting | `trust` | — (shows in scores) | Hassan · Remon | 2 | — | 🟡 API ✅ trust updates, fraud flags, consensus · admin report visibility ✅; trust-changing verdicts/editor ⬜ deferred ([ADR 0008](../decisions/0008-defer-trust-editor-and-verdicts.md)) |
 | 6.6 | Yield prediction (phenology baseline → XGBoost) | `prediction`, `ingest` | Zone sheet (why) | Remon · Awais | 2–3 | — | 🟡 API ✅ score pipeline + nightly job (03:00 UTC) · staging/ML validation ⬜ |
-| 6.7 | Reasoning and explainable push alerts | `reasoning` | Alerts inbox | Asmer · Sabih (FCM), Hassan | 3 | [6.7-reasoning-push-alerts.md](6.7-reasoning-push-alerts.md) | ✅ backend deployed (Render) · DB migrated · 74 tests · FCM creds uploaded (Android) · app deep-link wired · iOS skipped |
+| 6.7 | Reasoning and explainable push alerts | `reasoning` | Alerts inbox | Asmer · Sabih (FCM), Hassan | 3 | [6.7-reasoning-push-alerts.md](6.7-reasoning-push-alerts.md) | ✅ backend deployed (Render) · DB migrated · 74 tests · FCM creds uploaded (Android) · app deep-link wired · iOS skipped ([ADR 0009](../decisions/0009-skip-ios-push-for-demo.md)) |
 | 6.8 | Analytics (median stay time, trends) | `analytics` | My stats, admin page | Hassan · Sayeem | 3 | — | 🟡 app analytics cards (API wired) · API ✅ (endpoints + contracts) |
 | 6.9 | Offline mode and privacy (GDPR) | `accounts`, all | Profile & privacy, offline area | Salman · Hassan | 3 | — | 🟡 app privacy/offline screens + outbox · API ✅ export/delete + 12-month purge · backups ⬜ |
 
@@ -33,7 +33,7 @@ deep dive is still the gate before the service behind a screen is built.
 
 | ID | Feature | Hook already in the MVP | Sprint | Status |
 |----|---------|------------------------|--------|--------|
-| E1 | Marketplace with escrow (listings, orders, chat, ratings, disputes) | `buyer` role, new `marketplace` module, payments behind a service interface (test mode) | 3–4 | 🟡 app screens (demo listings, test-mode order) · escrow/payments ⬜ |
+| E1 | Marketplace with escrow (listings, orders, chat, ratings, disputes) | `buyer` role, new `marketplace` module, payments behind a service interface (test mode) | 3–4 | 🟡 app screens (demo listings, test-mode order) · escrow/payments ⬜ · paused ([ADR 0010](../decisions/0010-marketplace-paused.md)) |
 | E2 | Video analysis & fraud checks | media pipeline + job queue; `reports.flags` | 4 | ⬜ |
 | E3 | Rewards, tiers, badge | trust + visit/report history stored | 4 | ⬜ |
 | E4 | Safety: route back & SOS | phone keeps the GPS track locally → offline route back | 4 | ⬜ |
