@@ -48,7 +48,7 @@ once.
 | 7   | Photo capture on the feedback screen                    | app         | Largest feature; needs tasks 2 and 4 settled     |
 | 8   | Daily analytics chart                                   | app         | Needs a design first                             |
 | 9   | Decide `/species` and `/auth/verify-email`; fix the doc | app docs    | A decision, then small                           |
-| 10  | Developer setup fixes                                   | repo        | Doesn't affect users; unblocks local testing     |
+| 10  | Developer setup fixes (Expo drift first)                | repo        | CI on `main` fails until the Expo drift is fixed |
 | 11  | Finnish copy review                                     | people      | Needs a native speaker, not code                 |
 
 ---
@@ -306,19 +306,29 @@ species list, and the verification screen was retired. `/zones/near` is correctl
 
 Each is a small PR of its own.
 
-1. **Postgres image** — `fix/salman/postgres-image`.
+1. **Expo package drift** — `chore/salman/expo-sdk-patch-update`. Do this one first.
+   CI's `expo-doctor` step fails on `main`, because Expo published newer SDK 58 versions than the
+   lockfile pins (`expo` 58.0.26 → ~58.1.0, plus patch bumps for `expo-crypto`,
+   `expo-dev-client`, `expo-location`, `expo-network`, `expo-notifications`, `expo-router`,
+   `expo-splash-screen` and `jest-expo`). The open PRs pass only because they add an
+   `expo.install.exclude` list for exactly these packages, which also hides any future drift.
+   Fix: run `npx expo install --fix` in `app/`, delete the `expo.install.exclude` block, and run
+   `npm run verify`, `npm run doctor` and the native bundle export. Check the app starts on web
+   and on a device build.
+   **Done when:** `expo-doctor` passes with no exclude list.
+2. **Postgres image** — `fix/salman/postgres-image`.
    `docker/postgres/Dockerfile` fails because `postgis/postgis:17-3.5` points apt at the
    `bullseye-pgdg` repo, which PostgreSQL moved to `apt-archive.postgresql.org`. It also has no
    arm64 build. Fix: rewrite the apt source to the archive before `apt-get update`, and set
    `platform: linux/amd64` in `docker-compose.dev.yml` (or use a multi-arch base). Test:
    `docker compose -f docker-compose.dev.yml build db` succeeds, and `CREATE EXTENSION h3` works.
    This fix was proven locally during the analytics check.
-2. **Web dev error "Cannot manually set color scheme"** — `fix/salman/web-dark-mode`.
+3. **Web dev error "Cannot manually set color scheme"** — `fix/salman/web-dark-mode`.
    NativeWind runs in `media` dark mode (`app/tailwind.config.js` sets no `darkMode`), but
    something sets the scheme by hand on web. Diagnose first: find the caller, write a failing
    test or reproduction, then either set `darkMode: 'class'` or stop the manual set on web. Check
    the theme toggle still works on web and native.
-3. **Web reload signs you out** — decision first.
+4. **Web reload signs you out** — decision first.
    The web session is kept only in memory. Persisting it in browser storage is a security
    trade-off (tokens readable by any script on the page). Decide whether the web build is a dev
    tool only (keep as is, and document it) or a product (then design storage, with tests).
