@@ -428,6 +428,7 @@ export function UserDetailPage() {
         consequence={`${data.sessions.length} active refresh token${data.sessions.length === 1 ? '' : 's'} for ${data.email} will stop issuing new access tokens. Existing access tokens expire within 15 minutes.`}
         confirmLabel="Revoke sessions"
         reasonLabel="Why are you revoking these sessions?"
+        destructive
         busy={revoking}
         error={dialogError}
         onClose={() => setDialogOpen(false)}

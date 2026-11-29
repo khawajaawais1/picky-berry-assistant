@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { API_BASE } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { EnvironmentPill } from '../components/DeploymentBadge';
 import { Button, Field } from '../components/ui';
+import { API_ORIGIN, CONSOLE_ENVIRONMENT } from '../lib/environment';
 
 export function SignInPage() {
   const { session, signIn, signingIn, error, clearError } = useAuth();
@@ -43,8 +45,8 @@ export function SignInPage() {
           <li>Reads the live database through picky-server.</li>
           <li>No privileged capability ships to phones (ADR-012).</li>
         </ul>
-        <p className="mono small muted api-line" title={API_BASE}>
-          API · {API_BASE}
+        <p className="mono small muted api-line" title={API_ORIGIN}>
+          <EnvironmentPill environment={CONSOLE_ENVIRONMENT} /> API · {API_BASE}
         </p>
       </section>
 

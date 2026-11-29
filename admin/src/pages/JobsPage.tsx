@@ -317,6 +317,7 @@ export function JobsPage() {
         title={`Requeue job #${retryConfirm ?? ''}`}
         consequence="A copy of the job is enqueued with the same type and payload. The original is left untouched."
         confirmLabel="Requeue"
+        destructive
         busy={retryConfirm !== null && retrying === retryConfirm}
         onClose={() => setRetryConfirm(null)}
         onConfirm={(reason) => {

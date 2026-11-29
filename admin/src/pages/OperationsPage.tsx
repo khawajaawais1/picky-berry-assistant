@@ -541,6 +541,7 @@ export function OperationsPage() {
         title="Recompute all scores"
         consequence="Every zone score is requeued for the worker. The API deduplicates the request, so clicking twice is safe."
         confirmLabel="Recompute all scores"
+        destructive
         busy={recomputing}
         onClose={() => setConfirmOpen(false)}
         onConfirm={(reason) => {

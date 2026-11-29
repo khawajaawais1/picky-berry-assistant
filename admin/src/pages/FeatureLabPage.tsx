@@ -11,9 +11,17 @@ import {
   useToast,
   type Tone,
 } from '../components/ui';
+import { ActionDialog } from '../components/ActionDialog';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { errorMessage } from '../lib/errors';
 import { formatNumber } from '../lib/format';
+import {
+  API_ORIGIN,
+  CONSOLE_BUILD_SHA,
+  CONSOLE_ENVIRONMENT,
+  environmentLabel,
+  shortBuildSha,
+} from '../lib/environment';
 
 const METHODS = ['GET', 'POST', 'PATCH', 'DELETE'] as const;
 type Method = (typeof METHODS)[number];
@@ -23,6 +31,12 @@ interface Preset {
   method: Method;
   path: string;
   body?: string;
+}
+
+interface PendingRequest {
+  method: Method;
+  path: string;
+  body?: unknown;
 }
 
 const PRESETS: Preset[] = [
@@ -77,6 +91,11 @@ export function FeatureLabPage() {
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [zoneConfirmOpen, setZoneConfirmOpen] = useState(false);
+  const [retryConfirmOpen, setRetryConfirmOpen] = useState(false);
+  const [pendingRequest, setPendingRequest] = useState<PendingRequest | null>(
+    null,
+  );
   const [zoneId, setZoneId] = useState('');
   const [species, setSpecies] = useState('');
   const [jobId, setJobId] = useState('');
@@ -88,7 +107,19 @@ export function FeatureLabPage() {
     setLocalError(null);
   };
 
-  const send = async (event?: FormEvent) => {
+  const sendRequest = async (request: PendingRequest) => {
+    setLocalError(null);
+    setSending(true);
+    try {
+      setResult(await apiRaw(request.method, request.path, request.body));
+    } catch (cause) {
+      setLocalError(errorMessage(cause));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const send = (event?: FormEvent) => {
     event?.preventDefault();
     setLocalError(null);
 
@@ -102,14 +133,12 @@ export function FeatureLabPage() {
       }
     }
 
-    setSending(true);
-    try {
-      setResult(await apiRaw(method, path, parsedBody));
-    } catch (cause) {
-      setLocalError(errorMessage(cause));
-    } finally {
-      setSending(false);
+    const request = { method, path, body: parsedBody };
+    if (CONSOLE_ENVIRONMENT === 'production' && method !== 'GET') {
+      setPendingRequest(request);
+      return;
     }
+    void sendRequest(request);
   };
 
   const recomputeAll = async (reason: string) => {
@@ -180,6 +209,15 @@ export function FeatureLabPage() {
     } finally {
       setBusyAction(null);
     }
+  };
+
+  const requestRetry = () => {
+    const parsed = Number(jobId);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      toast('bad', 'Enter a numeric job id.');
+      return;
+    }
+    setRetryConfirmOpen(true);
   };
 
   const expiresInMinutes = session
@@ -328,7 +366,7 @@ export function FeatureLabPage() {
               </Field>
               <Button
                 loading={busyAction === 'zone'}
-                onClick={() => void recomputeZone()}
+                onClick={() => setZoneConfirmOpen(true)}
               >
                 Recompute this zone
               </Button>
@@ -346,7 +384,7 @@ export function FeatureLabPage() {
               </Field>
               <Button
                 loading={busyAction === 'retry'}
-                onClick={() => void retryJob()}
+                onClick={requestRetry}
               >
                 Retry that job
               </Button>
@@ -356,8 +394,16 @@ export function FeatureLabPage() {
           <Card title="Environment" subtitle="What this tab is talking to.">
             <dl className="inputs-grid">
               <div>
+                <dt>Environment</dt>
+                <dd>{environmentLabel(CONSOLE_ENVIRONMENT)}</dd>
+              </div>
+              <div>
                 <dt>API origin</dt>
-                <dd className="mono">{API_BASE}</dd>
+                <dd className="mono">{API_ORIGIN}</dd>
+              </div>
+              <div>
+                <dt>Console build</dt>
+                <dd className="mono">{shortBuildSha(CONSOLE_BUILD_SHA)}</dd>
               </div>
               <div>
                 <dt>Signed in</dt>
@@ -418,11 +464,61 @@ export function FeatureLabPage() {
         title="Recompute all scores"
         consequence="Every zone score is requeued for the worker. The API deduplicates the request, so clicking twice is safe."
         confirmLabel="Recompute all scores"
+        destructive
         busy={busyAction === 'all'}
         onClose={() => setConfirmOpen(false)}
         onConfirm={(reason) => {
           setConfirmOpen(false);
           void recomputeAll(reason);
+        }}
+      />
+      <ConfirmDialog
+        open={zoneConfirmOpen}
+        title="Recompute this zone"
+        consequence="The worker will recompute every selected species for this zone and replace its current scores. The API deduplicates while a job is queued."
+        confirmLabel="Recompute zone"
+        requireReason={false}
+        destructive
+        busy={busyAction === 'zone'}
+        onClose={() => setZoneConfirmOpen(false)}
+        onConfirm={() => {
+          setZoneConfirmOpen(false);
+          void recomputeZone();
+        }}
+      />
+      <ConfirmDialog
+        open={retryConfirmOpen}
+        title="Retry job"
+        consequence="A copy of the job is enqueued with the same type and payload. The original is left untouched."
+        confirmLabel="Retry job"
+        requireReason={false}
+        destructive
+        busy={busyAction === 'retry'}
+        onClose={() => setRetryConfirmOpen(false)}
+        onConfirm={() => {
+          setRetryConfirmOpen(false);
+          void retryJob();
+        }}
+      />
+      <ActionDialog
+        open={pendingRequest !== null}
+        title="Send mutating request to production"
+        consequence={
+          pendingRequest
+            ? `${pendingRequest.method} ${API_BASE}${pendingRequest.path} will change production data. This is the live API, not a sandbox.`
+            : ''
+        }
+        confirmLabel="Send request"
+        requireReason={false}
+        destructive
+        busy={sending}
+        onClose={() => {
+          if (!sending) setPendingRequest(null);
+        }}
+        onConfirm={() => {
+          const request = pendingRequest;
+          setPendingRequest(null);
+          if (request) void sendRequest(request);
         }}
       />
     </div>

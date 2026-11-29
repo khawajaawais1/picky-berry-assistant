@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { Public } from './common/decorators/public.decorator';
-import { HealthService } from './health/health.service';
+import { HealthService, type HealthResponse } from './health/health.service';
 
 @Controller('health')
 export class AppController {
@@ -8,7 +8,7 @@ export class AppController {
 
   @Get()
   @Public()
-  getHealth(): Promise<{ status: 'ok'; db: 'ok' }> {
+  getHealth(): Promise<HealthResponse> {
     return this.health.check();
   }
 }

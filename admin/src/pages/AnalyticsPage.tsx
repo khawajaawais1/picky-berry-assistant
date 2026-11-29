@@ -285,6 +285,7 @@ export function AnalyticsPage() {
       title="Refresh analytics"
       consequence="Recompute the analytics aggregates. The API deduplicates while a job is queued."
       confirmLabel="Refresh analytics"
+      destructive
       busy={refreshing}
       onClose={() => setConfirmOpen(false)}
       onConfirm={(reason) => void refreshAnalytics(reason)}

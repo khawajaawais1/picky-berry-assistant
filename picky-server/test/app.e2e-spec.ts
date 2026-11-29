@@ -42,7 +42,7 @@ describe('AppController (e2e)', () => {
       .get('/health')
       .set('x-request-id', 'e2e-health-check')
       .expect(200)
-      .expect({ status: 'ok', db: 'ok' })
+      .expect({ status: 'ok', db: 'ok', version: '1.0.0' })
       .expect('x-request-id', 'e2e-health-check');
   });
 
@@ -50,7 +50,7 @@ describe('AppController (e2e)', () => {
     return request(app.getHttpServer())
       .get('/api/v1/health')
       .expect(200)
-      .expect({ status: 'ok', db: 'ok' });
+      .expect({ status: 'ok', db: 'ok', version: '1.0.0' });
   });
 
   it('allows only the configured browser origins', async () => {

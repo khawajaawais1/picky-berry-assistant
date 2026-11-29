@@ -277,6 +277,7 @@ export function UsersPage() {
         }
         confirmLabel="Change role"
         reasonLabel="Why is this role changing?"
+        destructive
         busy={roleBusy}
         error={roleError}
         onClose={() => {

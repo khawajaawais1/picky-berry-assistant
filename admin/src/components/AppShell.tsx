@@ -1,7 +1,15 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { API_BASE } from '../api/client';
+import type { HealthResponse } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { useApi } from '../lib/useApi';
+import {
+  API_ORIGIN,
+  CONSOLE_BUILD_SHA,
+  CONSOLE_ENVIRONMENT,
+} from '../lib/environment';
+import { DeploymentBadge } from './DeploymentBadge';
 import { Button } from './ui';
 
 type IconName =
@@ -210,6 +218,7 @@ export function pageMeta(pathname: string): { title: string; description: string
 
 export function AppShell() {
   const { session, signOut } = useAuth();
+  const health = useApi<HealthResponse>('/health');
   const location = useLocation();
   const meta = pageMeta(location.pathname);
   const mainRef = useRef<HTMLElement>(null);
@@ -283,6 +292,14 @@ export function AppShell() {
             <p className="topbar-heading">{meta.title}</p>
           </div>
           <div className="topbar-actions">
+            <DeploymentBadge
+              environment={CONSOLE_ENVIRONMENT}
+              apiOrigin={API_ORIGIN}
+              buildSha={CONSOLE_BUILD_SHA}
+              apiVersion={health.data?.version ?? null}
+              apiLoading={health.loading}
+              apiAvailable={!health.error}
+            />
             <div className="account-chip">
               <span className="avatar" aria-hidden="true">
                 {initials}

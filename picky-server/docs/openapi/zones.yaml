@@ -29,10 +29,13 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [status, db]
+                required: [status, db, version]
                 properties:
                   status: { type: string, const: ok }
                   db: { type: string, const: ok }
+                  version:
+                    type: string
+                    description: API package version, read by the admin deploy-provenance guard.
         '429': { $ref: '#/components/responses/Error' }
         '500': { $ref: '#/components/responses/Error' }
   /species:
