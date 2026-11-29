@@ -9,6 +9,9 @@ export const DEFAULT_ADMIN_DIR = path.resolve(
 
 export const SIGN_IN_PATH = '/sign-in';
 const MISSING_SHA = '0000000000000000000000000000000000000000';
+const BUILD_SHA_PATTERN = /^[0-9a-f]{7,40}$/i;
+const ASSET_TAG_PATTERN =
+  /<(?:script|link|img|source)\b[^>]*\b(?:src|href)\s*=\s*["']([^"']+)["'][^>]*>/gi;
 const DEFAULT_API_HEALTH_URL =
   'https://picky-berry-assistant.vercel.app/api/v1/health';
 const REQUIRED_CSP = [
@@ -104,6 +107,93 @@ export function assertIgnoreCommandSkipsUnchanged(
 
 export function signInUrl(adminUrl) {
   return `${adminUrl}${SIGN_IN_PATH}`;
+}
+
+export function expectedBuildSha(env = process.env) {
+  const value = env.EXPECTED_BUILD_SHA?.trim() || env.GITHUB_SHA?.trim();
+  if (!value) {
+    throw new Error('EXPECTED_BUILD_SHA (or GITHUB_SHA) is required for the build identity check.');
+  }
+  if (!BUILD_SHA_PATTERN.test(value)) {
+    throw new Error(`EXPECTED_BUILD_SHA must be a 7–40 character Git SHA; got ${value}.`);
+  }
+  return value;
+}
+
+function sameCommit(actual, expected) {
+  const a = actual.toLowerCase();
+  const e = expected.toLowerCase();
+  return a === e || (a.length >= 7 && e.startsWith(a)) || (e.length >= 7 && a.startsWith(e));
+}
+
+export function assertBuildVersion(payload, expectedSha) {
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('The deployed version endpoint did not return a JSON object.');
+  }
+  const actual = typeof payload.build_sha === 'string' ? payload.build_sha.trim() : '';
+  const version = typeof payload.version === 'string' ? payload.version.trim() : '';
+  if (!BUILD_SHA_PATTERN.test(actual)) {
+    throw new Error(`The deployed version endpoint has no valid build_sha; got ${actual || 'missing'}.`);
+  }
+  if (!version) {
+    throw new Error('The deployed version endpoint has no version.');
+  }
+  if (!sameCommit(actual, expectedSha)) {
+    throw new Error(`The deployed commit ${actual} does not match expected ${expectedSha}.`);
+  }
+  return `${actual} (${version})`;
+}
+
+export function assertBuildApiOrigin(payload, expectedOrigin) {
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('The deployed version endpoint did not return a JSON object.');
+  }
+  const base = typeof payload.api_base_url === 'string' ? payload.api_base_url.trim() : '';
+  if (!base) {
+    throw new Error('The deployed version endpoint has no api_base_url.');
+  }
+  let actualOrigin;
+  try {
+    actualOrigin = new URL(base).origin;
+  } catch {
+    throw new Error(`The deployed api_base_url is not an absolute URL: ${base}.`);
+  }
+  if (actualOrigin !== expectedOrigin) {
+    throw new Error(
+      `The built admin API origin ${actualOrigin} does not match expected ${expectedOrigin}.`,
+    );
+  }
+  return actualOrigin;
+}
+
+export function assetReferences(html, pageUrl) {
+  const base = new URL(pageUrl);
+  const references = new Map();
+  for (const match of html.matchAll(ASSET_TAG_PATTERN)) {
+    const value = match[1];
+    if (!value || value.startsWith('data:') || value.startsWith('#')) continue;
+    let asset;
+    try {
+      asset = new URL(value, base);
+    } catch {
+      continue;
+    }
+    if (asset.origin !== base.origin) continue;
+    references.set(asset.href, asset.href);
+  }
+  return [...references.values()];
+}
+
+export function expectedAssetType(assetUrl) {
+  const pathname = new URL(assetUrl).pathname.toLowerCase();
+  if (pathname.endsWith('.js') || pathname.endsWith('.mjs')) return 'javascript';
+  if (pathname.endsWith('.css')) return 'css';
+  if (pathname.endsWith('.svg')) return 'svg';
+  if (pathname.endsWith('.woff') || pathname.endsWith('.woff2') || pathname.endsWith('.ttf')) {
+    return 'font';
+  }
+  if (/\.(?:png|jpe?g|webp|gif|ico)$/i.test(pathname)) return 'image';
+  return null;
 }
 
 export function validateCsp(value) {
