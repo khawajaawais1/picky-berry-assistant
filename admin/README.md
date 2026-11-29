@@ -158,9 +158,10 @@ sign-in page redirects to Vercel SSO and the check reports that protection is ac
 verifies that `/sign-in` serves the built console, that the CSP and security headers from
 `vercel.json` are present, and that the API health response has `status=ok` and `db=ok`. It also
 executes the actual Vercel `ignoreCommand` with a missing previous SHA and expects exit `1`
-(build), then with an unchanged tree and expects exit `0` (skip). The same regression test runs
-in `npm run verify:test`, so reverting to the raw `git diff` fails CI instead of failing a
-production deployment.
+(build), then with an unchanged tree and expects exit `0` (skip). The same regression test also
+builds a temporary depth-1 clone, as Vercel does, and covers an unset previous SHA and a root
+commit; it runs in `npm run verify:test`, so reverting to the raw `git diff` fails CI instead of
+failing a production deployment.
 
 The `admin-post-deploy.yml` workflow runs the same command manually: **Actions → admin
 post-deploy smoke → Run workflow**. It is manual because Vercel does not create a GitHub
