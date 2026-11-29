@@ -413,6 +413,31 @@ export const en = {
   'report.rating.lots': 'Lots',
   'report.amount.label': 'Harvested amount in litres · optional',
   'report.amount.placeholder': '1.3 l',
+  // Screen 10's photo evidence (feature 6.4). The detector's counts are a hint only, and a photo
+  // that cannot be checked never stops the report from being saved.
+  'report.photo.title': 'Add a berry photo',
+  'report.photo.hint': 'Optional · helps check ripeness',
+  'report.photo.take': 'Take photo',
+  'report.photo.choose': 'Choose photo',
+  'report.photo.row': 'Photo {number}',
+  'report.photo.analyzing': 'Checking the photo…',
+  'report.photo.counts.one': '{count} berry detected · a hint only',
+  'report.photo.counts.many': '{count} berries detected · a hint only',
+  'report.photo.retry': 'Check photo {number} again',
+  'report.photo.remove': 'Remove photo {number}',
+  'report.photo.limit': 'You can add up to {count} photos.',
+  'report.photo.notice.permission': 'Picky needs camera access to take a photo.',
+  'report.photo.notice.cameraUnavailable': 'The camera is not available on this device.',
+  'report.photo.notice.tooLarge': 'That photo is too large. Try another one.',
+  'report.photo.notice.unreadable': 'That photo could not be read. Try another one.',
+  'report.photo.failure.tooLarge': 'That photo is too large. You can still save the report.',
+  'report.photo.failure.analysisUnavailable':
+    'Photo analysis is unavailable right now. You can still save the report.',
+  'report.photo.failure.offline':
+    'Photo analysis needs a connection. You can still save the report.',
+  'report.photo.failure.signedOut':
+    'Sign in again to check the photo. You can still save the report.',
+  'report.photo.failure.refused': 'The photo could not be checked. You can still save the report.',
   'report.offline.title': 'Offline · ready to queue',
   'report.offline.body': 'Your visit and report stay on this phone and sync when you’re online.',
   'report.save': 'Save report offline',

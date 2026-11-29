@@ -7,7 +7,11 @@ import { Callout, ChoiceChips, FormField, StatusMessage, TextAction } from '@/co
 import { Screen } from '@/components/templates';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { interpolate, useTranslation } from '@/services/i18n';
+import type { MediaApi } from '@/services/media/media-api';
+import type { PhotoCapture } from '@/services/media/photo-capture';
+import type { PhotoResizer } from '@/services/media/prepare-photo';
 import type { VisitReport, YieldRating } from '@/services/report-queue';
+import { newUuid } from '@/utils/uuid';
 
 import { formatClockTime, type VisitSnapshot } from '../domain/active-visit';
 import {
@@ -17,9 +21,17 @@ import {
   buildVisitReport,
   type ReportSpecies,
 } from '../domain/visit-report';
+import { FeedbackPhotoField } from './feedback-photo-field';
 import { RATING_MEANING_KEY } from './report-copy';
 import { SPECIES_LABEL_KEY } from './species-copy';
 import { YieldRatingRow } from './yield-rating';
+
+/** What the photo row needs: the picker, the resize and the API that checks the result. */
+export type FeedbackPhotoOptions = {
+  capture: PhotoCapture;
+  resize: PhotoResizer;
+  mediaApi: Pick<MediaApi, 'analyze'>;
+};
 
 export type PostVisitFeedbackScreenProps = {
   /** The tracked visit this report is about, or null when no visit has ended. */
@@ -33,6 +45,11 @@ export type PostVisitFeedbackScreenProps = {
   onSave?: (report: VisitReport) => Promise<void>;
   /** Leaves the report unsaved. Supplied by the route. */
   onSkip?: () => void;
+  /**
+   * Photo evidence, when the route can capture one: the camera and library, the resize, and the
+   * media API. Without it the row is not drawn, as a screen without `onSave` draws no save.
+   */
+  photos?: FeedbackPhotoOptions;
 };
 
 /**
@@ -43,10 +60,14 @@ export type PostVisitFeedbackScreenProps = {
  * brought home — and the design's own note that the report waits on the phone rather than on
  * a connection.
  *
- * The frame's **“Add a berry photo” row** is deliberately absent (evidence media needs an image
- * picker, camera and photo permissions and its own security rules — the owner deferred it on
- * 2026-10-09), and the **frame's own rating is the default** — the picker can save without
- * touching the row, so the design's answer, “Good”, is where it starts.
+ * The frame's **“Add a berry photo” row** is real when the route supplies the picker, the resize
+ * and the media API (`FeedbackPhotoField`): the picker takes or chooses a photo, the app sends
+ * the API a 1280 px JPEG and shows what the detector counted as a hint only — the rating is
+ * still the picker's own. A photo that cannot be checked is a sentence beside it, never a
+ * blocked save. A build with no picker draws no row rather than an inert one.
+ *
+ * The **frame's own rating is the default** — the picker can save without touching the row, so
+ * the design's answer, “Good”, is where it starts.
  *
  * The frame's third species chip, **“More”**, is real: the design names three berries in its own
  * chips, and the app's vocabulary adds the pilot's fourth (crowberry), so pressing it reveals
@@ -66,10 +87,18 @@ export function PostVisitFeedbackScreen({
   onBack,
   onSave,
   onSkip,
+  photos,
   visit = null,
 }: PostVisitFeedbackScreenProps) {
   const { colors } = useAppTheme();
   const { t } = useTranslation();
+
+  /**
+   * The report's submission id, made when the screen opens: a photo analysed before the report
+   * is queued is stored under the same id the report is later sent with, so the evidence and the
+   * report cannot drift apart.
+   */
+  const [submissionId] = useState(() => newUuid());
 
   const [speciesId, setSpeciesId] = useState<ReportSpecies>('lingonberry');
   const [showAllSpecies, setShowAllSpecies] = useState(false);
@@ -103,7 +132,10 @@ export function PostVisitFeedbackScreen({
     setFailed(false);
 
     try {
-      await onSave(buildVisitReport({ amountText, speciesId, yieldRating }, new Date(), visit));
+      await onSave({
+        ...buildVisitReport({ amountText, speciesId, yieldRating }, new Date(), visit),
+        clientId: submissionId,
+      });
     } catch {
       // The service rejected the write — a full disk, a refused key. The picker has to know
       // the report is not on the phone, so the failure is shown rather than swallowed.
@@ -221,6 +253,15 @@ export function PostVisitFeedbackScreen({
           testID="report-amount"
           value={amountText}
         />
+
+        {photos ? (
+          <FeedbackPhotoField
+            capture={photos.capture}
+            mediaApi={photos.mediaApi}
+            resize={photos.resize}
+            submissionId={submissionId}
+          />
+        ) : null}
 
         <Callout
           icon={<Feather color={colors.warning} name="cloud-off" size={20} />}

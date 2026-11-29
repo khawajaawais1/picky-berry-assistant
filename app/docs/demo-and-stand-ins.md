@@ -202,8 +202,10 @@ design's own three zones are Z14, Z09 and Z21), so a screen for it would need a 
 zone invented for it; the link stays out ([ADR-044](adr/ADR-044-the-partial-frames-remaining-parts.md)).
 - Frame 17: the chat composer is drawn inert — it claims no input role, because nothing is
   delivered anywhere.
-- Frame 10: “Add a berry photo” (deferred by the owner, 2026-10-09) — no image picker, no camera
-  permission, no media store.
+- Frame 10: “Add a berry photo” is **built** — the route supplies the picker, the camera
+  permission is asked on the press, the 1280 px JPEG goes to `/media/analyze`, and the count is a
+  hint. Analysis is online only; the report still saves without it, and a build with no picker
+  draws no row.
 - Frame 07: “See all 11” used to be drawn as the design's words rather than as a control, and is
   **not** here any more: since 2026-10-12 it opens the zone's own report list — an app-drawn screen
   (`/zone-reports`) that states the frame's eleven as the design's sample week and lists what this

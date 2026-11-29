@@ -1,8 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { layout, radii, themes, typography } from '@/constants/theme';
+import type { ApiResult } from '@/services/api';
+import type { AnalyzePhotoInput, PhotoAnalysis } from '@/services/media/media-api';
+import type { PhotoCapture } from '@/services/media/photo-capture';
+import type { PhotoResizeInput, PhotoResizer } from '@/services/media/prepare-photo';
 
-import { PostVisitFeedbackScreen } from '../post-visit-feedback-screen';
+import { PostVisitFeedbackScreen, type FeedbackPhotoOptions } from '../post-visit-feedback-screen';
 
 /** The tracked visit the report describes: the real zone, and a window the fake clock can hold. */
 const VISIT = {
@@ -13,14 +17,46 @@ const VISIT = {
   zoneName: 'Laajavuori 1',
 };
 
+/** The photo the fake camera hands back, at the dimensions a phone camera reports. */
+const PICKED = { uri: 'file:///camera/IMG_0001.heic', width: 4032, height: 3024 };
+
+/**
+ * A photo row the route supplied: a camera that always picks, a resize that always produces a
+ * 420 kB JPEG, and the analysis the test wants back.
+ */
+function photoOptions(
+  result: ApiResult<PhotoAnalysis> = {
+    ok: false,
+    error: { kind: 'http', status: 503, code: 'ML_UNAVAILABLE', requestId: null },
+  },
+): FeedbackPhotoOptions & {
+  analyze: jest.MockedFunction<(input: AnalyzePhotoInput) => Promise<ApiResult<PhotoAnalysis>>>;
+} {
+  const capture: PhotoCapture = {
+    takePhoto: async () => ({ ok: true, photo: PICKED }),
+    choosePhoto: async () => ({ ok: true, photo: PICKED }),
+  };
+  const resize: PhotoResizer = async (input: PhotoResizeInput) => ({
+    uri: 'file:///cache/prepared.jpg',
+    width: input.width,
+    height: input.height,
+    size: 420_000,
+  });
+  const analyze = jest.fn(
+    async (_input: AnalyzePhotoInput): Promise<ApiResult<PhotoAnalysis>> => result,
+  );
+
+  return { analyze, capture, mediaApi: { analyze }, resize };
+}
+
 /**
  * Frame 10 as the app can be true about it today (node `5:23259`): the exit summary, the
  * species row and the third chip that reveals the rest of the vocabulary, the five-cell rating
  * it draws with “Good” chosen, the optional harvest field, the offline note and the frame's two
  * ways on.
  *
- * One part of the frame is deliberately absent and asserted as absent: “Add a berry photo” (the
- * owner deferred the image picker on 2026-10-09).
+ * The frame's “Add a berry photo” row is drawn only when the route supplies the picker: the
+ * tests cover both the build that can capture a photo and the one that cannot.
  *
  * The summary describes the visit handed to the screen, so the header carries no demo
  * disclosure: the zone, its window and its length are the tracker's own values.
@@ -140,11 +176,10 @@ describe('PostVisitFeedbackScreen', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ speciesId: 'cloudberry' }));
   });
 
-  it('does not draw the frame’s photo row', async () => {
+  it('draws no photo row when the route cannot capture one', async () => {
     await render(<PostVisitFeedbackScreen visit={VISIT} />);
 
-    // Evidence media is the owner's deferred decision (PROJECT.md); the frame's row would claim
-    // an action the app cannot take.
+    // An action the build cannot take claims no row: the route supplies the picker.
     expect(screen.queryByText('Add a berry photo')).not.toBeOnTheScreen();
   });
 
@@ -204,6 +239,11 @@ describe('PostVisitFeedbackScreen', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith({
       amountText: '1.3 l',
+      // The submission id is made when the screen opens, so a photo checked under it and the
+      // report saved afterwards are one submission to the API.
+      clientId: expect.stringMatching(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      ),
       minutes: 52,
       recordedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
       speciesId: 'lingonberry',
@@ -236,12 +276,56 @@ describe('PostVisitFeedbackScreen', () => {
     expect(onSkip).toHaveBeenCalledTimes(1);
   });
 
-  it('does not offer the frame’s photo row while the app has no image picker', async () => {
-    await render(<PostVisitFeedbackScreen visit={VISIT} onSave={jest.fn()} />);
+  it('offers the frame’s photo row when the route can capture one', async () => {
+    await render(<PostVisitFeedbackScreen photos={photoOptions()} visit={VISIT} />);
 
-    // Evidence media needs the picker, the camera permission and its own rules; the owner
-    // deferred it, so the row is not drawn rather than drawn and inert (PROJECT.md).
-    expect(screen.queryByText('Add a berry photo')).not.toBeOnTheScreen();
-    expect(screen.queryByText('Optional · helps check ripeness')).not.toBeOnTheScreen();
+    expect(screen.getByText('Add a berry photo')).toBeOnTheScreen();
+    expect(screen.getByText('Optional · helps check ripeness')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Take photo' })).toBeOnTheScreen();
+  });
+
+  it('saves the report under the submission id its photo was checked with', async () => {
+    const onSave = jest.fn().mockResolvedValue(undefined);
+    const photos = photoOptions({
+      ok: true,
+      status: 201,
+      data: {
+        photoId: 'photo',
+        submissionId: 'submission',
+        counts: { bilberry: 3 },
+        total: 3,
+        modelVersion: 'v1',
+      },
+    });
+
+    await render(<PostVisitFeedbackScreen onSave={onSave} photos={photos} visit={VISIT} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Take photo' }));
+    await waitFor(() =>
+      expect(screen.getByText('3 berries detected · a hint only')).toBeOnTheScreen(),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Save report offline' }));
+
+    const report = onSave.mock.calls[0]![0];
+    expect(report.clientId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
+    expect(photos.analyze.mock.calls[0]![0].submissionId).toBe(report.clientId);
+  });
+
+  it('saves the report even when the photo could not be checked', async () => {
+    const onSave = jest.fn().mockResolvedValue(undefined);
+
+    await render(<PostVisitFeedbackScreen onSave={onSave} photos={photoOptions()} visit={VISIT} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Take photo' }));
+    await waitFor(() =>
+      expect(
+        screen.getByText('Photo analysis is unavailable right now. You can still save the report.'),
+      ).toBeOnTheScreen(),
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Save report offline' }));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0]![0].clientId).toEqual(expect.any(String));
   });
 });
