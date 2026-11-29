@@ -69,6 +69,8 @@ interface ZoneDailyRow extends QueryResultRow {
   date: string;
   visits: number;
   reports: number;
+  visitors: number;
+  reporters: number;
 }
 
 interface RefreshRow extends QueryResultRow {
@@ -81,6 +83,18 @@ function nullableNumber(value: number | string | null): number | null {
 
 function asNumber(value: number | string): number {
   return Number(value);
+}
+
+// A day with no activity shows 0. A day that one or two people produced is
+// hidden, because the window total passing the threshold does not make a
+// single day safe to publish.
+function dayCount(
+  count: number | string,
+  users: number | string,
+  minimumUsers: number,
+): number | null {
+  const people = asNumber(users);
+  return people > 0 && people < minimumUsers ? null : asNumber(count);
 }
 
 @Injectable()
@@ -285,7 +299,9 @@ export class AnalyticsService {
              )
              SELECT to_char(c.day, 'YYYY-MM-DD') AS date,
                     COALESCE(m.visits, 0)::int AS visits,
-                    COALESCE(m.reports, 0)::int AS reports
+                    COALESCE(m.reports, 0)::int AS reports,
+                    COALESCE(m.visitors, 0)::int AS visitors,
+                    COALESCE(m.reporters, 0)::int AS reporters
              FROM calendar c
              LEFT JOIN mv_zone_daily m ON m.zone_id = $1 AND m.day = c.day
              ORDER BY c.day`,
@@ -327,8 +343,12 @@ export class AnalyticsService {
         : { suppressed: true },
       daily: daily.rows.map((row) => ({
         date: row.date,
-        visits: visitsVisible ? asNumber(row.visits) : null,
-        reports: reportsVisible ? asNumber(row.reports) : null,
+        visits: visitsVisible
+          ? dayCount(row.visits, row.visitors, minimumUsers)
+          : null,
+        reports: reportsVisible
+          ? dayCount(row.reports, row.reporters, minimumUsers)
+          : null,
       })),
     };
   }
