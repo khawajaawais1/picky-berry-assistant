@@ -55,7 +55,7 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 90, default: 30 }
       responses:
         '200':
-          description: Live summary and a daily series from the last materialized-view refresh.
+          description: Live summary and a live daily series, both computed from the same filtered rows.
           headers:
             Cache-Control:
               schema: { type: string, const: 'private, max-age=300' }
@@ -164,9 +164,9 @@ components:
         reports: { $ref: '#/components/schemas/ZoneReportStats' }
         daily:
           description: >-
-            One entry per day, from the last materialized-view refresh (see `as_of`); the
-            visits and reports summaries are live. A day that only 1 to `min_users` - 1
-            people contributed to is `null`, an empty day is 0.
+            One entry per day, computed live from the same rows as the summaries, and only
+            from the species that are shown. A day that only 1 to `min_users` - 1 people
+            contributed to is `null`, an empty day is 0.
           type: array
           items: { $ref: '#/components/schemas/ZoneDailyActivity' }
     ZoneVisitStats:

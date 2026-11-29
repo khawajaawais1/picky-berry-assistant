@@ -27,6 +27,8 @@ interface ZoneFixture {
   }>;
 }
 
+let lastQuery: jest.Mock;
+
 function buildService(fixture: ZoneFixture): AnalyticsService {
   const query = jest.fn((sql: string) => {
     if (sql.includes('FROM zones')) {
@@ -37,7 +39,7 @@ function buildService(fixture: ZoneFixture): AnalyticsService {
         rows: [{ refreshed_at: new Date('2026-11-28T10:00:00.000Z') }],
       });
     }
-    if (sql.includes('mv_zone_daily')) {
+    if (sql.includes('generate_series')) {
       return Promise.resolve({ rows: fixture.daily });
     }
     if (sql.includes('species = ANY')) {
@@ -69,6 +71,7 @@ function buildService(fixture: ZoneFixture): AnalyticsService {
       ],
     });
   });
+  lastQuery = query;
   const config = {
     get: (key: string, defaultValue?: unknown) =>
       key === 'ANALYTICS_MIN_USERS' ? 3 : defaultValue,
@@ -304,5 +307,55 @@ describe('AnalyticsService.zone small-group protection', () => {
 
     expect(body.reports).toEqual({ suppressed: true });
     expect(body.daily.every((day) => day.reports === null)).toBe(true);
+  });
+
+  it('computes the daily series live and only from the species that are shown', async () => {
+    const service = buildService({
+      ...emptyFixture,
+      reporters: 4,
+      reportCount: 10,
+      reportAvg: 3.4,
+      species: [
+        {
+          species: 'bilberry',
+          reports: 6,
+          reporters: 3,
+          rating_sum: 24,
+          rating_count: 6,
+        },
+        {
+          species: 'lingonberry',
+          reports: 4,
+          reporters: 1,
+          rating_sum: 10,
+          rating_count: 4,
+        },
+      ],
+    });
+
+    await service.zone(ZONE_ID, 30);
+
+    const dailyCall = lastQuery.mock.calls.find(([sql]) =>
+      String(sql).includes('generate_series'),
+    ) as [string, unknown[]];
+    expect(dailyCall[0]).not.toContain('mv_zone_daily');
+    expect(dailyCall[1]).toContainEqual(['bilberry']);
+    expect(JSON.stringify(dailyCall[1])).not.toContain('lingonberry');
+  });
+
+  it('stamps the response with the time it was computed, not a view refresh', async () => {
+    const service = buildService({ ...emptyFixture });
+    const before = Date.now();
+
+    const body = (await service.zone(ZONE_ID, 30)) as { as_of: string };
+
+    expect(new Date(body.as_of).getTime()).toBeGreaterThanOrEqual(
+      before - 1000,
+    );
+    expect(
+      lastQuery.mock.calls.some(([sql]) =>
+        String(sql).includes('analytics_refresh'),
+      ),
+    ).toBe(false);
   });
 });

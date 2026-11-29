@@ -75,10 +75,6 @@ interface ZoneDailyRow extends QueryResultRow {
   reporters: number;
 }
 
-interface RefreshRow extends QueryResultRow {
-  refreshed_at: Date;
-}
-
 function nullableNumber(value: number | string | null): number | null {
   return value === null ? null : Number(value);
 }
@@ -247,7 +243,7 @@ export class AnalyticsService {
     const zoneRow = zone.rows[0];
     if (!zoneRow) throw new NotFoundException('Zone not found.');
 
-    const [visits, reports, refresh] = await Promise.all([
+    const [visits, reports] = await Promise.all([
       this.database.pool.query<ZoneVisitSummary>(
         `SELECT count(*)::int AS count,
                 count(DISTINCT user_id)::int AS visitors,
@@ -268,17 +264,12 @@ export class AnalyticsService {
            AND created_at >= $2 AND created_at < $3`,
         [zoneId, bounds.start, bounds.end],
       ),
-      this.database.pool.query<RefreshRow>(
-        `SELECT refreshed_at FROM analytics_refresh
-         WHERE name = 'mv_zone_daily'`,
-      ),
     ]);
     const visitSummary = visits.rows[0];
     const reportSummary = reports.rows[0];
-    const refreshedAt = refresh.rows[0]?.refreshed_at;
-    if (!visitSummary || !reportSummary || !refreshedAt) {
+    if (!visitSummary || !reportSummary) {
       throw new InternalServerErrorException(
-        'Analytics refresh metadata is unavailable.',
+        'Unable to calculate zone analytics.',
       );
     }
 
@@ -335,21 +326,49 @@ export class AnalyticsService {
       }),
       { total: 0, count: 0 },
     );
+    // Live, from the same filtered rows as the summaries above: reports of a hidden species are
+    // not in the series, so the series cannot be subtracted from the totals to recover them.
+    const shownSpecies = species.rows.map((row) => row.species);
     const daily =
       visitsVisible || reportsShown
         ? await this.database.pool.query<ZoneDailyRow>(
             `WITH calendar AS (
                SELECT generate_series($2::date, $3::date, interval '1 day')::date AS day
+             ), v AS (
+               SELECT (started_at AT TIME ZONE 'Europe/Helsinki')::date AS day,
+                      count(*)::int AS visits,
+                      count(DISTINCT user_id)::int AS visitors
+               FROM visits
+               WHERE zone_id = $1 AND status = 'accepted' AND user_id IS NOT NULL
+                 AND started_at >= $4 AND started_at < $5
+               GROUP BY day
+             ), r AS (
+               SELECT (created_at AT TIME ZONE 'Europe/Helsinki')::date AS day,
+                      count(*)::int AS reports,
+                      count(DISTINCT user_id)::int AS reporters
+               FROM reports
+               WHERE zone_id = $1 AND cardinality(flags) = 0 AND user_id IS NOT NULL
+                 AND created_at >= $4 AND created_at < $5
+                 AND species::text = ANY($6::text[])
+               GROUP BY day
              )
              SELECT to_char(c.day, 'YYYY-MM-DD') AS date,
-                    COALESCE(m.visits, 0)::int AS visits,
-                    COALESCE(m.reports, 0)::int AS reports,
-                    COALESCE(m.visitors, 0)::int AS visitors,
-                    COALESCE(m.reporters, 0)::int AS reporters
+                    COALESCE(v.visits, 0)::int AS visits,
+                    COALESCE(r.reports, 0)::int AS reports,
+                    COALESCE(v.visitors, 0)::int AS visitors,
+                    COALESCE(r.reporters, 0)::int AS reporters
              FROM calendar c
-             LEFT JOIN mv_zone_daily m ON m.zone_id = $1 AND m.day = c.day
+             LEFT JOIN v ON v.day = c.day
+             LEFT JOIN r ON r.day = c.day
              ORDER BY c.day`,
-            [zoneId, bounds.fromDay, bounds.toDay],
+            [
+              zoneId,
+              bounds.fromDay,
+              bounds.toDay,
+              bounds.start,
+              bounds.end,
+              shownSpecies,
+            ],
           )
         : { rows: [] as ZoneDailyRow[] };
 
@@ -362,7 +381,7 @@ export class AnalyticsService {
         to: bounds.toDay,
         timezone: 'Europe/Helsinki',
       },
-      as_of: new Date(refreshedAt).toISOString(),
+      as_of: new Date().toISOString(),
       min_users: minimumUsers,
       visits: visitsVisible
         ? {

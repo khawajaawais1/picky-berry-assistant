@@ -127,7 +127,7 @@ Path `id` must be a UUID of an existing zone (`404 NOT_FOUND` otherwise). Query:
 Rules (Section 4.4 has the privacy rule):
 - Counted data: accepted visits and **unflagged** reports (`cardinality(flags) = 0`) of the window. Rows with `user_id IS NULL` (anonymised after account deletion) are **excluded**, because distinct people cannot be verified.
 - `summary` is computed live from the base tables for that one zone (small, indexed).
-- `daily` comes from `mv_zone_daily`, zero-filled over the window, and may lag; `as_of` is the last refresh time from `analytics_refresh`.
+- `daily` is computed live, zero-filled over the window, from the same filtered rows as the summaries (changed 2026-11-29: it used to read `mv_zone_daily`, whose rows have no species, so it counted hidden species). `as_of` is the time of the computation. The view and its refresh job remain for the admin analytics.
 - Each statistic group is suppressed **independently**: visit statistics need at least `ANALYTICS_MIN_USERS` distinct visitors in the window; report statistics need at least that many distinct reporters.
 - Header `Cache-Control: private, max-age=300`.
 
@@ -186,9 +186,9 @@ A number is shown only if at least `ANALYTICS_MIN_USERS` (3) **different** peopl
 
 Three consequences of the same rule, all enforced in `AnalyticsService.zone`:
 
-- **Days.** A day that only one or two people contributed to is `null` in `daily` even when the window passes the threshold; an empty day stays `0`.
+- **Days.** A day that only one or two people contributed to is `null` in `daily` even when the window passes the threshold; an empty day stays `0`. The series is computed live and counts only shown species.
 - **Species.** A species with fewer than 3 reporters is left out of `by_species`, and `reports.count` and `reports.avg_rating` are then rebuilt from the species that are shown, so the hidden one cannot be found by subtraction. `reports.reporters` likewise counts only people who reported a shown species, and if no species reaches the threshold the whole `reports` group is `{ "suppressed": true }`.
-- **Known limit.** Two requests for windows that differ by one day (`days=29` and `days=30`) still reveal that day's total. Closing that needs a minimum window length or fixed windows, which this endpoint does not impose.
+- **Known limits.** A suppressed day can still be recovered by subtracting the visible days from the live window total. Two requests for windows that differ by one day (`days=29` and `days=30`) still reveal that day's total. Closing that needs a minimum window length or fixed windows, which this endpoint does not impose.
 
 ---
 
