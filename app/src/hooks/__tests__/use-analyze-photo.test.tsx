@@ -166,6 +166,50 @@ describe('useAnalyzePhoto', () => {
     await waitFor(() => expect(result.current.photos[0]?.failure).toBe('signed-out'));
   });
 
+  it('names an unconfigured build as unavailable', async () => {
+    const api = recordingApi(failure({ kind: 'unconfigured' }));
+    const { result } = await renderAnalysis(api);
+
+    await act(async () => {
+      result.current.add(PHOTO);
+    });
+
+    await waitFor(() => expect(result.current.photos[0]?.failure).toBe('unavailable'));
+  });
+
+  it('names an unreadable answer and an unexpected refusal as refused', async () => {
+    const unreadable = recordingApi(failure({ kind: 'invalid-response', status: 200 }));
+    const first = await renderAnalysis(unreadable);
+    await act(async () => {
+      first.result.current.add(PHOTO);
+    });
+    await waitFor(() => expect(first.result.current.photos[0]?.failure).toBe('refused'));
+
+    const refused = recordingApi(
+      failure({ kind: 'http', status: 500, code: null, requestId: null }),
+    );
+    const second = await renderAnalysis(refused);
+    await act(async () => {
+      second.result.current.add(PHOTO);
+    });
+    await waitFor(() => expect(second.result.current.photos[0]?.failure).toBe('refused'));
+  });
+
+  it('names a request that threw as refused, so the report can still be saved', async () => {
+    const analyze: jest.MockedFunction<Analyze> = jest.fn(
+      async (_input: AnalyzePhotoInput): Promise<ApiResult<PhotoAnalysis>> => {
+        throw new RangeError('an idempotency key is a UUID');
+      },
+    );
+    const { result } = await renderAnalysis({ analyze });
+
+    await act(async () => {
+      result.current.add(PHOTO);
+    });
+
+    await waitFor(() => expect(result.current.photos[0]?.failure).toBe('refused'));
+  });
+
   it('retries a failed photo with the same idempotency key', async () => {
     const api = recordingApi();
     api.analyze
