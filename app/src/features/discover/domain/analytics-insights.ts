@@ -38,7 +38,6 @@ export function dailyBars(daily: readonly (number | null)[]): DailyBar[] {
   return daily.map((value) => ({
     value,
     hidden: value === null,
-    height:
-      value === null || maximum === 0 ? 0 : (value as number) / maximum,
+    height: value === null || maximum === 0 ? 0 : (value as number) / maximum,
   }));
 }
