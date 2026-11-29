@@ -55,4 +55,21 @@ describe('validateEnvironment', () => {
     expect(config.OPS_ALERTS_MIN_STATUS).toBe('fail');
     expect(config.OPS_ALERTS_COOLDOWN_MINUTES).toBe(30);
   });
+
+  it('keeps mail in console mode by default', () => {
+    expect(validateEnvironment(baseEnvironment).MAIL_MODE).toBe('console');
+  });
+
+  it('requires an API key and a sender for Resend mail', () => {
+    expect(() =>
+      validateEnvironment({ ...baseEnvironment, MAIL_MODE: 'resend' }),
+    ).toThrow('RESEND_API_KEY and MAIL_FROM are required');
+    const config = validateEnvironment({
+      ...baseEnvironment,
+      MAIL_MODE: 'resend',
+      RESEND_API_KEY: 're_key',
+      MAIL_FROM: 'Picky <no-reply@picky.example>',
+    });
+    expect(config.MAIL_MODE).toBe('resend');
+  });
 });
