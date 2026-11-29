@@ -481,6 +481,13 @@ export const fi: Record<TranslationKey, string> = {
   'discover.analytics.empty': 'Ei käyntejä viimeisen {days} päivän aikana.',
   'discover.analytics.loading': 'Luetaan viimeaikaista toimintaasi…',
   'discover.analytics.failed': 'Viimeaikaista toimintaasi ei voitu lukea.',
+  'discover.zoneTrends.title': 'Viimeiset {days} päivää tällä alueella',
+  'discover.zoneTrends.metric.visitors': 'Poimijat',
+  'discover.zoneTrends.metric.rating': 'Keskiarvosana',
+  'discover.zoneTrends.visitsHidden':
+    'Käynnit näytetään vasta, kun täällä on käynyt vähintään {min} poimijaa, jotta he pysyvät nimettöminä.',
+  'discover.zoneTrends.reportsHidden':
+    'Raportit näytetään vasta, kun vähintään {min} poimijaa on raportoinut täältä, jotta he pysyvät nimettöminä.',
   'discover.season.note':
     'Jonossa olevat raportit lähetetään, kun olet verkossa. Satotahti lasketaan vain punnituista raporteista.',
 

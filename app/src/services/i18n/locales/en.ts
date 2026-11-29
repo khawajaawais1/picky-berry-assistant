@@ -519,6 +519,14 @@ export const en = {
   'discover.analytics.empty': 'No visits in the last {days} days.',
   'discover.analytics.loading': 'Reading your recent activity…',
   'discover.analytics.failed': 'Your recent activity could not be read.',
+  // A zone's privacy-suppressed trends (`GET /analytics/zones/:id`), on the zone's report list.
+  'discover.zoneTrends.title': 'Last {days} days in this zone',
+  'discover.zoneTrends.metric.visitors': 'Pickers',
+  'discover.zoneTrends.metric.rating': 'Average rating',
+  'discover.zoneTrends.visitsHidden':
+    'Visits are hidden until at least {min} pickers have been here, to keep them anonymous.',
+  'discover.zoneTrends.reportsHidden':
+    'Reports are hidden until at least {min} pickers have reported here, to keep them anonymous.',
   'discover.season.note':
     'Queued reports are sent when you are online. Harvest rates use only reports with a recorded weight.',
   // Screen 13 · Account and offline · Downloads. The app's sync centre is the report queue, so the
