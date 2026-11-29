@@ -60,7 +60,8 @@ npm run openapi:check
 npm run build
 ```
 
-`npm test` runs the Vitest/Testing Library harness. `npm run openapi:check` regenerates
+`npm test` runs the Vitest/Testing Library harness. `npm run verify:test` runs the node:test
+suite for the staging verification kit. `npm run openapi:check` regenerates
 `src/api/schema.d.ts` from the server's `admin.yaml` and fails if the committed file differs;
 CI also runs it when either the admin app or the contract changes. `npm run build` writes a
 static bundle to `dist/`. `vercel.json` rewrites unknown paths to `index.html`, so the
@@ -69,6 +70,15 @@ client-side routes work on a static host.
 The generated schema is committed. New endpoint types should alias it directly; the older
 hand-written interfaces remain because several response schemas are still
 `additionalProperties: true` in the contract.
+
+## Staging verification kit
+
+`verification/` contains deterministic edge-case fixtures and a Playwright smoke that visits
+every route, checks the admin authorization matrix, exercises hidden/visible/deleted-account
+tooling and writes an evidence pack (`summary.md`, `results.json`, screenshots). It is read-only
+apart from signing in and loading its own fixture rows, and it never deploys. See
+[`verification/README.md`](./verification/README.md) for the local database setup, fixture
+manifest, `npm run verify:smoke` environment and staging procedure.
 
 ## Deployment
 

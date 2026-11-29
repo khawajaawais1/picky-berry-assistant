@@ -57,7 +57,7 @@ The panel answers three questions:
 | E5.7 | A finished job can be retried; a queued/running job cannot | API test of the conflict path; audit row |
 | E5.8 | An admin can change another account's role, and cannot remove their own admin role | API test of the conflict path; audit row |
 | E5.9 | Every privileged mutation writes actor, action, target, request id, before/after and outcome, with a reason where required | Query after each action |
-| E5.10 | The panel builds, typechecks and has no console errors on the main routes | `npm run build`, manual smoke |
+| E5.10 | The panel builds, typechecks and has no console errors on the main routes | `npm run build`, `npm run verify:smoke` + evidence pack |
 | E5.11 | No privileged token or personal data is placed in `localStorage` | Code review; session storage is tab-scoped |
 | E5.12 | Refused `403`/`409` privileged attempts are recorded, and audit rows reject `UPDATE`/`DELETE` | API integration test; SQL trigger test |
 | E5.13 | A worker claim has a live lease and heartbeat; expired claims are reaped, and stuck jobs are visible | SQL contract tests for claim/heartbeat/complete/reap; queue API |
@@ -309,6 +309,7 @@ and role carries a text label as well as a colour.
 | 6b | Testcontainers PostGIS integration suite and generated admin types | ✅ this branch |
 | 6c | Job lease/heartbeat/reaper contract and admin lease evidence | ✅ this branch |
 | 6d | Security headers + CSP for the static host; admin unit tests and server e2e gated in CI; route smoke against a seeded database | ✅ `feature/salman/admin-completion` |
+| 6e | Staging verification kit: deterministic edge-case fixtures, scripted smoke over every route, evidence pack; local run green | ✅ `feat/salman/ops-alerts` (staging execution in phase 7) |
 | 7 | Run against staging with pilot data; role/audit/retry checks; Vercel project + CORS allow-list | ⬜ operational check (needs staging access) |
 | 8a | Report visibility: hide/restore with audit, public-read exclusion, score and analytics refresh | ✅ this branch |
 | 8b | Zone geometry authoring, trust-rule editor, 6.5 validation verdicts, media review | ⬜ blocked on ADR-009/6.5 and missing media bytes |
@@ -333,9 +334,6 @@ them, rather than guessed into existence.
   `picky-server/docs/openapi/admin.yaml`; `npm run openapi:check` fails when the committed
 types drift, and the admin workflow runs it. New endpoints use the generated aliases. Existing
 hand-written types remain where the contract still says `additionalProperties: true`.
-- **Not yet covered:** moderation verdicts that rewrite trust (6.5 has not frozen the rule) and
-  media review. The suite covers report visibility, lease/reaper/stale-ack at the SQL contract
-  boundary; the Python worker itself is not in this repository.
 - **Query review:** every filter is parameterised; sort columns are chosen from a fixed map, never
   from the request string.
 - **Frontend:** `tsc --noEmit`, ESLint, Vitest/Testing Library and `vite build` gate the branch.
@@ -344,11 +342,24 @@ hand-written types remain where the contract still says `additionalProperties: t
   Slack payload and failed-delivery audit, and the runner spec proves a webhook failure cannot
   fail the queue run. Vitest covers the operations alert card (including empty and error states)
   and the audit target filter for `operations`. Frontend tests cover the privileged-action/drawer
-  primitives. Route smoke is manual against a
-  database, and empty states are part of the acceptance check. Last smoke (22 Nov 2026): the
-  production build, served with the `vercel.json` headers, against the integration fixtures —
-  every route in §7 rendered with data, a zone recompute landed in the audit log, there were no
-  console errors or CSP violations, and `localStorage` stayed empty (E5.10, E5.11).
+  primitives.
+- **Staging verification kit:** `picky-server/scripts/seed-admin-verification.ts` loads
+  idempotent edge-case fixtures (visible, hidden and duplicate reports, a stale score, a failed
+  job, an expired lease, an overdue queued job and a soft-deleted account) and prints a manifest.
+  `admin/verification/smoke.mjs` signs in as an admin and a picker, visits every route in §7
+  including the `/reports` redirect and the wildcard, checks anonymous `401`/picker `403` on every
+  admin read, and checks the fixtures through both the API and the UI. It writes `summary.md`,
+  `results.json`, the fixture manifest and screenshots under
+  `admin/verification/evidence/runs/<timestamp>/`; credentials and tokens are redacted. The
+  loader refuses production and creates no passwords. `npm run verify:test` covers the route,
+  config and evidence logic; the server fixture loader has a Testcontainers integration test.
+  Run instructions are in `admin/verification/README.md`. Last local run (29 Nov 2026): the
+  production build against the local API and `picky_verify` — 15/15 routes, 13 admin read
+  authorization checks, 4 edge-case UI checks and 5 fixture checks passed with no console
+  errors (E5.10). Staging execution remains phase 7.
+- **Not yet covered:** moderation verdicts that rewrite trust (6.5 has not frozen the rule) and
+  media review. The suite covers report visibility, lease/reaper/stale-ack at the SQL contract
+  boundary; the Python worker itself is not in this repository.
 - **Data checks:** after `seed-dev-scores`, the overview's coverage should equal the seed's
   zone × species coverage; when local report rows are loaded, the reports screen and counters
   should match their count.
