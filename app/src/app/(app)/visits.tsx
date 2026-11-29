@@ -1,5 +1,6 @@
 import { SeasonInsightsScreen } from '@/features/discover';
 import { appVisitsApi } from '@/features/visits';
+import { appAnalyticsApi } from '@/services/analytics';
 import { appReportsApi } from '@/services/reports';
 
 /**
@@ -15,5 +16,11 @@ import { appReportsApi } from '@/services/reports';
  * makes the queue visible instead of a promise.
  */
 export default function VisitsRoute() {
-  return <SeasonInsightsScreen reportsApi={appReportsApi} visitsApi={appVisitsApi} />;
+  return (
+    <SeasonInsightsScreen
+      analyticsApi={appAnalyticsApi}
+      reportsApi={appReportsApi}
+      visitsApi={appVisitsApi}
+    />
+  );
 }
