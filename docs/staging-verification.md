@@ -146,7 +146,7 @@ If all three run on demo day, every core feature is exercised.
   and scoring (20 s) fail on the first call.
 - **Job queue.** Without the `jobs-drain` workflow's secrets, queued recomputes wait for the
   daily 03:00 UTC cron.
-- **Zone analytics privacy.** Two leaks are documented in
+- **Zone analytics privacy.** One residual leak is documented in
   [backend-analytics-brief.md](../picky-server/docs/backend-analytics-brief.md) §4.4; do not read
   small-zone figures out loud as if they were anonymous.
 - **Password reset** works only when mail is configured and `APP_PUBLIC_URL` is the API origin; open the link on the phone that has the app.
