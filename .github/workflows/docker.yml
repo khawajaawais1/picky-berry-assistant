@@ -28,16 +28,21 @@ jobs:
       - run: docker build -t picky-postgres docker/postgres
       - name: Start it and check the extensions
         run: |
-          docker run -d --name pg -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=picky picky-postgres
-          for i in $(seq 1 30); do
-            docker exec pg pg_isready -U postgres -d picky && break
+          # docker-compose mounts the init scripts; mount them the same way here.
+          docker run -d --name pg -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=picky \
+            -v "$PWD/docker/postgres/init:/docker-entrypoint-initdb.d:ro" picky-postgres
+          # The entrypoint runs the init scripts on a temporary server, then restarts it.
+          # Wait for the final start so the check cannot hit the temporary one.
+          ready=false
+          for _ in $(seq 1 60); do
+            if docker logs pg 2>&1 | grep -q "init process complete" \
+              && docker exec pg pg_isready -U postgres -d picky >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
             sleep 2
           done
-          # The init script restarts the server once, so wait until it answers a real query.
-          for i in $(seq 1 30); do
-            docker exec pg psql -U postgres -d picky -tAc "select 1" >/dev/null 2>&1 && break
-            sleep 2
-          done
+          "$ready"
           docker exec pg psql -U postgres -d picky -v ON_ERROR_STOP=1 -tAc \
             "select string_agg(extname, ',' order by extname) from pg_extension where extname in ('postgis','pgcrypto','h3','h3_postgis')" \
             | tee /tmp/extensions.txt
