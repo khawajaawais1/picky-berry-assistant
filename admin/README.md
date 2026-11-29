@@ -77,6 +77,8 @@ by `GET /health`. The environment is derived from the resolved API origin, not a
 loopback/private hosts are **Local**, staging/preview hosts are **Staging**, and any other deployed
 host is **Production**. The build SHA comes from `VITE_BUILD_SHA`, then the Vercel/GitHub commit
 SHA, then local git HEAD, injected by `vite.config.ts`. Vercel supplies its commit SHA automatically.
+The same build emits `version.json` with `build_sha`, `version` and `api_base_url`; the API base is
+the exact `__ADMIN_API_BASE__` value the client uses, not a separately maintained copy.
 
 Privileged mutations (report hide, role change, session revoke, job retry, analytics refresh,
 score recompute and mutating Feature lab requests) require typing `production` when the target is
@@ -159,8 +161,9 @@ npm run verify:deploy
 The bypass secret is only needed when Vercel Deployment Protection is enabled. Without it, the
 sign-in page redirects to Vercel SSO and the check reports that protection is active. The check
 verifies that `/sign-in` serves the built console, that `/version.json` reports the expected
-commit, that every script/stylesheet/image referenced by the sign-in page returns its expected
-content type, and that the CSP and security headers from `vercel.json` are present. It then loads
+commit and an `api_base_url` whose origin matches `API_HEALTH_URL`, that every
+script/stylesheet/image referenced by the sign-in page returns its expected content type, and
+that the CSP and security headers from `vercel.json` are present. It then loads
 the real sign-in form in Chromium, fails on CSP console violations, and proves an API health
 request from the admin origin passes CORS. Install the browser once locally with
 `npx playwright install chromium`.

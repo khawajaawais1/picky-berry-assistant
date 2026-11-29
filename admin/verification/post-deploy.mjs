@@ -2,6 +2,7 @@
 import { assertBrowserSignIn } from './lib/browser.mjs';
 import {
   assertApiHealth,
+  assertBuildApiOrigin,
   assertBuildVersion,
   assertIgnoreCommandBuildsOnMissing,
   assertIgnoreCommandSkipsUnchanged,
@@ -69,11 +70,12 @@ async function assertAssets(adminUrl, html, bypassSecret) {
 async function main() {
   const config = resolveDeployConfig();
   const expectedSha = expectedBuildSha();
+  const expectedApiOrigin = new URL(config.apiHealthUrl).origin;
   const ignoreCommand = readVercelIgnoreCommand({ cwd: config.cwd });
   const results = [];
 
   results.push(
-    await verify('deployed build identity', async () => {
+    await verify('deployed build identity and API origin', async () => {
       const response = await fetch(`${config.adminUrl}/version.json?smoke=${Date.now()}`, {
         headers: protectionHeaders(config.bypassSecret, 'application/json'),
         cache: 'no-store',
@@ -88,7 +90,9 @@ async function main() {
       } catch {
         throw new Error('The version endpoint did not return JSON.');
       }
-      return assertBuildVersion(payload, expectedSha);
+      const identity = assertBuildVersion(payload, expectedSha);
+      const apiOrigin = assertBuildApiOrigin(payload, expectedApiOrigin);
+      return `${identity}; API ${apiOrigin}`;
     }),
   );
 

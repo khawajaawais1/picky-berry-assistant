@@ -144,6 +144,28 @@ export function assertBuildVersion(payload, expectedSha) {
   return `${actual} (${version})`;
 }
 
+export function assertBuildApiOrigin(payload, expectedOrigin) {
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('The deployed version endpoint did not return a JSON object.');
+  }
+  const base = typeof payload.api_base_url === 'string' ? payload.api_base_url.trim() : '';
+  if (!base) {
+    throw new Error('The deployed version endpoint has no api_base_url.');
+  }
+  let actualOrigin;
+  try {
+    actualOrigin = new URL(base).origin;
+  } catch {
+    throw new Error(`The deployed api_base_url is not an absolute URL: ${base}.`);
+  }
+  if (actualOrigin !== expectedOrigin) {
+    throw new Error(
+      `The built admin API origin ${actualOrigin} does not match expected ${expectedOrigin}.`,
+    );
+  }
+  return actualOrigin;
+}
+
 export function assetReferences(html, pageUrl) {
   const base = new URL(pageUrl);
   const references = new Map();

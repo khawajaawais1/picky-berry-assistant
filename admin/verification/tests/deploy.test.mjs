@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cspViolations } from '../lib/browser.mjs';
 import {
   assertApiHealth,
+  assertBuildApiOrigin,
   assertBuildVersion,
   assertIgnoreCommandBuildsOnMissing,
   assertIgnoreCommandSkipsUnchanged,
@@ -171,6 +172,30 @@ test('the deployed build identity matches the expected commit', () => {
     /does not match/,
   );
   assert.throws(() => assertBuildVersion({ build_sha: sha }, sha), /no version/);
+});
+
+test('the built admin API origin must match the expected API origin', () => {
+  const payload = {
+    build_sha: 'a'.repeat(40),
+    version: '0.1.0',
+    api_base_url: 'https://api.example.com/api/v1',
+  };
+  assert.equal(
+    assertBuildApiOrigin(payload, 'https://api.example.com'),
+    'https://api.example.com',
+  );
+  assert.throws(
+    () => assertBuildApiOrigin(payload, 'https://staging-api.example.com'),
+    /does not match/,
+  );
+  assert.throws(
+    () => assertBuildApiOrigin({ ...payload, api_base_url: '/api/v1' }, 'https://api.example.com'),
+    /absolute URL/,
+  );
+  assert.throws(
+    () => assertBuildApiOrigin({ ...payload, api_base_url: undefined }, 'https://api.example.com'),
+    /api_base_url/,
+  );
 });
 
 test('the expected build SHA comes from the smoke environment or GitHub', () => {
