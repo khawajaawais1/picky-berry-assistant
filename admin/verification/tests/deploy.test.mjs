@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -15,12 +16,15 @@ import {
   assertBuildDeploymentId,
   assertBuildVersion,
   assertIgnoreCommandBuildsOnMissing,
+  assertLoginCorsPreflight,
   assertIgnoreCommandSkipsUnchanged,
   assertSignInPage,
   assetReferences,
   expectedAssetType,
   expectedBuildSha,
   DEFAULT_ADMIN_DIR,
+  probeLoginCors,
+  PRODUCTION_CONSOLE_ORIGIN,
   readVercelIgnoreCommand,
   resolveDeployConfig,
   runIgnoreCommand,
@@ -330,6 +334,84 @@ test('every same-origin script, stylesheet and image is an asset reference', () 
 test('CSP console messages are separated from ordinary console errors', () => {
   const csp = 'Refused to connect to https://api.example because it violates the Content Security Policy';
   assert.deepEqual(cspViolations([csp, 'Failed to load resource']), [csp]);
+});
+
+test('the login CORS preflight requires the production console origin', () => {
+  assert.equal(
+    assertLoginCorsPreflight({
+      origin: PRODUCTION_CONSOLE_ORIGIN,
+      status: 204,
+      allowOrigin: PRODUCTION_CONSOLE_ORIGIN,
+    }),
+    `HTTP 204; Access-Control-Allow-Origin ${PRODUCTION_CONSOLE_ORIGIN}`,
+  );
+  assert.throws(
+    () =>
+      assertLoginCorsPreflight({
+        origin: PRODUCTION_CONSOLE_ORIGIN,
+        status: 204,
+        allowOrigin: null,
+      }),
+    /no Access-Control-Allow-Origin/,
+  );
+  assert.throws(
+    () =>
+      assertLoginCorsPreflight({
+        origin: PRODUCTION_CONSOLE_ORIGIN,
+        status: 204,
+        allowOrigin: 'https://other.example',
+      }),
+    /expected/,
+  );
+  assert.throws(
+    () =>
+      assertLoginCorsPreflight({
+        origin: PRODUCTION_CONSOLE_ORIGIN,
+        status: 500,
+        allowOrigin: PRODUCTION_CONSOLE_ORIGIN,
+      }),
+    /HTTP 500/,
+  );
+});
+
+test('the deploy probe sends OPTIONS /auth/login with the production console origin', async () => {
+  let seen = null;
+  const server = createServer((request, response) => {
+    seen = {
+      method: request.method,
+      url: request.url,
+      origin: request.headers.origin,
+      requestMethod: request.headers['access-control-request-method'],
+      requestHeaders: request.headers['access-control-request-headers'],
+    };
+    response.writeHead(204, {
+      'access-control-allow-origin': PRODUCTION_CONSOLE_ORIGIN,
+      'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+    });
+    response.end();
+  });
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address === 'object');
+    const detail = await probeLoginCors(`http://127.0.0.1:${address.port}/api/v1`);
+    assert.deepEqual(seen, {
+      method: 'OPTIONS',
+      url: '/api/v1/auth/login',
+      origin: PRODUCTION_CONSOLE_ORIGIN,
+      requestMethod: 'POST',
+      requestHeaders: 'content-type',
+    });
+    assert.match(detail, /HTTP 204/);
+    assert.match(detail, /admin-gray-three-78\.vercel\.app/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test('sign-in HTML and API health require the deployed contracts', () => {

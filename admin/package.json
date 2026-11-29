@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "verify:test": "node --test verification/tests/browser.test.mjs verification/tests/config.test.mjs verification/tests/deploy.test.mjs verification/tests/evidence.test.mjs verification/tests/routes.test.mjs",
     "verify:smoke": "node verification/smoke.mjs",
+    "verify:d7": "node verification/d7-trust-verdict.mjs",
     "verify:deploy": "node verification/post-deploy.mjs",
     "openapi:types": "openapi-typescript ../picky-server/docs/openapi/admin.yaml -o src/api/schema.d.ts",
     "openapi:check": "npm run openapi:types && git diff --exit-code -- src/api/schema.d.ts",

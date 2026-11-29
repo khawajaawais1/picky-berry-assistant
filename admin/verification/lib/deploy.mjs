@@ -14,6 +14,10 @@ const ASSET_TAG_PATTERN =
   /<(?:script|link|img|source)\b[^>]*\b(?:src|href)\s*=\s*["']([^"']+)["'][^>]*>/gi;
 const DEFAULT_API_HEALTH_URL =
   'https://picky-berry-assistant.vercel.app/api/v1/health';
+
+/** The stable origin users load; Vercel deployment URLs are deployment-specific. */
+export const PRODUCTION_CONSOLE_ORIGIN =
+  'https://admin-gray-three-78.vercel.app';
 const API_HEALTH_PATH = '/health';
 const REQUIRED_CSP = [
   "default-src 'self'",
@@ -313,4 +317,41 @@ export function assertApiHealth(status, payload) {
   if (payload?.db !== 'ok') {
     throw new Error(`API database health is ${payload?.db ?? 'missing'}, expected ok.`);
   }
+}
+
+export function assertLoginCorsPreflight({ origin, status, allowOrigin }) {
+  if (status < 200 || status >= 300) {
+    throw new Error(`The login CORS preflight returned HTTP ${status}.`);
+  }
+  if (!allowOrigin) {
+    throw new Error(
+      `The login CORS preflight for ${origin} returned no Access-Control-Allow-Origin.`,
+    );
+  }
+  if (allowOrigin !== origin) {
+    throw new Error(
+      `The login CORS preflight allowed ${allowOrigin}, expected ${origin}.`,
+    );
+  }
+  return `HTTP ${status}; Access-Control-Allow-Origin ${allowOrigin}`;
+}
+
+/** Proves the browser can preflight the JSON login POST from the deployed console. */
+export async function probeLoginCors(apiBaseUrl) {
+  const origin = PRODUCTION_CONSOLE_ORIGIN;
+  const loginUrl = `${normalizeApiBase(apiBaseUrl, 'API base')}/auth/login`;
+  const response = await fetch(loginUrl, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: origin,
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'content-type',
+    },
+    cache: 'no-store',
+  });
+  return assertLoginCorsPreflight({
+    origin,
+    status: response.status,
+    allowOrigin: response.headers.get('access-control-allow-origin'),
+  });
 }
