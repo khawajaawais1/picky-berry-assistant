@@ -35,10 +35,13 @@ suite.
 6. Resolved by [ADR-066](../adr/ADR-066-the-tracker-is-mounted-over-the-zone-service.md): the app
    shell mounts the visit tracker over the zone service's zones, and finalized visits post to
    `POST /visits`. Finalized unsent visits survive in the durable outbox; an open visit does not.
-7. **Not built in phase 5, each for a stated reason:** `PATCH /me` (nickname, alert radius,
-   species interest, language) and `PATCH /me/privacy` (privacy level) have no control in any
-   frame, so drawing one is a design decision. `background_location` stays false (ADR-056).
-   `POST /me/devices` needs an FCM token, and the app has no push notifications set up yet.
+7. Resolved after phase 5 (checked against the code on 2026-11-29): `PATCH /me` (nickname, alert
+   radius, species interest, language) and `PATCH /me/privacy` (spot visibility) are called by the
+   account-security and privacy-settings screens and the alerts screen's preferences card
+   ([ADR-067](../adr/ADR-067-the-account-holds-its-preferences-and-push-registration.md)), and
+   `POST /me/devices` runs from `PushRegistration`, mounted in the app shell, which hands over the
+   push token once the platform allows alerts. `background_location` stays false (ADR-056). What
+   has not been checked is a real push arriving on a physical device.
 8. Resolved: the zones API's fifth ripeness state, `off_season`, is accepted at both mobile
    validation boundaries and has Finnish and English copy; it no longer drops an otherwise valid
    zone from the map.
