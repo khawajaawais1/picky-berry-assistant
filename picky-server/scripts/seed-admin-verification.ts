@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { config as loadEnv } from 'dotenv';
 import { Pool } from 'pg';
@@ -32,24 +32,9 @@ async function main(): Promise<void> {
     throw new Error('--out needs a file path.');
   }
 
-  // The D7 reports are regenerated on every seed because a report is judged once. Remove the
-  // previous pair, which the manifest written by the last run names, so the zone stays clean.
-  let previousD7ReportIds: string[] = [];
-  if (outPath) {
-    try {
-      const prior = JSON.parse(await readFile(resolve(outPath), 'utf8')) as {
-        d7?: { report_ids?: unknown };
-      };
-      if (Array.isArray(prior.d7?.report_ids)) {
-        previousD7ReportIds = prior.d7.report_ids.filter(
-          (id): id is string => typeof id === 'string',
-        );
-      }
-    } catch {
-      // No previous manifest, or it is unreadable: nothing to remove.
-    }
-  }
-
+  // The D7 reports are regenerated on every seed because a report can be judged once. The
+  // loader removes the previous set by its own marker, not from this manifest, so a stale or
+  // copied manifest can never name the rows cleanup deletes.
   const pool = new Pool({
     connectionString,
     max: 2,
@@ -62,7 +47,6 @@ async function main(): Promise<void> {
   try {
     const fixtures = await seedAdminVerificationFixtures(pool, {
       pickerEmail: process.env.VERIFY_PICKER_EMAIL || 'picker@example.com',
-      previousD7ReportIds,
     });
     if (outPath) {
       const absolute = resolve(outPath);

@@ -81,8 +81,8 @@ export interface AdminVerificationFixtures {
   };
   /**
    * Fresh reports for the D7 trust/verdict run. A report can be judged once, so these ids
-   * are new on every seed; the next seed removes the previous pair. The verdict is recorded
-   * in the append-only audit log, never reset.
+   * are new on every seed; the next seed removes the previous set by its marker. The verdict
+   * is recorded in the append-only audit log, never reset.
    */
   d7: {
     confirm_report_id: string;
@@ -95,8 +95,6 @@ export interface AdminVerificationFixtures {
 
 export interface SeedAdminVerificationOptions {
   pickerEmail?: string;
-  /** Report ids created by the previous D7 seed, removed before the new pair is inserted. */
-  previousD7ReportIds?: string[];
 }
 
 function polygonWkt(lat: number, lng: number): string {
@@ -121,9 +119,6 @@ export async function seedAdminVerificationFixtures(
   options: SeedAdminVerificationOptions = {},
 ): Promise<AdminVerificationFixtures> {
   const pickerEmail = (options.pickerEmail ?? 'picker@example.com').trim();
-  const previousD7ReportIds = (options.previousD7ReportIds ?? []).filter(
-    (id) => typeof id === 'string' && id.length > 0,
-  );
   const d7ConfirmReportId = randomUUID();
   const d7RejectReportId = randomUUID();
   const d7UiReportId = randomUUID();
@@ -360,30 +355,30 @@ export async function seedAdminVerificationFixtures(
       ],
     );
 
-    if (previousD7ReportIds.length > 0) {
-      await client.query('DELETE FROM reports WHERE id = ANY($1::uuid[])', [
-        previousD7ReportIds,
-      ]);
-    }
+    // D7 fixture reports are marked by `submission_id = id`, which only this loader writes
+    // (clients send their own submission id). Cleanup keys on that marker inside the
+    // verification zone and picker, never on a manifest, so a stale or copied manifest
+    // cannot delete a report this loader did not create.
+    await client.query(
+      `DELETE FROM reports
+       WHERE zone_id = $1 AND user_id = $2 AND submission_id = id`,
+      [zoneId, pickerRow.id],
+    );
     await client.query(
       `INSERT INTO reports
          (id, submission_id, user_id, zone_id, species, rating, flags, created_at)
        VALUES
-         ($1, $2, $3, $4, 'bilberry', 4, '{}', now()),
-         ($5, $6, $3, $4, 'bilberry', 2, '{}', now()),
-         ($7, $8, $3, $4, 'bilberry', 3, '{}', now()),
-         ($9, $10, $3, $4, 'crowberry', 5, '{}', now())`,
+         ($1, $1, $2, $3, 'bilberry', 4, '{}', now()),
+         ($4, $4, $2, $3, 'bilberry', 2, '{}', now()),
+         ($5, $5, $2, $3, 'bilberry', 3, '{}', now()),
+         ($6, $6, $2, $3, 'crowberry', 5, '{}', now())`,
       [
         d7ConfirmReportId,
-        randomUUID(),
         pickerRow.id,
         zoneId,
         d7RejectReportId,
-        randomUUID(),
         d7UiReportId,
-        randomUUID(),
         d7ScoreReportId,
-        randomUUID(),
       ],
     );
 

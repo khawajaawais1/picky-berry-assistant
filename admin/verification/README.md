@@ -23,8 +23,10 @@ edge cases the panel is supposed to make visible without SQL.
 The fixture loader is idempotent: every run replaces the same five report rows, three score rows
 and three job rows, and upserts one verification zone and one soft-deleted account. It also creates
 a fresh set of four D7 trust/verdict reports, because a report can be judged only once, and
-removes the set named by the previous manifest. It creates no passwords and never runs in production. Seed the
-real admin and picker accounts separately.
+removes the previous set by its own `submission_id = id` marker. Cleanup is scoped to that marker
+in the verification zone and picker, never to ids read from a manifest, so a stale or copied
+manifest cannot delete another report. It creates no passwords and never runs in production. Seed
+the real admin and picker accounts separately.
 
 ## Local run
 
