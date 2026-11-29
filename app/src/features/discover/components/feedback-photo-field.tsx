@@ -6,7 +6,11 @@ import { AppButton, AppText } from '@/components/atoms';
 import { StatusMessage, TextAction } from '@/components/molecules';
 import { spacing } from '@/constants/theme';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { useAnalyzePhoto, type PhotoAnalysisFailure } from '@/hooks/use-analyze-photo';
+import {
+  useAnalyzePhoto,
+  type PhotoAnalysisFailure,
+  type QueuedPhotoInput,
+} from '@/hooks/use-analyze-photo';
 import { interpolate, useTranslation, type Translation } from '@/services/i18n';
 import type { MediaApi } from '@/services/media/media-api';
 import type { PhotoCapture } from '@/services/media/photo-capture';
@@ -47,6 +51,10 @@ export type FeedbackPhotoFieldProps = {
   capture: PhotoCapture;
   resize: PhotoResizer;
   mediaApi: Pick<MediaApi, 'analyze'>;
+  /** Keeps a photo taken offline so it is analysed when the connection returns. */
+  queuePhoto?: (queued: QueuedPhotoInput) => Promise<void>;
+  /** Takes a queued photo back out when the picker removes it. */
+  unqueuePhoto?: (photoId: string) => Promise<void>;
 };
 
 /**
@@ -71,10 +79,17 @@ export function FeedbackPhotoField({
   capture,
   resize,
   mediaApi,
+  queuePhoto,
+  unqueuePhoto,
 }: FeedbackPhotoFieldProps) {
   const { colors } = useAppTheme();
   const { t } = useTranslation();
-  const { photos, add, retry, remove } = useAnalyzePhoto({ submissionId, mediaApi });
+  const { photos, add, retry, remove } = useAnalyzePhoto({
+    submissionId,
+    mediaApi,
+    queuePhoto,
+    unqueuePhoto,
+  });
 
   const [picking, setPicking] = useState(false);
   const [notice, setNotice] = useState<PhotoNotice | null>(null);
@@ -165,6 +180,12 @@ export function FeedbackPhotoField({
           {photo.status === 'analyzing' ? (
             <AppText tone="muted" variant="metadata">
               {t('report.photo.analyzing')}
+            </AppText>
+          ) : null}
+
+          {photo.status === 'queued' ? (
+            <AppText testID={`report-photo-queued-${index}`} tone="muted" variant="metadata">
+              {t('report.photo.queued')}
             </AppText>
           ) : null}
 

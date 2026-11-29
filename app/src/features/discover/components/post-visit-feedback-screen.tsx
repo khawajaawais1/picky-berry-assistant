@@ -21,7 +21,7 @@ import {
   buildVisitReport,
   type ReportSpecies,
 } from '../domain/visit-report';
-import { FeedbackPhotoField } from './feedback-photo-field';
+import { FeedbackPhotoField, type FeedbackPhotoFieldProps } from './feedback-photo-field';
 import { RATING_MEANING_KEY } from './report-copy';
 import { SPECIES_LABEL_KEY } from './species-copy';
 import { YieldRatingRow } from './yield-rating';
@@ -31,6 +31,8 @@ export type FeedbackPhotoOptions = {
   capture: PhotoCapture;
   resize: PhotoResizer;
   mediaApi: Pick<MediaApi, 'analyze'>;
+  queuePhoto?: FeedbackPhotoFieldProps['queuePhoto'];
+  unqueuePhoto?: FeedbackPhotoFieldProps['unqueuePhoto'];
 };
 
 export type PostVisitFeedbackScreenProps = {
@@ -258,6 +260,8 @@ export function PostVisitFeedbackScreen({
           <FeedbackPhotoField
             capture={photos.capture}
             mediaApi={photos.mediaApi}
+            queuePhoto={photos.queuePhoto}
+            unqueuePhoto={photos.unqueuePhoto}
             resize={photos.resize}
             submissionId={submissionId}
           />

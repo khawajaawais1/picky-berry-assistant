@@ -437,6 +437,7 @@ export const en = {
     'Photo analysis needs a connection. You can still save the report.',
   'report.photo.failure.signedOut':
     'Sign in again to check the photo. You can still save the report.',
+  'report.photo.queued': 'Saved on this phone. It will be checked when you’re back online.',
   'report.photo.failure.refused': 'The photo could not be checked. You can still save the report.',
   'report.offline.title': 'Offline · ready to queue',
   'report.offline.body': 'Your visit and report stay on this phone and sync when you’re online.',

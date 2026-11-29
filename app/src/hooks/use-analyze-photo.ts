@@ -24,7 +24,8 @@ import { newUuid } from '@/utils/uuid';
  * else refused.
  */
 
-export type PhotoAnalysisStatus = 'analyzing' | 'done' | 'failed';
+/** `queued`: taken offline and kept on the phone; it is analysed when the connection returns. */
+export type PhotoAnalysisStatus = 'analyzing' | 'done' | 'failed' | 'queued';
 
 export type PhotoAnalysisFailure =
   /** The prepared photo is still over the API's ceiling (`413`). */
@@ -47,12 +48,26 @@ export type AnalyzedPhoto = {
   failure: PhotoAnalysisFailure | null;
 };
 
+/** What the offline queue needs to analyse a photo later. */
+export type QueuedPhotoInput = {
+  photoId: string;
+  submissionId: string;
+  photo: PreparedPhoto;
+};
+
 export type AnalyzePhotoOptions = {
   /** The report's submission id: `POST /media/analyze?submission_id=…`. */
   submissionId: string;
   mediaApi: Pick<MediaApi, 'analyze'>;
   /** A fresh upload key per photo; `newUuid` in the app, a counter in tests. */
   newPhotoId?: () => string;
+  /**
+   * Keeps a photo that could not be analysed for want of a connection, to analyse it later. When
+   * it is absent, or it rejects, the photo is shown as an offline failure instead.
+   */
+  queuePhoto?: (queued: QueuedPhotoInput) => Promise<void>;
+  /** Takes a queued photo back out when the picker removes it. */
+  unqueuePhoto?: (photoId: string) => Promise<void>;
 };
 
 export type AnalyzePhoto = {
@@ -71,12 +86,16 @@ export type AnalyzePhoto = {
  * `FormData` is thin glue around it, and the DOM type's `Blob` is what RN's implementation
  * takes at runtime.
  */
-export function photoPart(photo: PreparedPhoto): { uri: string; name: string; type: string } {
+export function photoPart(photo: Pick<PreparedPhoto, 'uri' | 'name' | 'type'>): {
+  uri: string;
+  name: string;
+  type: string;
+} {
   return { uri: photo.uri, name: photo.name, type: photo.type };
 }
 
 /** The multipart body `POST /media/analyze` reads the photo from. */
-export function photoForm(photo: PreparedPhoto): FormData {
+export function photoForm(photo: Pick<PreparedPhoto, 'uri' | 'name' | 'type'>): FormData {
   const form = new FormData();
   form.append('photo', photoPart(photo) as unknown as Blob);
   return form;
@@ -103,6 +122,8 @@ export function useAnalyzePhoto({
   submissionId,
   mediaApi,
   newPhotoId = newUuid,
+  queuePhoto,
+  unqueuePhoto,
 }: AnalyzePhotoOptions): AnalyzePhoto {
   const [photos, setPhotos] = useState<readonly AnalyzedPhoto[]>([]);
   /**
@@ -144,9 +165,20 @@ export function useAnalyzePhoto({
         return;
       }
 
-      patch(photoId, { status: 'failed', analysis: null, failure: failureFor(result.error) });
+      const failure = failureFor(result.error);
+      if (failure === 'offline' && queuePhoto) {
+        try {
+          await queuePhoto({ photoId, submissionId, photo });
+          patch(photoId, { status: 'queued', analysis: null, failure: null });
+          return;
+        } catch {
+          // Not kept: say so as the offline failure, the report is still saveable.
+        }
+      }
+
+      patch(photoId, { status: 'failed', analysis: null, failure });
     },
-    [mediaApi, patch, submissionId],
+    [mediaApi, patch, queuePhoto, submissionId],
   );
 
   const add = useCallback(
@@ -174,9 +206,11 @@ export function useAnalyzePhoto({
 
   const remove = useCallback(
     (photoId: string) => {
+      const removed = current.current.find((photo) => photo.photoId === photoId);
       commit(current.current.filter((photo) => photo.photoId !== photoId));
+      if (removed?.status === 'queued') void unqueuePhoto?.(photoId).catch(() => undefined);
     },
-    [commit],
+    [commit, unqueuePhoto],
   );
 
   return { photos, add, retry, remove };
