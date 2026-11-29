@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
-import { assertBrowserSignIn } from '../lib/browser.mjs';
+import { assertAuthenticatedAdmin, assertBrowserSignIn } from '../lib/browser.mjs';
 
 function listen(server) {
   return new Promise((resolve, reject) => {
@@ -20,6 +20,58 @@ function listen(server) {
 function close(server) {
   return new Promise((resolve) => server.close(() => resolve()));
 }
+
+const authSessionScript = `<script>
+  document.getElementById('signin').addEventListener('submit', (event) => {
+    event.preventDefault();
+    sessionStorage.setItem('picky.admin.session.v1', JSON.stringify({
+      access_token: 'smoke-access-token',
+      refresh_token: 'smoke-refresh-token',
+      expires_at: Date.now() + 900000,
+      user: {
+        id: 'smoke-admin',
+        email: document.getElementById('email').value,
+        nickname: null,
+        role: 'admin',
+      },
+    }));
+    location.href = '/';
+  });
+</script>`;
+
+const authSignInPage = `<!doctype html>
+<html lang="en"><body>
+  <main>
+    <h1>Sign in</h1>
+    <form id="signin">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username">
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password">
+      <button type="submit">Sign in</button>
+    </form>
+  </main>
+  ${authSessionScript}
+</body></html>`;
+
+const authLogoutScript = `<script>
+  document.getElementById('logout').addEventListener('click', () => {
+    sessionStorage.clear();
+    location.href = '/sign-in';
+  });
+</script>`;
+
+const controlRoomPage = `<!doctype html>
+<html lang="en"><body>
+  <main><h1>Control room</h1><button id="logout">Sign out</button></main>
+  ${authLogoutScript}
+</body></html>`;
+
+const operationsPage = `<!doctype html>
+<html lang="en"><body>
+  <main><h1>Operations</h1><button id="logout">Sign out</button></main>
+  ${authLogoutScript}
+</body></html>`;
 
 const signInPage = `<!doctype html>
 <html lang="en">
@@ -121,6 +173,73 @@ test(
       apiRequests[0].headers['x-vercel-set-bypass-cookie'],
       undefined,
       'the API request must not receive the bypass-cookie directive',
+    );
+  },
+);
+
+function authApp({ setAuthCookie = false } = {}) {
+  return http.createServer((request, response) => {
+    const pathname = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
+    const send = (body, headers = {}) =>
+      response
+        .writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers })
+        .end(body);
+    if (pathname === '/sign-in') {
+      send(authSignInPage, setAuthCookie ? { 'set-cookie': 'session=smoke-refresh-token; Path=/' } : {});
+      return;
+    }
+    if (pathname === '/') {
+      send(controlRoomPage);
+      return;
+    }
+    if (pathname === '/operations') {
+      send(operationsPage);
+      return;
+    }
+    response.writeHead(404).end();
+  });
+}
+
+test(
+  'authenticated admin smoke logs in, reloads a protected route and logs out',
+  { timeout: 30_000 },
+  async (t) => {
+    const server = authApp();
+    const port = await listen(server);
+    t.after(() => close(server));
+
+    const result = await assertAuthenticatedAdmin({
+      adminUrl: `http://127.0.0.1:${port}`,
+      credentials: {
+        email: 'smoke-admin@example.test',
+        password: 'dedicated-test-password',
+      },
+    });
+
+    assert.match(result, /sessionStorage restored after reload/);
+    assert.match(result, /\/operations displayed/);
+    assert.match(result, /logout cleared the session/);
+  },
+);
+
+test(
+  'authenticated admin smoke rejects auth material in cookies',
+  { timeout: 30_000 },
+  async (t) => {
+    const server = authApp({ setAuthCookie: true });
+    const port = await listen(server);
+    t.after(() => close(server));
+
+    await assert.rejects(
+      () =>
+        assertAuthenticatedAdmin({
+          adminUrl: `http://127.0.0.1:${port}`,
+          credentials: {
+            email: 'smoke-admin@example.test',
+            password: 'dedicated-test-password',
+          },
+        }),
+      /auth material was persisted in cookies/,
     );
   },
 );

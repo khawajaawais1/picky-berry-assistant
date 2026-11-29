@@ -5,6 +5,8 @@ import { enqueueReport, readReportQueue } from '../report-queue';
 import { readSavedZones, saveZone } from '../saved-zones';
 import { sessionPort } from '../session';
 import { signOut } from '../sign-out';
+import * as FileSystem from 'expo-file-system/legacy';
+import { enqueuePhoto, readPhotoQueue } from '../photo-queue';
 import { addToVisitOutbox, readVisitOutbox } from '../visit-outbox';
 import { installFakeAuthServer } from '@/services/session/testing';
 import { renderHook } from '@testing-library/react-native';
@@ -45,6 +47,10 @@ async function heldOnThisDevice() {
   };
 }
 
+jest.mock('expo-file-system/legacy', () => ({
+  deleteAsync: jest.fn().mockResolvedValue(undefined),
+}));
+
 beforeEach(async () => {
   installFakeAuthServer();
   await AsyncStorage.clear();
@@ -59,6 +65,24 @@ describe('signing out', () => {
 
     const { result } = await renderHook(() => useTranslation());
     expect(result.current.locale).toBe('en');
+  });
+
+  it('deletes the photos waiting to be analysed, and their files', async () => {
+    await enqueuePhoto({
+      photoId: '4cd7a7d4-e6da-4d4c-bdbf-d0997c5ac601',
+      submissionId: '4cd7a7d4-e6da-4d4c-bdbf-d0997c5ac602',
+      uri: 'file:///cache/queued.jpg',
+      name: 'feedback-photo.jpg',
+      type: 'image/jpeg',
+      queuedAt: '2026-08-03T09:00:00.000Z',
+    });
+
+    await signOut();
+
+    expect(await readPhotoQueue()).toEqual([]);
+    expect(FileSystem.deleteAsync).toHaveBeenCalledWith('file:///cache/queued.jpg', {
+      idempotent: true,
+    });
   });
 
   it('deletes the finished visits waiting to be sent (ADR-066)', async () => {

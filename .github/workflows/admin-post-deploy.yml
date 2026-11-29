@@ -1,23 +1,20 @@
 name: admin post-deploy smoke
 
-# Run this after a Vercel production deployment. Vercel does not create a
-# GitHub deployment event for this project, so the check is explicit rather
-# than pretending to be automatic.
+# Vercel sends this repository_dispatch event after a deployment is built and
+# before Deployment Checks run. The status action below reports the result on
+# the deployed commit; selecting that check in Vercel holds production until it
+# passes. The workflow runs from the default branch and checks out the SHA from
+# the deployment payload, never the workflow's own GITHUB_SHA.
 on:
-  workflow_dispatch:
-    inputs:
-      admin_url:
-        description: Deployed admin origin, without a path (for example https://admin.example.com)
-        required: true
-        type: string
-      api_health_url:
-        description: API health endpoint
-        required: false
-        default: https://picky-berry-assistant.vercel.app/api/v1/health
-        type: string
+  repository_dispatch:
+    types: [vercel.deployment.ready]
+
+run-name: Admin deployment check - ${{ github.event.client_payload.project.name }} (${{ github.event.client_payload.environment }})
 
 permissions:
+  actions: read
   contents: read
+  statuses: write
 
 defaults:
   run:
@@ -25,13 +22,26 @@ defaults:
 
 jobs:
   smoke:
-    name: Sign-in, headers, API health and deploy regression
+    name: Sign-in, assets, API and browser
+    if: >
+      github.event.client_payload.environment == 'production' &&
+      github.event.client_payload.project.id == vars.VERCEL_ADMIN_PROJECT_ID
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      # This action sets the status to pending immediately and then publishes
+      # success/failure when the job ends. It must stay the first step so a
+      # failure in any later step is still reported to Vercel.
+      - name: Report this deployment check to Vercel
+        uses: vercel/repository-dispatch/actions/status@v1
         with:
-          persist-credentials: false
+          name: "Vercel - picky-admin: post-deploy smoke"
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check out the deployment commit
+        uses: vercel/repository-dispatch/actions/checkout@v1
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -45,10 +55,38 @@ jobs:
       - name: Install Chromium for the browser check
         run: npx playwright install --with-deps chromium
 
-      - name: Smoke the deployed console
+      - name: Resolve the Vercel deployment URL
+        id: deployment
         env:
-          ADMIN_URL: ${{ inputs.admin_url }}
-          API_HEALTH_URL: ${{ inputs.api_health_url }}
-          EXPECTED_BUILD_SHA: ${{ github.sha }}
+          RAW_DEPLOYMENT_URL: ${{ github.event.client_payload.url }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RAW_DEPLOYMENT_URL" ]; then
+            echo "::error::Vercel did not provide a deployment URL."
+            exit 1
+          fi
+          case "$RAW_DEPLOYMENT_URL" in
+            https://*) deployment_url="$RAW_DEPLOYMENT_URL" ;;
+            http://*)
+              echo "::error::Vercel deployment URL must use https."
+              exit 1
+              ;;
+            *) deployment_url="https://$RAW_DEPLOYMENT_URL" ;;
+          esac
+          admin_url="$(DEPLOYMENT_URL="$deployment_url" node -e '
+            const url = new URL(process.env.DEPLOYMENT_URL);
+            if (url.protocol !== "https:") throw new Error("Deployment URL must use https");
+            process.stdout.write(url.origin);
+          ')"
+          echo "admin_url=$admin_url" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke the deployment
+        env:
+          ADMIN_URL: ${{ steps.deployment.outputs.admin_url }}
+          API_HEALTH_URL: ${{ vars.ADMIN_API_HEALTH_URL || 'https://picky-berry-assistant.vercel.app/api/v1/health' }}
+          ADMIN_TEST_EMAIL: ${{ secrets.ADMIN_TEST_EMAIL }}
+          ADMIN_TEST_PASSWORD: ${{ secrets.ADMIN_TEST_PASSWORD }}
+          EXPECTED_BUILD_SHA: ${{ github.event.client_payload.git.sha }}
+          EXPECTED_DEPLOYMENT_ID: ${{ github.event.client_payload.id }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: npm run verify:deploy

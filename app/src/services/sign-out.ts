@@ -1,4 +1,5 @@
 import { setAppLocale } from './i18n';
+import { clearAppPhotoQueue } from './photo-queue';
 import { clearPrivacyConsent } from './privacy-consent';
 import { clearReportQueue } from './report-queue';
 import { clearSavedZones } from './saved-zones';
@@ -16,7 +17,7 @@ import { clearVisitOutbox } from './visit-outbox';
  *
  * The records it deletes are the ones their own modules documented this surface as their caller
  * for: the picker's plan (`clearSavedZones`), the reports still waiting to sync
- * (`clearReportQueue`), the finished visits waiting to be sent (`clearVisitOutbox`, ADR-066) and the consent they gave (`clearPrivacyConsent`). Nothing else on the
+ * (`clearReportQueue`), the photos waiting to be analysed (`clearAppPhotoQueue`), the finished visits waiting to be sent (`clearVisitOutbox`, ADR-066) and the consent they gave (`clearPrivacyConsent`). Nothing else on the
  * device is the picker's, and nothing is deleted that the app did not write.
  *
  * What signing out deliberately does **not** do is decide how the app knows a session: the shell
@@ -27,6 +28,7 @@ import { clearVisitOutbox } from './visit-outbox';
 export async function signOut(): Promise<void> {
   await clearSavedZones();
   await clearReportQueue();
+  await clearAppPhotoQueue();
   await clearPrivacyConsent();
   await clearVisitOutbox();
   // Last, so that a failure above leaves the session — and therefore the screen that shows who

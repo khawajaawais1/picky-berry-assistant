@@ -14,6 +14,7 @@ import { useReportQueue } from '@/hooks/use-report-queue';
 import { interpolate, useTranslation, type TranslationKey } from '@/services/i18n';
 import { YIELD_RATING_MAX } from '@/services/report-queue';
 import type { ReportsApi } from '@/services/reports';
+import { flushAppPhotoQueue } from '@/services/photo-queue';
 import { flushReportQueue } from '@/services/reports';
 
 import { connectionState } from '../domain/connection';
@@ -159,7 +160,8 @@ export function OfflineSyncScreen({ onBack, reportsApi, snapshotSource }: Offlin
                       ? undefined
                       : () => {
                           setSending('sending');
-                          void flushReportQueue(reportsApi)
+                          void flushAppPhotoQueue()
+                            .then(() => flushReportQueue(reportsApi))
                             .then(async () => {
                               setSending('idle');
                               await queryClient.invalidateQueries({ queryKey: ['me'] });
