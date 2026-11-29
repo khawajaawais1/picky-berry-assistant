@@ -6,6 +6,7 @@ import { JwtAuthGuard } from './jwt-auth.guard';
 import { RolesGuard } from './roles.guard';
 import { AuthController } from './auth.controller';
 import { MeController } from './me.controller';
+import { ResetLandingController } from './reset-landing.controller';
 import { AuthService } from './auth.service';
 import { MailService } from './mail.service';
 import { PasswordService } from './password.service';
@@ -23,7 +24,7 @@ import { SpeciesModule } from '../species/species.module';
       }),
     }),
   ],
-  controllers: [AuthController, MeController],
+  controllers: [AuthController, MeController, ResetLandingController],
   providers: [
     JwtAuthGuard,
     RolesGuard,

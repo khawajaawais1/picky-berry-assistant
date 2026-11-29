@@ -12,7 +12,8 @@ export const API_PREFIX = 'api/v1';
  * and the e2e suite share, so the routes a test exercises are the routes production serves.
  *
  * Health is served at `/api/v1/health`, where the OpenAPI document lists it, and at `/health`
- * for platform probes that expect the root path. The alias rewrites the URL before Nest's router
+ * for platform probes that expect the root path. `/reset-password` is aliased the same way, because
+ * emailed links carry no API prefix. The alias rewrites the URL before Nest's router
  * sees it, so both paths run the same controller, guards and filters.
  */
 export function configureApp(app: INestApplication): void {
@@ -44,9 +45,9 @@ export function configureApp(app: INestApplication): void {
   });
 
   app.use((request: Request, _response: Response, next: NextFunction) => {
-    if (request.path === '/health') {
+    if (request.path === '/health' || request.path === '/reset-password') {
       const query = request.url.slice(request.path.length);
-      request.url = `/${API_PREFIX}/health${query}`;
+      request.url = `/${API_PREFIX}${request.path}${query}`;
     }
     next();
   });
