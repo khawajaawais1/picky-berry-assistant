@@ -77,6 +77,24 @@ describe('createReportsApi', () => {
     );
   });
 
+  it('posts a report without a visit to /reports, naming its zone', async () => {
+    const { client, request } = clientAnswering({ ok: true, status: 201, data: { id: 'r1' } });
+    const { visitId: _visitId, ...withoutVisit } = REPORT;
+
+    await expect(createReportsApi({ client }).send(withoutVisit)).resolves.toBe('recorded');
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'POST',
+        path: '/reports',
+        body: {
+          submission_id: REPORT.clientId,
+          zone_id: 'zone-a',
+          ratings: [{ species: 'bilberry', rating: 4, amount_l: 1.3 }],
+        },
+      }),
+    );
+  });
+
   it('tells a retry from a refusal', async () => {
     const offline = clientAnswering({ ok: false, error: { kind: 'network' } });
     const refused = clientAnswering({
