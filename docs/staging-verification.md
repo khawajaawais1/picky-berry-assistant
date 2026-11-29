@@ -78,8 +78,9 @@ them with the feature's owner.
 |---|-------|-----|--------|
 | 1 | Report with rating and litres saves and appears in `/me/reports` | App | |
 | 2 | Resubmitting with the same `submission_id` does not duplicate | API | |
-| 3 | A photo is analysed and the count shown; saving without a photo still works | Online; then offline (analysis is online only) | |
+| 3 | A photo is analysed and the count shown; saving without a photo still works | Online | |
 | 4 | Feedback for an ineligible visit is kept as zone feedback | Report after a rejected visit | |
+| 5 | A photo taken offline shows "will be checked when you’re back online", is analysed after reconnect, and its file is deleted; removing it or signing out also deletes it | Airplane mode, take a photo, reconnect, `GET /me/reports` evidence | |
 
 ### 6.5 Validation and trust weighting
 
