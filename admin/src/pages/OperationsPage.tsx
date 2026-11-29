@@ -122,15 +122,17 @@ export function OperationsPage() {
   // The API runs a small database pool; firing all four reads together can
   // exhaust it and turn Overview into a 500. Load the overview first, then the
   // lighter checks, queue and alert reads.
-  const overviewSettled = !overview.loading;
+  const overviewReady = !overview.loading && overview.data !== null;
   const health = useApi<OperationsHealth>(
-    overviewSettled ? '/admin/operations/health' : null,
+    overviewReady ? '/admin/operations/health' : null,
   );
+  const healthSettled = overviewReady && !health.loading;
   const running = useApi<JobsResponse>(
-    overviewSettled ? '/admin/jobs?status=running&page_size=100' : null,
+    healthSettled ? '/admin/jobs?status=running&page_size=100' : null,
   );
+  const runningSettled = healthSettled && !running.loading;
   const alertHistory = useApi<OperationsAlertsResponse>(
-    overviewSettled ? '/admin/operations/alerts?limit=10' : null,
+    runningSettled ? '/admin/operations/alerts?limit=10' : null,
   );
   const toast = useToast();
   const [recomputing, setRecomputing] = useState(false);
