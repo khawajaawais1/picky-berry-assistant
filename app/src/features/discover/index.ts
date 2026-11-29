@@ -60,7 +60,7 @@ export {
 } from './domain/zone-source';
 // The cache a berry's last answer survives the process in. Exported because the app root is the
 // composition point and a feature's rules reach it only through this file (`src/app/_layout.tsx`).
-export { zonesQueryCachePersistence } from './services/zone-cache';
+export { ZONES_QUERY_CACHE_KEY, zonesQueryCachePersistence } from './services/zone-cache';
 export { zoneTrackingPolygons, type ZoneTrackingPolygon } from './domain/zone-tracking';
 export { useZones, type ZonesState, type ZonesStatus } from './hooks/use-zones';
 export {

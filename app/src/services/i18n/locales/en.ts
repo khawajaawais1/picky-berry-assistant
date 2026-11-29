@@ -610,6 +610,19 @@ export const en = {
   'offline.note':
     'Saved on this phone. They are sent to the zone service as soon as you are online.',
   'offline.empty': 'Nothing is waiting to sync.',
+  'offline.waiting.visitsOne': '{count} visit waiting',
+  'offline.waiting.visitsMany': '{count} visits waiting',
+  'offline.waiting.photosOne': '{count} photo waiting for analysis',
+  'offline.waiting.photosMany': '{count} photos waiting for analysis',
+  'offline.sync.allSent': 'Everything is sent · Last sync {time}',
+  'offline.sync.lastTried': 'Last tried {time}',
+  'offline.sync.notAllSent':
+    'Not everything could be sent yet. It stays on this phone and is sent when you’re online.',
+  'offline.sync.storageFailed': 'Some saved items could not be read on this phone. Try again.',
+  'offline.storage.title': 'Storage on this phone',
+  'offline.storage.photos': 'Photos waiting · {size}',
+  'offline.storage.zones': 'Zone scores for offline use · {size}',
+  'offline.storage.failed': 'The storage used could not be measured.',
 
   // The frame labels this row “Background visit tracking”; the switch withdraws the consent screen
   // 05 actually collects, which is tracking while the app is open (ADR-047).
@@ -972,7 +985,6 @@ export const en = {
   'discover.alert.notification.title': 'Berry alert: {species}',
   'discover.alert.readFailed': 'Alerts could not be read.',
   'offline.sending': 'Sending…',
-  'offline.sendFailed': 'The reports could not be sent. They stay on this phone.',
   'market.browse.empty': 'No berries are for sale right now.',
   'market.readFailed': 'The marketplace could not be read.',
   'market.card.sellerNew': '{name} · New seller',

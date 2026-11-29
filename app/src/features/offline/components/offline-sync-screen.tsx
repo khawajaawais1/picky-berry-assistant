@@ -1,7 +1,7 @@
 import { Feather } from '@/components/atoms/app-icon';
 import { useNetworkState } from 'expo-network';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/atoms';
@@ -13,17 +13,27 @@ import { useAppTheme } from '@/hooks/use-app-theme';
 import { useReportQueue } from '@/hooks/use-report-queue';
 import { interpolate, useTranslation, type TranslationKey } from '@/services/i18n';
 import { YIELD_RATING_MAX } from '@/services/report-queue';
-import type { ReportsApi } from '@/services/reports';
-import { flushAppPhotoQueue } from '@/services/photo-queue';
-import { flushReportQueue } from '@/services/reports';
+import {
+  readWaitingCounts,
+  type SyncCoordinator,
+  type SyncPass,
+  type WaitingCounts,
+} from '@/services/sync';
 
 import { connectionState } from '../domain/connection';
 import { queuedReportRows, waitingLabelKey, type QueuedReportRow } from '../domain/queued-reports';
+import { formatStorageSize, formatSyncTime, syncSummary } from '../domain/sync-status';
+import type { StorageUse } from '../services/storage-use';
 
 export type OfflineSyncScreenProps = {
   onBack?: () => void;
-  /** Sends the queued reports now; without it the queue waits for the app's own pass. */
-  reportsApi?: Pick<ReportsApi, 'send'>;
+  /**
+   * The app's sync (feature 6.9). With it, the screen offers to send everything waiting now and
+   * follows every pass, including the ones the app runs on its own. Without it, nothing is offered.
+   */
+  sync?: Pick<SyncCoordinator, 'sync' | 'lastPass' | 'subscribe'>;
+  /** Measures the room the offline data takes. Without it, no storage card is drawn. */
+  measureStorage?: () => Promise<StorageUse>;
   /**
    * The zone service's offline snapshot (ADR-065, the plan's phase 6). With it, the screen offers
    * to download the pilot area with every berry's score into the zone cache. Without it, no
@@ -47,6 +57,10 @@ const SPECIES_LABEL_KEY: Record<string, TranslationKey> = {
   crowberry: 'report.species.crowberry',
 };
 
+/** The store a screen without the app's sync reads: no pass ever happens. */
+const noSubscription = () => () => {};
+const noPass = (): SyncPass | null => null;
+
 /**
  * Screen 13 · Account and offline · Downloads (Figma node `5:23530`).
  *
@@ -57,43 +71,79 @@ const SPECIES_LABEL_KEY: Record<string, TranslationKey> = {
  *
  * This is what makes the queue a record rather than a promise, and it is the answer AGENTS.md §11
  * asks of every stored field — how the user gets a copy of what the app keeps about them
- * (ADR-014). Nothing here is sent anywhere, and the screen says so where the frame says it will
- * retry.
+ * (ADR-014).
  *
- * The rest of the frame — its **downloaded region, the tiles and forecast saved with it, the
- * storage meter, its two actions and its last-sync line** — is drawn as **the design's own sample,
- * labelled as such** (ADR-042). Until that pass the app had left all of it out, on the reasoning
- * that a figure nothing measures must not be printed and a control that cannot act must not claim a
- * role; what changed is the treatment rather than the honesty: the figures are the frame's, the
- * screen says so above them in its own words, its eyebrow carries the season-demo disclosure, and
- * neither action claims a role — they are the frame's drawing, with the frame's words, and nothing
- * behind them (there is still no tile cache, no forecast download and no storage measurement:
- * ADR-031 and known issue 30 record what has to be true first).
+ * Beside the reports it counts the **visits and photos** still waiting, and sends all of them
+ * through the app's sync (feature 6.9): “Send now” runs a pass, and the passes the app runs on its
+ * own (launch, the connection returning, the foreground) refresh the screen too. Its **last-sync
+ * line** comes from the last pass, kept in memory only (`domain/sync-status.ts` decides what it may
+ * say), and its **storage card** measures the room the offline data takes.
  *
- * The frame's **status message** used to be on that list too, because the app had no way to see
- * the connection it claims (“You're offline”). The device's own network report makes it
- * observable, so the frame's sentence is now drawn exactly when it is true
- * (`domain/connection.ts` decides that) and never when the platform has not answered.
+ * The frame's **downloaded region, with the tiles and forecast saved with it**, is not drawn: there
+ * is no tile cache and no forecast download yet (ADR-031, known issue 30).
+ *
+ * The frame's **status message** (“You're offline”) is drawn exactly when the device's own network
+ * report says so (`domain/connection.ts` decides that), and never when the platform has not
+ * answered.
  *
  * Its **core navigation** is the app shell, like every other account-and-offline screen's.
  */
-/**
- * One of the frame's own rows inside the region card: the design's label over its detail, and the
- * frame's value at the end. **It claims no role and opens nothing** — the design draws a chevron
- * there, and the app drops it, exactly as the settings screen's Language row does: a row that will
- * never open anything may not draw the sign that says it will (AGENTS.md §11.2).
- */
-export function OfflineSyncScreen({ onBack, reportsApi, snapshotSource }: OfflineSyncScreenProps) {
+export function OfflineSyncScreen({
+  measureStorage,
+  onBack,
+  snapshotSource,
+  sync,
+}: OfflineSyncScreenProps) {
   const { colors } = useAppTheme();
   const { locale, t } = useTranslation();
-  const queryClient = useQueryClient();
   const [queueVersion, setQueueVersion] = useState(0);
   const { error, loading, reports } = useReportQueue(queueVersion);
-  const [sending, setSending] = useState<'idle' | 'sending' | 'failed'>('idle');
+  const [waiting, setWaiting] = useState<WaitingCounts | null>(null);
+  const [countsFailed, setCountsFailed] = useState(false);
+  // The web export renders the screen ahead of time, where no pass has run: hence the third getter.
+  const lastPass = useSyncExternalStore(
+    sync?.subscribe ?? noSubscription,
+    sync?.lastPass ?? noPass,
+    noPass,
+  );
+  const [sending, setSending] = useState<'idle' | 'sending' | 'sent'>('idle');
   const network = useNetworkState();
+
+  const readCounts = useCallback(() => {
+    readWaitingCounts().then(
+      (counts) => {
+        setWaiting(counts);
+        setCountsFailed(false);
+      },
+      () => setCountsFailed(true),
+    );
+  }, []);
+
+  useEffect(readCounts, [readCounts]);
+
+  // Every pass, the app's own included (launch, the connection returning, the foreground), changes
+  // what is waiting: the screen reads the queues again rather than trusting what it drew.
+  useEffect(() => {
+    if (!sync) return;
+    return sync.subscribe(() => {
+      setQueueVersion((version) => version + 1);
+      readCounts();
+    });
+  }, [readCounts, sync]);
 
   const rows = queuedReportRows(reports, locale);
   const connection = connectionState(network);
+  const summary = waiting === null ? null : syncSummary(waiting, lastPass);
+  const readFailed = error || countsFailed;
+  const canSend =
+    sync !== undefined && (summary?.kind === 'waiting' || summary?.kind === 'storage-failed');
+
+  const sendNow = () => {
+    if (!sync || sending === 'sending') return;
+    setSending('sending');
+    // A pass never rejects: what it could not send stays queued, and the summary says so.
+    void sync.sync().then(() => setSending('sent'));
+  };
 
   return (
     <Screen
@@ -124,7 +174,9 @@ export function OfflineSyncScreen({ onBack, reportsApi, snapshotSource }: Offlin
           style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }}
           testID="offline-queued"
         >
-          {!loading && !error && rows.length === 0 ? (
+          {!loading &&
+          !readFailed &&
+          (summary?.kind === 'nothing-waiting' || summary?.kind === 'all-sent') ? (
             <AppText tone="muted" variant="bodySmall">
               {t('offline.empty')}
             </AppText>
@@ -146,51 +198,138 @@ export function OfflineSyncScreen({ onBack, reportsApi, snapshotSource }: Offlin
                   row={row}
                 />
               ))}
-
-              <AppText tone="muted" variant="metadata">
-                {t('offline.note')}
-              </AppText>
-
-              {reportsApi ? (
-                <TextAction
-                  align="center"
-                  label={t(sending === 'sending' ? 'offline.sending' : 'offline.retry')}
-                  onPress={
-                    sending === 'sending'
-                      ? undefined
-                      : () => {
-                          setSending('sending');
-                          void flushAppPhotoQueue()
-                            .then(() => flushReportQueue(reportsApi))
-                            .then(async () => {
-                              setSending('idle');
-                              await queryClient.invalidateQueries({ queryKey: ['me'] });
-                            })
-                            .catch(() => setSending('failed'))
-                            .finally(() => setQueueVersion((version) => version + 1));
-                        }
-                  }
-                  testID="offline-send-now"
-                />
-              ) : null}
-              {sending === 'failed' ? (
-                <StatusMessage testID="offline-send-failed" tone="danger" variant="caption">
-                  {t('offline.sendFailed')}
-                </StatusMessage>
-              ) : null}
             </>
           ) : null}
 
-          {error ? (
+          {waiting !== null && waiting.visits > 0 ? (
+            <AppText testID="offline-waiting-visits" variant="bodySmall">
+              {interpolate(
+                t(
+                  waiting.visits === 1 ? 'offline.waiting.visitsOne' : 'offline.waiting.visitsMany',
+                ),
+                { count: String(waiting.visits) },
+              )}
+            </AppText>
+          ) : null}
+          {waiting !== null && waiting.photos > 0 ? (
+            <AppText testID="offline-waiting-photos" variant="bodySmall">
+              {interpolate(
+                t(
+                  waiting.photos === 1 ? 'offline.waiting.photosOne' : 'offline.waiting.photosMany',
+                ),
+                { count: String(waiting.photos) },
+              )}
+            </AppText>
+          ) : null}
+
+          {summary?.kind === 'waiting' ? (
+            <AppText tone="muted" variant="metadata">
+              {t('offline.note')}
+            </AppText>
+          ) : null}
+
+          {summary?.kind === 'all-sent' ? (
+            <AppText testID="offline-last-sync" tone="muted" variant="metadata">
+              {interpolate(t('offline.sync.allSent'), { time: formatSyncTime(summary.at, locale) })}
+            </AppText>
+          ) : null}
+          {summary?.kind === 'waiting' && summary.lastTriedAt !== null ? (
+            <AppText testID="offline-last-sync" tone="muted" variant="metadata">
+              {interpolate(t('offline.sync.lastTried'), {
+                time: formatSyncTime(summary.lastTriedAt, locale),
+              })}
+            </AppText>
+          ) : null}
+
+          {canSend ? (
+            <TextAction
+              align="center"
+              label={t(sending === 'sending' ? 'offline.sending' : 'offline.retry')}
+              onPress={sending === 'sending' ? undefined : sendNow}
+              testID="offline-send-now"
+            />
+          ) : null}
+          {sending === 'sent' && summary?.kind === 'waiting' ? (
+            <StatusMessage testID="offline-send-failed" tone="danger" variant="caption">
+              {t('offline.sync.notAllSent')}
+            </StatusMessage>
+          ) : null}
+          {summary?.kind === 'storage-failed' ? (
+            <StatusMessage testID="offline-storage-failed" tone="danger" variant="caption">
+              {t('offline.sync.storageFailed')}
+            </StatusMessage>
+          ) : null}
+
+          {readFailed ? (
             <StatusMessage testID="offline-read-failed" tone="danger" variant="bodySmall">
               {t('common.readFailed')}
             </StatusMessage>
           ) : null}
         </View>
 
+        {measureStorage ? <StorageCard lastPass={lastPass} measure={measureStorage} /> : null}
+
         {snapshotSource ? <SnapshotDownload source={snapshotSource} /> : null}
       </View>
     </Screen>
+  );
+}
+
+/**
+ * How much room the offline data takes on this phone: the photos waiting to be analysed and the
+ * zone scores kept for the map. It is measured again after every pass, since a pass that analyses
+ * a photo deletes its file. A measurement that fails says so rather than printing a zero.
+ */
+function StorageCard({
+  lastPass,
+  measure,
+}: {
+  lastPass: SyncPass | null;
+  measure: () => Promise<StorageUse>;
+}) {
+  const { locale, t } = useTranslation();
+  const [use, setUse] = useState<StorageUse | 'failed' | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    measure().then(
+      (measured) => {
+        if (current) setUse(measured);
+      },
+      () => {
+        if (current) setUse('failed');
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [lastPass, measure]);
+
+  return (
+    <Card style={{ gap: spacing.cardGap, padding: spacing.section }} testID="offline-storage">
+      <AppText style={{ fontWeight: '600' }} variant="cardTitle">
+        {t('offline.storage.title')}
+      </AppText>
+      {use === 'failed' ? (
+        <StatusMessage testID="offline-storage-outcome" tone="danger" variant="caption">
+          {t('offline.storage.failed')}
+        </StatusMessage>
+      ) : null}
+      {use !== null && use !== 'failed' ? (
+        <>
+          <AppText tone="muted" variant="bodySmall">
+            {interpolate(t('offline.storage.photos'), {
+              size: formatStorageSize(use.photosBytes, locale),
+            })}
+          </AppText>
+          <AppText tone="muted" variant="bodySmall">
+            {interpolate(t('offline.storage.zones'), {
+              size: formatStorageSize(use.zoneScoresBytes, locale),
+            })}
+          </AppText>
+        </>
+      ) : null}
+    </Card>
   );
 }
 

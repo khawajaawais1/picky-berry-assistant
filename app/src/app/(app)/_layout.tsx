@@ -19,6 +19,7 @@ import {
 } from '@/features/privacy';
 import { AlertNotifications, appReasoningAlertsSource } from '@/features/discover';
 import { appAlertNotifier, appPushPort } from '@/services/push';
+import { appSync, SyncTriggers } from '@/services/sync';
 import { AppVisitTracking, ReportSync } from '@/features/visits';
 import { ErrorScreen } from '@/components/templates';
 import { useAppTheme } from '@/hooks/use-app-theme';
@@ -115,8 +116,14 @@ export default function AppShellLayout() {
         consent and the platform's permission, foreground only, and it draws nothing.
       */}
       <AppVisitTracking />
-      {/* Sends reports queued while offline (`POST /reports`). */}
+      {/* Adds the photos and reports queued while offline to every sync pass. */}
       <ReportSync />
+      {/*
+        Sends everything queued offline — visits, then photos, then reports — when the shell opens,
+        when the connection comes back and when the app returns to the foreground (feature 6.9).
+        After the queues above, so the launch pass finds them registered.
+      */}
+      <SyncTriggers sync={appSync} />
       {/* While an account is signed in, the app speaks the account's language (ADR-067). */}
       <AccountLanguage accountApi={appProfileApi} />
       {/* Hands this phone's push token to the account service once alerts are allowed (ADR-067). */}

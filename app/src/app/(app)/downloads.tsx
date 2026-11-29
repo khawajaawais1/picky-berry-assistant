@@ -1,8 +1,8 @@
 import { router, useCanGoBack } from 'expo-router';
 
 import { appZoneSnapshotSource } from '@/features/discover';
-import { OfflineSyncScreen } from '@/features/offline';
-import { appReportsApi } from '@/services/reports';
+import { appMeasureStorageUse, OfflineSyncScreen } from '@/features/offline';
+import { appSync } from '@/services/sync';
 /**
  * Screen 13 · Account and offline · Downloads (Figma node `5:23530`).
  *
@@ -21,9 +21,10 @@ export default function DownloadsRoute() {
 
   return (
     <OfflineSyncScreen
+      measureStorage={appMeasureStorageUse}
       onBack={canGoBack ? () => router.back() : undefined}
-      reportsApi={appReportsApi}
       snapshotSource={appZoneSnapshotSource}
+      sync={appSync}
     />
   );
 }

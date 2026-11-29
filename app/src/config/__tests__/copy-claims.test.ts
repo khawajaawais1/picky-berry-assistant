@@ -142,7 +142,12 @@ const FAMILIES: readonly Family[] = [
     subject: 'cached tiles, a saved forecast and a sync that happened',
     pattern:
       /^Cached$|^Välimuistissa$|Retry sync|Yritä synkronoida uudelleen|last successful sync|Viimeisin synkronointi/i,
-    recorded: [],
+    recorded: [
+      {
+        key: 'offline.sync.allSent',
+        why: 'A sync that happened, and only that: feature 6.9’s sync is real, and frame 13 prints this line only after a pass that left every queue empty, with the time that pass ended (features/offline/domain/sync-status.ts). Tiles and a forecast are still not claimed.',
+      },
+    ],
   },
   {
     id: 'a-forecast-service',
@@ -465,7 +470,6 @@ describe('the claims the copy makes', () => {
     expect(cleared.map((family) => family.id)).toEqual([
       'background-capture',
       'automatic-detection',
-      'cached-tiles-and-a-sync',
       'money-held',
       'identifier-is-an-address',
       'a-settings-step-the-app-never-takes',

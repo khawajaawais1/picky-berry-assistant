@@ -2,6 +2,31 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { newUuid } from '@/utils/uuid';
 
+import { YIELD_RATINGS, validateReport, type VisitReport, type YieldRating } from './visit-report';
+
+// Metro resolves `index.web.ts` for the web build, so `expo-sqlite` never reaches that bundle.
+import {
+  clearReportOutbox,
+  enqueueReportOutbox,
+  openReportDatabase,
+  readReportOutbox,
+  removeQueuedReportOutbox,
+  type ReportDatabase,
+} from './report-outbox';
+
+/**
+ * The phone's database, or `null` where there is none: the web build, and the unit suite, where
+ * `expo-sqlite` cannot open. Only then does the queue live in AsyncStorage alone.
+ */
+function deviceDatabase(): ReportDatabase | null {
+  if (Platform.OS === 'web') return null;
+  try {
+    return openReportDatabase();
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The queue of visit reports waiting to reach the server — frame 10's “Save report offline”.
  *
@@ -37,82 +62,13 @@ import { newUuid } from '@/utils/uuid';
 /** Versioned key: a record whose shape changes gets a new key rather than being misread. */
 export const REPORT_QUEUE_STORAGE_KEY = 'picky.report-queue.v1';
 
-/** How the picker rated what they found, from frame 10's five options (1 “None” … 5 “Lots”). */
-export const YIELD_RATINGS = [1, 2, 3, 4, 5] as const;
-
-export type YieldRating = (typeof YIELD_RATINGS)[number];
-
-/**
- * The scale's own top, for the screens that print a rating as “4 / 5” (frame 13's queued report).
- * Derived from the design's list rather than written out again: when a sixth option arrives, the
- * printed maximum follows it.
- */
-export const YIELD_RATING_MAX: YieldRating = YIELD_RATINGS[YIELD_RATINGS.length - 1] as YieldRating;
-
-/** One visit report, as the picker's own screen captures it and the queue keeps it. */
-export type VisitReport = {
-  /** The zone the visit was in, by the API's id for it. */
-  zoneId: string;
-  /** What the picker said they found, 1–5. */
-  yieldRating: YieldRating;
-  /** The species the report is about, as an identifier the catalogue names. */
-  speciesId: string;
-  /** What the picker said they harvested, exactly as typed, or `''` when they left it empty. */
-  amountText: string;
-  /** How long the visit lasted, in whole minutes — what the history rows print beside it. */
-  minutes: number;
-  /** When the visit ended — the moment the report was saved, ISO-8601. */
-  recordedAt: string;
-  /**
-   * The app's own id for the report, generated when it is queued: the API stores a report once
-   * per id, so a send retried after a lost answer cannot record it twice.
-   */
-  clientId?: string;
-  /** The tracked visit the report belongs to, when there was one. */
-  visitId?: string;
-  /** The zone's name as the tracker knew it, for the history row. */
-  zoneName?: string;
-};
-
-/**
- * A report is validated where it enters storage, not where it is typed: this is the boundary,
- * and a stored entry the app could not have produced would be one it cannot later explain.
- */
-export function validateReport(report: VisitReport): void {
-  if (typeof report.zoneId !== 'string' || report.zoneId === '') {
-    throw new RangeError('a report needs the zone its visit was in');
-  }
-
-  if (typeof report.speciesId !== 'string' || report.speciesId === '') {
-    throw new RangeError('a report needs the species it is about');
-  }
-
-  if (
-    typeof report.yieldRating !== 'number' ||
-    !YIELD_RATINGS.includes(report.yieldRating) ||
-    !Number.isInteger(report.yieldRating)
-  ) {
-    throw new RangeError(
-      `a yield rating is one of the design's five options (${YIELD_RATINGS.join(', ')}), got ${report.yieldRating}`,
-    );
-  }
-
-  if (typeof report.amountText !== 'string') {
-    throw new RangeError('an amount is the picker’s own text, empty when they skipped it');
-  }
-
-  if (!Number.isInteger(report.minutes) || report.minutes < 0) {
-    throw new RangeError(`a visit lasts a whole number of minutes, got ${report.minutes}`);
-  }
-
-  if (
-    typeof report.recordedAt !== 'string' ||
-    report.recordedAt === '' ||
-    Number.isNaN(Date.parse(report.recordedAt))
-  ) {
-    throw new RangeError('a report needs the ISO-8601 time it was recorded');
-  }
-}
+export {
+  YIELD_RATING_MAX,
+  YIELD_RATINGS,
+  validateReport,
+  type VisitReport,
+  type YieldRating,
+} from './visit-report';
 
 /** Reads one stored entry strictly: anything the app cannot understand is not a report. */
 function parseReport(value: unknown): VisitReport | null {
@@ -165,7 +121,7 @@ function parseReport(value: unknown): VisitReport | null {
  * entries individually unreadable are dropped rather than making the whole queue unreadable;
  * what must never happen is a broken entry being read as a report.
  */
-export async function readReportQueue(): Promise<VisitReport[]> {
+async function readStoredQueue(): Promise<VisitReport[]> {
   const raw = await AsyncStorage.getItem(REPORT_QUEUE_STORAGE_KEY);
 
   if (raw === null) {
@@ -190,54 +146,73 @@ export async function readReportQueue(): Promise<VisitReport[]> {
 }
 
 /**
+ * The queued reports, oldest first: what the phone's database holds, plus what AsyncStorage holds —
+ * the whole queue on the web, and on a phone the reports a build from before the database left
+ * there, or one the database could not take. A report in both is read once.
+ */
+export async function readReportQueue(): Promise<VisitReport[]> {
+  const stored = await readStoredQueue();
+  const db = deviceDatabase();
+  if (db === null) return stored;
+
+  const saved = await readReportOutbox(db);
+  const known = new Set(saved.map((report) => report.clientId));
+  return [...saved, ...stored.filter((report) => !known.has(report.clientId))].sort((a, b) =>
+    a.recordedAt.localeCompare(b.recordedAt),
+  );
+}
+
+/**
  * Appends a report to the queue and hands back the queue as it now stands. A write that
  * fails rejects: a screen must never tell the picker their report was kept when it wasn't.
  */
 export async function enqueueReport(report: VisitReport): Promise<VisitReport[]> {
   validateReport(report);
 
-  // The durable SQLite outbox owns report storage (feature 6.9). Web has no native SQLite, so
-  // it keeps the AsyncStorage fallback; the unit suite exercises that path too.
-  try {
-    if (Platform.OS === 'web') throw new Error('no native SQLite on web');
-    const { openReportDatabase, enqueueReportOutbox } = await import('./report-outbox');
-    const db = openReportDatabase();
-    return await enqueueReportOutbox(db, report);
-  } catch {
-    const queued = [
-      ...(await readReportQueue()),
-      { ...report, clientId: report.clientId ?? newUuid() },
-    ];
-    await AsyncStorage.setItem(REPORT_QUEUE_STORAGE_KEY, JSON.stringify(queued));
-    return queued;
+  // The durable SQLite outbox owns report storage on a phone (feature 6.9). Web has no native
+  // SQLite, so it keeps the AsyncStorage queue; the unit suite exercises that path too. A phone
+  // whose database will not take the report keeps it in AsyncStorage rather than losing it, and
+  // `readReportQueue` reads both.
+  const db = deviceDatabase();
+  if (db !== null) {
+    try {
+      await enqueueReportOutbox(db, report);
+      return await readReportQueue();
+    } catch {
+      // Falls through to AsyncStorage below.
+    }
   }
+
+  const queued = [
+    ...(await readStoredQueue()),
+    { ...report, clientId: report.clientId ?? newUuid() },
+  ];
+  await AsyncStorage.setItem(REPORT_QUEUE_STORAGE_KEY, JSON.stringify(queued));
+  return readReportQueue();
 }
 
-/** Deletes the whole queue: the user's way out, and what signing out calls. */
+/**
+ * Deletes the whole queue, from both stores: the user's way out, and what signing out calls. A
+ * database that cannot be emptied rejects, so nothing claims the reports were deleted.
+ */
 export async function clearReportQueue(): Promise<void> {
-  // The durable SQLite outbox owns report storage (feature 6.9).
-  try {
-    if (Platform.OS === 'web') throw new Error('no native SQLite on web');
-    const { openReportDatabase, clearReportOutbox } = await import('./report-outbox');
-    const db = openReportDatabase();
-    await clearReportOutbox(db);
-  } catch {
-    await AsyncStorage.removeItem(REPORT_QUEUE_STORAGE_KEY);
-  }
+  const db = deviceDatabase();
+  if (db !== null) await clearReportOutbox(db);
+  await AsyncStorage.removeItem(REPORT_QUEUE_STORAGE_KEY);
 }
 
-/** Takes one report off the queue once the API has it (or has refused it for good). */
+/**
+ * Takes one report off the queue once the API has it (or has refused it for good), from whichever
+ * store holds it, and hands back the queue as it now stands.
+ */
 export async function removeQueuedReport(clientId: string): Promise<VisitReport[]> {
-  // The durable SQLite outbox owns report storage (feature 6.9).
-  try {
-    if (Platform.OS === 'web') throw new Error('no native SQLite on web');
-    const { openReportDatabase, removeQueuedReportOutbox } = await import('./report-outbox');
-    const db = openReportDatabase();
-    return await removeQueuedReportOutbox(db, clientId);
-  } catch {
-    const remaining = (await readReportQueue()).filter((report) => report.clientId !== clientId);
+  const db = deviceDatabase();
+  if (db !== null) await removeQueuedReportOutbox(db, clientId);
 
+  const stored = await readStoredQueue();
+  const remaining = stored.filter((report) => report.clientId !== clientId);
+  if (remaining.length !== stored.length) {
     await AsyncStorage.setItem(REPORT_QUEUE_STORAGE_KEY, JSON.stringify(remaining));
-    return remaining;
   }
+  return readReportQueue();
 }

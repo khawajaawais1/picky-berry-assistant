@@ -7,6 +7,25 @@ recorded in [docs/adr/](docs/adr/).
 
 ## [Unreleased]
 
+### Changed
+
+- What the phone saved offline is now sent as soon as the connection comes back, not only on the
+  next launch: one sync pass sends the waiting visits, then photos, then reports, when the app shell
+  opens, when the device reports the connection returning after a loss, and when the app returns to
+  the foreground. One pass runs at a time, and a queue whose storage fails no longer stops the
+  others (feature 6.9, `src/services/sync/`).
+- Screen 13's sync centre shows the visits and photos waiting beside the reports, sends all of them
+  with “Send now” (visits were left out before), says when everything was last sent or last tried,
+  says when a pass could not read a queue, and measures the room the offline data takes on the
+  phone.
+
+### Fixed
+
+- Reports saved offline on a phone are read back again: since the SQLite outbox, Android and iOS
+  wrote reports to the database but read only AsyncStorage, so screen 13 listed none and the sync
+  never sent them. The queue now reads both stores — so reports an older build left in AsyncStorage
+  still go — and removes and clears in both.
+
 ## [0.5.2] - 2026-11-25
 
 ### Added
