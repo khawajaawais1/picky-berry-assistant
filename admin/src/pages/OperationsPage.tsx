@@ -119,12 +119,18 @@ function CheckRow({ check }: { check: OperationsCheck }) {
 
 export function OperationsPage() {
   const overview = useApi<Overview>('/admin/overview');
-  const health = useApi<OperationsHealth>('/admin/operations/health');
+  // The API runs a small database pool; firing all four reads together can
+  // exhaust it and turn Overview into a 500. Load the overview first, then the
+  // lighter checks, queue and alert reads.
+  const overviewSettled = !overview.loading;
+  const health = useApi<OperationsHealth>(
+    overviewSettled ? '/admin/operations/health' : null,
+  );
   const running = useApi<JobsResponse>(
-    '/admin/jobs?status=running&page_size=100',
+    overviewSettled ? '/admin/jobs?status=running&page_size=100' : null,
   );
   const alertHistory = useApi<OperationsAlertsResponse>(
-    '/admin/operations/alerts?limit=10',
+    overviewSettled ? '/admin/operations/alerts?limit=10' : null,
   );
   const toast = useToast();
   const [recomputing, setRecomputing] = useState(false);
