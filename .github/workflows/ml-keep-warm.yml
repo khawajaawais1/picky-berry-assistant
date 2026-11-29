@@ -3,7 +3,10 @@ name: ml-keep-warm
 # The ML service runs on Render's free plan, which sleeps after ~15 minutes without traffic. The
 # first photo analysis or score after a sleep then times out. This calls its health route every
 # 10 minutes. GitHub may delay or skip scheduled runs under load, so treat 10 minutes as a target.
-# Secrets: ML_SERVICE_URL (the service origin) and, if the service requires it, ML_API_KEY.
+# The reasoning service (alerts) is on the same plan and sleeps the same way: its first call after a
+# sleep took ~37 s and left the Alerts tab on "Loading...".
+# Secrets: ML_SERVICE_URL (the ML origin) and, if it requires it, ML_API_KEY; REASONING_SERVICE_URL
+# (the reasoning service origin). Set at least one.
 on:
   schedule:
     - cron: "*/10 * * * *"
@@ -41,3 +44,4 @@ jobs:
         env:
           ML_SERVICE_URL: ${{ secrets.ML_SERVICE_URL }}
           ML_API_KEY: ${{ secrets.ML_API_KEY }}
+          REASONING_SERVICE_URL: ${{ secrets.REASONING_SERVICE_URL }}

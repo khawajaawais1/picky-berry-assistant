@@ -150,20 +150,29 @@ def _write_alerts(db_url: str, run_id: str, alerts: list[Alert]) -> None:
 
 
 def make_alerts_source(db_url: str):
-    """Return a callable the router uses for GET /api/v1/alerts (latest run, no user filter)."""
+    """Return a callable the router uses for GET /api/v1/alerts (latest ok run per rule, no user filter)."""
     def _source() -> list[Alert]:
         from sqlalchemy import create_engine, text
 
         eng = create_engine(db_url, future=True)
         with eng.connect() as conn:
+            # Only the latest successful run of each rule is current. Following the newest
+            # row per zone and species instead kept a past-dated demo run alive for ever,
+            # and a latest run that found nothing (off season) must give an empty list.
             rows = conn.execute(text("""
-                SELECT DISTINCT ON (zone_id, species)
-                    zone_id::text, species, rule_id, rule_version,
-                    score::int, confidence, ripeness, suitability::float,
-                    ecology_verified, sentence, place, zone_number,
-                    zone_iri, species_iri, name_en, name_fi
-                FROM alerts
-                ORDER BY zone_id, species, computed_at DESC
+                SELECT
+                    a.zone_id::text, a.species, a.rule_id, a.rule_version,
+                    a.score::int, a.confidence, a.ripeness, a.suitability::float,
+                    a.ecology_verified, a.sentence, a.place, a.zone_number,
+                    a.zone_iri, a.species_iri, a.name_en, a.name_fi
+                FROM alerts a
+                JOIN (
+                    SELECT DISTINCT ON (rule_id) id
+                    FROM alert_rules_log
+                    WHERE status = 'ok'
+                    ORDER BY rule_id, run_at DESC
+                ) latest ON a.run_id = latest.id
+                ORDER BY a.score DESC
                 LIMIT 500
             """)).mappings()
             return [

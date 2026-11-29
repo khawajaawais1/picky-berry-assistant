@@ -14,11 +14,11 @@ a `fix/<you>/…` task, not a note.
 |------|-------|
 | Deployed API (Vercel) and admin console | `GET <api>/health` returns 200 |
 | ML service (Render, **free plan sleeps after ~15 min**) | Call it once and wait for it to wake, or the first photo or score will time out. The `ml-keep-warm` workflow does this every 10 minutes once `ML_SERVICE_URL` is a repository secret |
-| Reasoning/push service (Render) | `GET <render>/health` returns 200 |
+| Reasoning/push service (Render, also **sleeps**: first call took ~37 s on 2026-11-29) | `GET <render>/health` returns 200; `REASONING_SERVICE_URL` in the keep-warm workflow keeps it awake |
 | Supabase database with all `picky-server/migrations` applied | `npm run db:migrate` reports nothing to do |
 | **Pilot data**, not the 50-zone stub | `zones` has the pilot area; `zone_scores_current` has a row per zone and species |
 | A dedicated picker test account and an admin account | Never use real users |
-| Repository secrets for the scheduled workflows | `JOBS_API_BASE_URL`, `JOBS_RUN_TOKEN` (job drain); `BACKUP_*`, `AWS_*` (backup); `SMOKE_*` (smoke); `ML_SERVICE_URL` (keep-warm) |
+| Repository secrets for the scheduled workflows | `JOBS_API_BASE_URL`, `JOBS_RUN_TOKEN` (job drain); `BACKUP_*`, `AWS_*` (backup); `SMOKE_*` (smoke); `ML_SERVICE_URL` and `REASONING_SERVICE_URL` (keep-warm) |
 | Mail provider if you test password reset | `MAIL_MODE=resend`, `RESEND_API_KEY`, `MAIL_FROM`, and `APP_PUBLIC_URL` set to the API origin (it serves `/reset-password`, ADR 0011) |
 
 Automated checks to run first (each is read-only apart from signing in):

@@ -219,8 +219,8 @@ const LEDGER: readonly LedgerEntry[] = [
   },
   {
     file: 'src/features/discover/components/alerts-screen.tsx',
-    offers: { pressable: 1, role: 1 },
-    why: 'Each alert card opens its zone on the zone screen, for the berry the alert is about; it is a control only when the route supplies that destination.',
+    offers: { pressable: 1, role: 1, textAction: 1 },
+    why: 'Each alert card opens its zone on the zone screen, for the berry the alert is about; it is a control only when the route supplies that destination. Try again shows only after a failed read (the reasoning service may have been asleep) and refetches the same query.',
   },
   {
     file: 'src/features/discover/components/zone-map-svg.tsx',
