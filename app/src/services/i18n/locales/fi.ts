@@ -467,6 +467,28 @@ export const fi: Record<TranslationKey, string> = {
   'discover.season.recorded.empty': 'Palvelu ei ole vielä tallentanut käyntejä.',
   'discover.season.recorded.loading': 'Kysytään vyöhykepalvelulta…',
   'discover.season.recorded.failed': 'Vyöhykepalvelu ei vastannut.',
+  'discover.analytics.title': 'Viimeiset {days} päivää',
+  'discover.analytics.metric.visits': 'Käynnit',
+  'discover.analytics.metric.stay': 'Aika alueilla',
+  'discover.analytics.metric.median': 'Käynnin mediaani',
+  'discover.analytics.metric.reports': 'Raportit',
+  'discover.analytics.topZones': 'Käydyimmät alueet',
+  'discover.analytics.zone.one': '{zone} · 1 käynti',
+  'discover.analytics.zone.many': '{zone} · {count} käyntiä',
+  'discover.analytics.bySpecies': 'Raporttisi marjoittain',
+  'discover.analytics.species.one': '{species} · 1 raportti · {rating}',
+  'discover.analytics.species.many': '{species} · {count} raporttia · {rating}',
+  'discover.analytics.empty': 'Ei käyntejä viimeisen {days} päivän aikana.',
+  'discover.analytics.loading': 'Luetaan viimeaikaista toimintaasi…',
+  'discover.analytics.failed': 'Viimeaikaista toimintaasi ei voitu lukea.',
+  'discover.zoneTrends.title': 'Viimeiset {days} päivää tällä alueella',
+  'discover.zoneTrends.metric.visitors': 'Poimijat',
+  'discover.zoneTrends.metric.rating': 'Keskiarvosana',
+  'discover.zoneTrends.failed': 'Alueen viimeaikaisia tietoja ei voitu lukea.',
+  'discover.zoneTrends.visitsHidden':
+    'Käynnit näytetään vasta, kun täällä on käynyt vähintään {min} poimijaa, jotta he pysyvät nimettöminä.',
+  'discover.zoneTrends.reportsHidden':
+    'Raportit näytetään vasta, kun vähintään {min} poimijaa on raportoinut täältä, jotta he pysyvät nimettöminä.',
   'discover.season.note':
     'Jonossa olevat raportit lähetetään, kun olet verkossa. Satotahti lasketaan vain punnituista raporteista.',
 

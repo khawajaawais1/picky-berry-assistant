@@ -6,6 +6,7 @@ import { AppText } from '@/components/atoms';
 import { StatusMessage } from '@/components/molecules';
 import { Screen } from '@/components/templates';
 import { useAppTheme } from '@/hooks/use-app-theme';
+import type { AnalyticsApi } from '@/services/analytics';
 import { formatShortDate, interpolate, useTranslation } from '@/services/i18n';
 import { YIELD_RATING_MAX } from '@/services/report-queue';
 import type { ReportsApi, ZoneReport } from '@/services/reports';
@@ -13,6 +14,7 @@ import type { ReportsApi, ZoneReport } from '@/services/reports';
 import type { Species } from '../domain/species';
 import { formatDecimal } from '../domain/season-insights';
 import { speciesLabelKey } from './species-copy';
+import { ZoneTrendsCard } from './zone-trends-card';
 
 export type ZoneReportsScreenProps = {
   /** The zone whose reports to list, as the zone screen handed it over. */
@@ -20,15 +22,26 @@ export type ZoneReportsScreenProps = {
   /** The berry the zone screen was reading; the list shows that layer's reports. */
   species?: Species;
   reportsApi?: Pick<ReportsApi, 'forZone'>;
+  /** The zone's privacy-suppressed trends; without it the trends card is not drawn. */
+  analyticsApi?: Pick<AnalyticsApi, 'forZone'>;
   onBack?: () => void;
 };
+
+/** The trends card's window, in Helsinki calendar days including today. */
+const TRENDS_DAYS = 30;
 
 /**
  * The screen frame 07's “See all” opens (ADR-044): the zone's recent reports from every picker,
  * read from `GET /zones/:id/reports`. Each row carries the berry, the day, the rating on the 1–5
  * scale, the harvest when one was weighed and whether the reporter is trusted — never who sent it.
  */
-export function ZoneReportsScreen({ zoneId, species, reportsApi, onBack }: ZoneReportsScreenProps) {
+export function ZoneReportsScreen({
+  zoneId,
+  species,
+  reportsApi,
+  analyticsApi,
+  onBack,
+}: ZoneReportsScreenProps) {
   const { t } = useTranslation();
   const query = useQuery({
     queryKey: ['zone-reports', zoneId, species],
@@ -37,6 +50,12 @@ export function ZoneReportsScreen({ zoneId, species, reportsApi, onBack }: ZoneR
     retry: false,
   });
   const page = query.data;
+  const trends = useQuery({
+    queryKey: ['zone-analytics', zoneId, TRENDS_DAYS],
+    queryFn: () => analyticsApi!.forZone(zoneId!, { days: TRENDS_DAYS }),
+    enabled: analyticsApi !== undefined && zoneId !== undefined,
+    retry: false,
+  });
 
   return (
     <Screen
@@ -50,6 +69,16 @@ export function ZoneReportsScreen({ zoneId, species, reportsApi, onBack }: ZoneR
       }
     >
       <View className="w-full gap-section">
+        {/* The trends are extra: while they load nothing is drawn, and a failure is one quiet
+            line, so the report list below is never held up or pushed aside by them. */}
+        {trends.data ? (
+          <ZoneTrendsCard analytics={trends.data} />
+        ) : trends.isError ? (
+          <StatusMessage testID="zone-trends-read-failed" tone="muted" variant="bodySmall">
+            {t('discover.zoneTrends.failed')}
+          </StatusMessage>
+        ) : null}
+
         {zoneId === undefined || reportsApi === undefined ? (
           <StatusMessage testID="zone-reports-unknown" tone="muted" variant="bodySmall">
             {t('discover.details.unknown')}

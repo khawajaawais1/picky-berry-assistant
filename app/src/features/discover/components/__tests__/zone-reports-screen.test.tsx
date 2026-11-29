@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 
 import { QueryProvider } from '@/services/query-client';
+import type { ZoneAnalytics } from '@/services/analytics';
 import type { ZoneReportPage } from '@/services/reports';
 
 import { ZoneReportsScreen } from '../zone-reports-screen';
@@ -31,7 +32,52 @@ const PAGE: ZoneReportPage = {
   ],
 };
 
+const TRENDS: ZoneAnalytics = {
+  zoneId: 'zone-a',
+  zoneName: 'Laajavuori 21',
+  window: { days: 30, from: '2026-10-31', to: '2026-11-29', timezone: 'Europe/Helsinki' },
+  asOf: '2026-11-29T03:00:00.000Z',
+  minUsers: 3,
+  visits: { suppressed: false, count: 12, visitors: 5, medianStayMin: 48 },
+  reports: { suppressed: true },
+  daily: [],
+};
+
 describe('ZoneReportsScreen', () => {
+  it('shows the zone’s 30-day trends above its reports', async () => {
+    const forZone = jest.fn().mockResolvedValue(TRENDS);
+
+    await render(
+      <ZoneReportsScreen
+        analyticsApi={{ forZone }}
+        reportsApi={{ forZone: async () => PAGE }}
+        zoneId="zone-a"
+      />,
+      { wrapper: QueryProvider },
+    );
+
+    expect(await screen.findByTestId('zone-trends')).toBeOnTheScreen();
+    expect(forZone).toHaveBeenCalledWith('zone-a', { days: 30 });
+    expect(screen.getByTestId('zone-trends-visits')).toHaveTextContent('12');
+    expect(screen.getByTestId('zone-trends-reports-hidden')).toBeOnTheScreen();
+    expect(await screen.findByText('Laajavuori 21 · reports')).toBeOnTheScreen();
+  });
+
+  it('keeps the report list when the trends cannot be read, and draws no card', async () => {
+    await render(
+      <ZoneReportsScreen
+        analyticsApi={{ forZone: jest.fn().mockRejectedValue(new Error('offline')) }}
+        reportsApi={{ forZone: async () => PAGE }}
+        zoneId="zone-a"
+      />,
+      { wrapper: QueryProvider },
+    );
+
+    expect(await screen.findByText('Laajavuori 21 · reports')).toBeOnTheScreen();
+    expect(await screen.findByTestId('zone-trends-read-failed')).toBeOnTheScreen();
+    expect(screen.queryByTestId('zone-trends')).toBeNull();
+  });
+
   it('lists the zone’s reports from the API, without naming who sent them', async () => {
     const forZone = jest.fn().mockResolvedValue(PAGE);
 
