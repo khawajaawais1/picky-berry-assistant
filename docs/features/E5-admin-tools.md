@@ -118,6 +118,7 @@ standard error envelope. Pagination is `page` (1-based) and `page_size` (default
 |---------------|---------|
 | `GET /admin/overview` | coverage, freshness, users/reports/visits/jobs counters, species, recent audit |
 | `GET /admin/operations/health` | server-side health checks with thresholds, owners, runbooks, per-species breakdowns and unavailable capabilities |
+| `GET /admin/operations/alerts?limit=` | recent operations-alert deliveries with check, transition, delivery outcome and HTTP error |
 | `GET /admin/map?species=` | every zone as a map spot (centroid, best score, report count), bounds, `truncated` above 10,000 |
 | `GET /admin/zones?q=&species=&sort=&page=&page_size=` | paged zone list with score/report summaries |
 | `GET /admin/zones/{id}` | zone facts, geometry, scores + explanations, species fit, reports, visits, jobs |
@@ -253,7 +254,7 @@ and reaping functions and their exact semantics are in
 |-------|--------|---------------|
 | `/sign-in` | Sign in | email + password, role check, API origin, error state |
 | `/` | Overview | coverage, freshness, volumes, queue, quick actions, recent audit |
-| `/operations` | Operations | server-side health checks with per-species detail, runbook/evidence links, unavailable capabilities and running jobs |
+| `/operations` | Operations | server-side health checks with per-species detail, runbook/evidence links, recent alert deliveries with transition and delivery outcome, unavailable capabilities and running jobs |
 | `/map` | Map | every spot on an OpenStreetMap basemap, coloured by best score, species filter, click-through to the zone |
 | `/zones` | Zones | search, species filter, sort, pagination |
 | `/zones/:id` | Zone detail | facts, geometry summary, scores + explanation, history chart, species fit, reports, visits, jobs |
@@ -341,7 +342,9 @@ hand-written types remain where the contract still says `additionalProperties: t
   Server tests cover the operations-health builder, thresholds and SQL availability path;
   `ops-alerts.service.spec.ts` covers the alert threshold, cooldown, escalation, recovery,
   Slack payload and failed-delivery audit, and the runner spec proves a webhook failure cannot
-  fail the queue run. Frontend tests cover the privileged-action/drawer primitives. Route smoke is manual against a
+  fail the queue run. Vitest covers the operations alert card (including empty and error states)
+  and the audit target filter for `operations`. Frontend tests cover the privileged-action/drawer
+  primitives. Route smoke is manual against a
   database, and empty states are part of the acceptance check. Last smoke (22 Nov 2026): the
   production build, served with the `vercel.json` headers, against the integration fixtures —
   every route in §7 rendered with data, a zone recompute landed in the audit log, there were no

@@ -24,6 +24,7 @@ import { AnalyticsQueryDto } from './dto/analytics-query.dto';
 import { AuditQueryDto } from './dto/audit-query.dto';
 import { JobsQueryDto } from './dto/jobs-query.dto';
 import { MapQueryDto } from './dto/map-query.dto';
+import { OperationsAlertsQueryDto } from './dto/operations-alerts-query.dto';
 import { RecomputeDto } from './dto/recompute.dto';
 import { ReportVerdictDto } from './dto/report-verdict.dto';
 import { RetryJobDto } from './dto/retry-job.dto';
@@ -35,6 +36,10 @@ import type { OperationsHealth } from './operations-health';
 import { ZonesQueryDto } from './dto/zones-query.dto';
 import { MlClientService } from '../ml/ml-client.service';
 import { MlHealth } from '../ml/ml.types';
+import {
+  OpsAlertsService,
+  type OperationsAlertsResponse,
+} from '../operations/ops-alerts.service';
 
 type AdminRequest = Request & { user: AuthUser; id?: string };
 
@@ -66,6 +71,7 @@ export class AdminController {
     private readonly admin: AdminService,
     private readonly adminMap: AdminMapService,
     private readonly ml: MlClientService,
+    private readonly opsAlerts: OpsAlertsService,
   ) {}
 
   @Get('overview')
@@ -78,6 +84,14 @@ export class AdminController {
   @Header('Cache-Control', 'no-store')
   operationsHealth(): Promise<OperationsHealth> {
     return this.admin.operationsHealth();
+  }
+
+  @Get('operations/alerts')
+  @Header('Cache-Control', 'no-store')
+  operationsAlerts(
+    @Query() query: OperationsAlertsQueryDto,
+  ): Promise<OperationsAlertsResponse> {
+    return this.opsAlerts.recent(query.limit);
   }
 
   @Get('ml/health')

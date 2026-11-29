@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/operations/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent operations-health alert deliveries
+         * @description Read-only view of the `ops.alert` and `ops.alert.recovery` audit rows. Each delivery records the check, transition, outcome and HTTP error; the webhook URL is never stored or returned.
+         */
+        get: operations["listAdminOperationsAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/map": {
         parameters: {
             query?: never;
@@ -350,6 +370,28 @@ export interface components {
             } | null;
             spots: components["schemas"]["AdminMapSpot"][];
         };
+        OperationsAlertEntry: {
+            id: number;
+            /** @enum {string} */
+            action: "ops.alert" | "ops.alert.recovery";
+            /** @enum {string} */
+            kind: "alert" | "recovery";
+            /** @enum {string} */
+            transition: "initial" | "escalation" | "recovery" | "update";
+            check_id: string;
+            label: string | null;
+            /** @enum {string} */
+            status: "ok" | "warn" | "fail";
+            /** @enum {string|null} */
+            previous_status: "ok" | "warn" | "fail" | null;
+            /** @enum {string} */
+            delivery: "delivered" | "failed";
+            response_status: number | null;
+            error: string | null;
+            request_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
         OperationsHealthCheck: {
             id: string;
             label: string;
@@ -646,6 +688,33 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listAdminOperationsAlerts: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first, limited to `limit` rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        alerts: components["schemas"]["OperationsAlertEntry"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Validation"];
         };
     };
     getAdminMap: {

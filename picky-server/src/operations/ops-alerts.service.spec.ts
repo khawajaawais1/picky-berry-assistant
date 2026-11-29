@@ -356,3 +356,152 @@ describe('OpsAlertsService', () => {
     });
   });
 });
+
+describe('OpsAlertsService recent deliveries', () => {
+  function recentHarness(rows: unknown[]): {
+    service: OpsAlertsService;
+    query: QueryMock;
+  } {
+    const query: QueryMock = jest.fn<
+      Promise<QueryResult>,
+      [string, unknown[]?]
+    >();
+    query.mockResolvedValue({ rows });
+    const logger = {
+      setContext: jest.fn(),
+      warn: jest.fn(),
+      error: jest.fn(),
+    };
+    const service = new OpsAlertsService(
+      config(),
+      { operationsHealth: jest.fn() } as unknown as OperationsHealthService,
+      { pool: { query } } as unknown as DbService,
+      logger as unknown as PinoLogger,
+    );
+    return { service, query };
+  }
+
+  it('reads only operations alert rows and maps their delivery evidence', async () => {
+    const { service, query } = recentHarness([
+      {
+        id: '17',
+        action: 'ops.alert',
+        target_id: 'coverage',
+        detail: {
+          kind: 'alert',
+          label: 'Score coverage',
+          status: 'warn',
+          previous_status: 'ok',
+          delivery: 'delivered',
+          response_status: 204,
+          error: null,
+          webhook_url: 'https://hooks.example.test/secret',
+        },
+        outcome: 'success',
+        request_id: 'run-17',
+        created_at: new Date('2026-11-29T11:55:00.000Z'),
+      },
+      {
+        id: '18',
+        action: 'ops.alert',
+        target_id: 'queue-age',
+        detail: {
+          kind: 'alert',
+          label: 'Queue age',
+          status: 'fail',
+          previous_status: 'warn',
+          delivery: 'failed',
+          response_status: 503,
+          error: 'upstream unavailable',
+        },
+        outcome: 'failure',
+        request_id: 'run-18',
+        created_at: new Date('2026-11-29T11:56:00.000Z'),
+      },
+      {
+        id: '19',
+        action: 'ops.alert.recovery',
+        target_id: 'freshness',
+        detail: {
+          kind: 'recovery',
+          label: 'Score freshness',
+          status: 'ok',
+          previous_status: 'fail',
+          delivery: 'delivered',
+          response_status: 204,
+          error: null,
+        },
+        outcome: 'success',
+        request_id: 'run-19',
+        created_at: new Date('2026-11-29T11:57:00.000Z'),
+      },
+    ]);
+
+    const result = await service.recent(10);
+
+    const sql = String(query.mock.calls[0][0]);
+    expect(sql).toContain("target_type = 'operations'");
+    expect(sql).toContain("action IN ('ops.alert', 'ops.alert.recovery')");
+    expect(sql).toContain('ORDER BY created_at DESC');
+    expect(query.mock.calls[0][1]).toEqual([10]);
+    expect(result.alerts).toEqual([
+      expect.objectContaining({
+        id: 17,
+        action: 'ops.alert',
+        kind: 'alert',
+        transition: 'initial',
+        check_id: 'coverage',
+        label: 'Score coverage',
+        status: 'warn',
+        previous_status: 'ok',
+        delivery: 'delivered',
+        response_status: 204,
+        error: null,
+        request_id: 'run-17',
+        created_at: '2026-11-29T11:55:00.000Z',
+      }),
+      expect.objectContaining({
+        id: 18,
+        transition: 'escalation',
+        delivery: 'failed',
+        response_status: 503,
+        error: 'upstream unavailable',
+      }),
+      expect.objectContaining({
+        id: 19,
+        kind: 'recovery',
+        transition: 'recovery',
+        status: 'ok',
+        previous_status: 'fail',
+      }),
+    ]);
+    expect(JSON.stringify(result)).not.toContain('hooks.example.test');
+  });
+
+  it('drops malformed rows instead of breaking the panel', async () => {
+    const { service } = recentHarness([
+      {
+        id: '20',
+        action: 'ops.alert',
+        target_id: 'coverage',
+        detail: { status: 'exploded', previous_status: 'ok' },
+        outcome: 'success',
+        request_id: null,
+        created_at: new Date('2026-11-29T11:58:00.000Z'),
+      },
+      {
+        id: '21',
+        action: 'ops.alert',
+        target_id: null,
+        detail: { status: 'warn', previous_status: 'ok' },
+        outcome: 'success',
+        request_id: null,
+        created_at: new Date('2026-11-29T11:58:00.000Z'),
+      },
+    ]);
+
+    const result = await service.recent(10);
+
+    expect(result.alerts).toEqual([]);
+  });
+});

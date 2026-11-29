@@ -63,6 +63,35 @@ paths:
                       }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/operations/alerts:
+    get:
+      operationId: listAdminOperationsAlerts
+      tags: [admin]
+      summary: Recent operations-health alert deliveries
+      description: >-
+        Read-only view of the `ops.alert` and `ops.alert.recovery` audit rows.
+        Each delivery records the check, transition, outcome and HTTP error; the
+        webhook URL is never stored or returned.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        '200':
+          description: Newest first, limited to `limit` rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [alerts]
+                properties:
+                  alerts:
+                    type: array
+                    items:
+                      { $ref: '#/components/schemas/OperationsAlertEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
   /admin/map:
     get:
       operationId: getAdminMap
@@ -655,6 +684,41 @@ components:
         spots:
           type: array
           items: { $ref: '#/components/schemas/AdminMapSpot' }
+    OperationsAlertEntry:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          action,
+          kind,
+          transition,
+          check_id,
+          label,
+          status,
+          previous_status,
+          delivery,
+          response_status,
+          error,
+          request_id,
+          created_at,
+        ]
+      properties:
+        id: { type: integer }
+        action: { type: string, enum: [ops.alert, ops.alert.recovery] }
+        kind: { type: string, enum: [alert, recovery] }
+        transition:
+          { type: string, enum: [initial, escalation, recovery, update] }
+        check_id: { type: string }
+        label: { type: string, nullable: true }
+        status: { type: string, enum: [ok, warn, fail] }
+        previous_status:
+          { type: string, enum: [ok, warn, fail], nullable: true }
+        delivery: { type: string, enum: [delivered, failed] }
+        response_status: { type: integer, nullable: true }
+        error: { type: string, nullable: true }
+        request_id: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
     OperationsHealthCheck:
       type: object
       required:

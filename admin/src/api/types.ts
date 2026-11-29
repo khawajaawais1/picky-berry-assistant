@@ -14,6 +14,9 @@ export type OperationsUnavailable =
   components['schemas']['OperationsHealthUnavailable'];
 export type OperationsHealth =
   paths['/admin/operations/health']['get']['responses'][200]['content']['application/json'];
+export type OperationsAlertEntry = components['schemas']['OperationsAlertEntry'];
+export type OperationsAlertsResponse =
+  paths['/admin/operations/alerts']['get']['responses'][200]['content']['application/json'];
 export type RevokeSessionsResponse =
   paths['/admin/users/{id}/revoke-sessions']['post']['responses'][200]['content']['application/json'];
 

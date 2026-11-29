@@ -12,7 +12,7 @@ API contract: [`../picky-server/docs/openapi/admin.yaml`](../picky-server/docs/o
 | Screen | Purpose |
 |--------|---------|
 | Overview | zone coverage, score freshness, report/visit volume, queue depth, recent audit |
-| Operations | server-side freshness, coverage, queue-age, lease/stuck and data-quality checks with runbook links, unavailable capabilities, and running jobs with heartbeat and lease state |
+| Operations | server-side freshness, coverage, queue-age, lease/stuck and data-quality checks with runbook links, recent alert deliveries with transition and delivery outcome, unavailable capabilities, and running jobs with heartbeat and lease state |
 | Analytics | daily reports/visits/signups, jobs finished, species coverage, score distribution |
 | Zones | search by name/H3/id, filter by species, sort, open a zone |
 | Zone detail | scores with confidence and ripeness, 30-day history, stored explanation, species fit, reports, visits, jobs |

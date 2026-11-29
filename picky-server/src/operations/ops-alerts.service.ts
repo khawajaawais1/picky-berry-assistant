@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { PinoLogger } from 'nestjs-pino';
+import type { QueryResultRow } from 'pg';
 import { DbService } from '../db/db.service';
 import type { OperationsHealthCheck } from '../admin/operations-health';
 import { OperationsHealthService } from './operations-health.service';
@@ -20,6 +21,44 @@ interface AlertStateRow {
   check_id: string;
   notified_status: string | null;
   notified_at: Date | null;
+}
+
+export type OperationsAlertAction = 'ops.alert' | 'ops.alert.recovery';
+export type OperationsAlertKind = 'alert' | 'recovery';
+export type OperationsAlertTransition =
+  | 'initial'
+  | 'escalation'
+  | 'recovery'
+  | 'update';
+
+export interface OperationsAlertEntry {
+  id: number;
+  action: OperationsAlertAction;
+  kind: OperationsAlertKind;
+  transition: OperationsAlertTransition;
+  check_id: string;
+  label: string | null;
+  status: 'ok' | 'warn' | 'fail';
+  previous_status: 'ok' | 'warn' | 'fail' | null;
+  delivery: 'delivered' | 'failed';
+  response_status: number | null;
+  error: string | null;
+  request_id: string | null;
+  created_at: string;
+}
+
+export interface OperationsAlertsResponse {
+  alerts: OperationsAlertEntry[];
+}
+
+interface AlertAuditRow extends QueryResultRow {
+  id: string | number;
+  action: string;
+  target_id: string | null;
+  detail: Record<string, unknown> | null;
+  outcome: string;
+  request_id: string | null;
+  created_at: Date | string;
 }
 
 interface DeliveryResult {
@@ -142,6 +181,29 @@ export class OpsAlertsService {
     return { enabled: true, sent, failed, skipped };
   }
 
+  /**
+   * The audit side of alerting, in the shape the operations panel renders. Only the
+   * explicit fields below are returned: the webhook URL and arbitrary audit detail never
+   * cross this boundary.
+   */
+  async recent(limit = 10): Promise<OperationsAlertsResponse> {
+    const result = await this.database.pool.query<AlertAuditRow>(
+      `SELECT id, action, target_id, detail, outcome, request_id, created_at
+       FROM audit_log
+       WHERE target_type = 'operations'
+         AND action IN ('ops.alert', 'ops.alert.recovery')
+       ORDER BY created_at DESC, id DESC
+       LIMIT $1`,
+      [limit],
+    );
+    const alerts: OperationsAlertEntry[] = [];
+    for (const row of result.rows) {
+      const mapped = mapAlertRow(row);
+      if (mapped) alerts.push(mapped);
+    }
+    return { alerts };
+  }
+
   private async deliver(
     url: string,
     format: AlertFormat,
@@ -252,6 +314,7 @@ export class OpsAlertsService {
   ): Promise<void> {
     const detail = {
       kind,
+      label: check.label,
       status: check.status,
       previous_status: previousStatus ?? 'ok',
       value: check.value,
@@ -303,6 +366,65 @@ export class OpsAlertsService {
       [check.id, check.status, check.value, notifiedStatus, notifiedAt],
     );
   }
+}
+
+function mapAlertRow(row: AlertAuditRow): OperationsAlertEntry | null {
+  if (!row.target_id) return null;
+  const detail = row.detail ?? {};
+  const status = asHealthStatus(detail.status);
+  const previousStatus = asHealthStatus(detail.previous_status);
+  const createdAt = new Date(row.created_at);
+  if (!status || Number.isNaN(createdAt.getTime())) return null;
+
+  const kind: OperationsAlertKind =
+    row.action === 'ops.alert.recovery' || detail.kind === 'recovery'
+      ? 'recovery'
+      : 'alert';
+  const transition: OperationsAlertTransition =
+    kind === 'recovery'
+      ? 'recovery'
+      : previousStatus === null || previousStatus === 'ok'
+        ? 'initial'
+        : severity(status) > severity(previousStatus)
+          ? 'escalation'
+          : 'update';
+
+  return {
+    id: Number(row.id),
+    action: kind === 'recovery' ? 'ops.alert.recovery' : 'ops.alert',
+    kind,
+    transition,
+    check_id: row.target_id,
+    label:
+      typeof detail.label === 'string' && detail.label.trim() !== ''
+        ? detail.label
+        : null,
+    status,
+    previous_status: previousStatus,
+    delivery:
+      detail.delivery === 'failed' || row.outcome === 'failure'
+        ? 'failed'
+        : 'delivered',
+    response_status: finiteNumber(detail.response_status),
+    error:
+      typeof detail.error === 'string' && detail.error.trim() !== ''
+        ? detail.error
+        : null,
+    request_id: row.request_id,
+    created_at: createdAt.toISOString(),
+  };
+}
+
+function asHealthStatus(value: unknown): 'ok' | 'warn' | 'fail' | null {
+  return value === 'ok' || value === 'warn' || value === 'fail' ? value : null;
+}
+
+function severity(status: 'ok' | 'warn' | 'fail'): number {
+  return status === 'fail' ? 2 : status === 'warn' ? 1 : 0;
+}
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 function operationsUrl(panelUrl: string): string {

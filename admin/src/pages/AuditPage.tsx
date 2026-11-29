@@ -29,6 +29,7 @@ const TARGET_TYPES = [
   { value: "zone", label: "Zones" },
   { value: "scores", label: "Scores" },
   { value: "job", label: "Jobs" },
+  { value: "operations", label: "Operations alerts" },
 ] as const;
 
 const AGE_FILTERS = [

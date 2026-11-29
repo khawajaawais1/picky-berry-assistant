@@ -130,6 +130,7 @@ describe('Admin API against PostGIS (integration)', () => {
     return [
       { method: 'get', path: '/api/v1/admin/overview', status: 200 },
       { method: 'get', path: '/api/v1/admin/operations/health', status: 200 },
+      { method: 'get', path: '/api/v1/admin/operations/alerts', status: 200 },
       { method: 'get', path: '/api/v1/admin/map', status: 200 },
       { method: 'get', path: '/api/v1/admin/zones', status: 200 },
       {
@@ -1299,6 +1300,117 @@ describe('Admin API against PostGIS (integration)', () => {
     );
     expect(row.rows).toHaveLength(1);
     expect(row.rows[0].reason).toBeNull();
+  });
+
+  it('lists recent operations alert deliveries and filters the audit log to them', async () => {
+    await database.pool.query(
+      `INSERT INTO audit_log
+         (actor_id, action, target_type, target_id, detail, request_id, outcome, created_at)
+       VALUES
+         (NULL, 'ops.alert', 'operations', 'coverage',
+          $1::jsonb, 'alert-run-1', 'success', now() - interval '3 minutes'),
+         (NULL, 'ops.alert', 'operations', 'queue-age',
+          $2::jsonb, 'alert-run-2', 'failure', now() - interval '2 minutes'),
+         (NULL, 'ops.alert.recovery', 'operations', 'coverage',
+          $3::jsonb, 'alert-run-3', 'success', now() - interval '1 minute'),
+         ($4, 'user.role', 'user', $5,
+          '{}'::jsonb, 'role-run', 'success', now())`,
+      [
+        JSON.stringify({
+          kind: 'alert',
+          label: 'Score coverage',
+          status: 'warn',
+          previous_status: 'ok',
+          delivery: 'delivered',
+          response_status: 204,
+          error: null,
+        }),
+        JSON.stringify({
+          kind: 'alert',
+          label: 'Queue age',
+          status: 'fail',
+          previous_status: 'warn',
+          delivery: 'failed',
+          response_status: 503,
+          error: 'upstream unavailable',
+          webhook_url: 'https://hooks.example.test/secret',
+        }),
+        JSON.stringify({
+          kind: 'recovery',
+          label: 'Score coverage',
+          status: 'ok',
+          previous_status: 'fail',
+          delivery: 'delivered',
+          response_status: 204,
+          error: null,
+        }),
+        fixtures.adminId,
+        fixtures.targetId,
+      ],
+    );
+
+    const alerts = await request(app.getHttpServer())
+      .get('/api/v1/admin/operations/alerts')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const body = alerts.body as {
+      alerts: Array<{
+        id: number;
+        transition: string;
+        check_id: string;
+        label: string | null;
+        status: string;
+        previous_status: string | null;
+        delivery: string;
+        response_status: number | null;
+        error: string | null;
+        created_at: string;
+      }>;
+    };
+    expect(body.alerts).toHaveLength(3);
+    expect(body.alerts[0]).toMatchObject({
+      transition: 'recovery',
+      check_id: 'coverage',
+      status: 'ok',
+      previous_status: 'fail',
+      delivery: 'delivered',
+    });
+    expect(body.alerts[1]).toMatchObject({
+      transition: 'escalation',
+      check_id: 'queue-age',
+      label: 'Queue age',
+      status: 'fail',
+      previous_status: 'warn',
+      delivery: 'failed',
+      response_status: 503,
+      error: 'upstream unavailable',
+    });
+    expect(body.alerts[2]).toMatchObject({
+      transition: 'initial',
+      check_id: 'coverage',
+      status: 'warn',
+      previous_status: 'ok',
+    });
+    expect(JSON.stringify(body)).not.toContain('hooks.example.test');
+
+    const filtered = await request(app.getHttpServer())
+      .get('/api/v1/admin/audit')
+      .query({ target_type: 'operations', page_size: 50 })
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const audit = filtered.body as {
+      total: number;
+      entries: Array<{ action: string; target_type: string }>;
+    };
+    expect(audit.total).toBe(3);
+    expect(audit.entries.map((entry) => entry.action).sort()).toEqual([
+      'ops.alert',
+      'ops.alert',
+      'ops.alert.recovery',
+    ]);
+    expect(
+      audit.entries.every((entry) => entry.target_type === 'operations'),
+    ).toBe(true);
   });
 
   it('surfaces failed and overdue work through the admin API', async () => {
