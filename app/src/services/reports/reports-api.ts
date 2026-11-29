@@ -101,7 +101,7 @@ function parseZoneReport(value: unknown): ZoneReport | null {
     id,
     species,
     rating,
-    amountKg: num(value.amount_kg),
+    amountKg: num(value.amount_kg) ?? num(value.amount_l),
     minutes: num(value.minutes),
     trust: value.trust === 'trusted' ? 'trusted' : 'unverified',
     recordedAt,
@@ -137,7 +137,7 @@ function parseOwnReport(value: unknown): OwnReport | null {
     zoneName: str(value.zone_name),
     species,
     rating,
-    amountKg: num(value.amount_kg),
+    amountKg: num(value.amount_kg) ?? num(value.amount_l),
     minutes: num(value.minutes),
     recordedAt,
   };

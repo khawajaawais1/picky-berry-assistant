@@ -133,7 +133,8 @@ describe('the reports API’s reads', () => {
     id: 'r1',
     species: 'bilberry',
     rating: 4,
-    amount_kg: 1.3,
+    amount_kg: null,
+    amount_l: 1.3,
     minutes: 52,
     trust: 'trusted',
     recorded_at: '2026-08-28T10:55:00.000Z',
@@ -149,7 +150,7 @@ describe('the reports API’s reads', () => {
         count_7d: 2,
         reports: [
           RAW_REPORT,
-          { ...RAW_REPORT, id: 'r2', trust: 'other', amount_kg: null },
+          { ...RAW_REPORT, id: 'r2', trust: 'other', amount_kg: null, amount_l: null },
           { id: 'x' },
         ],
       },
