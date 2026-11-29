@@ -35,6 +35,11 @@ export class InternalJobsController {
       { date, offset: 0 },
       `daily:${date}:0`,
     );
+    await this.jobs.enqueue(
+      'purge_personal_data',
+      {},
+      `purge:retention:${date}`,
+    );
     return this.runner.run();
   }
 
