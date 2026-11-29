@@ -1,4 +1,4 @@
-import { formatAverageRating, formatStay } from '../analytics-insights';
+import { dailyBars, formatAverageRating, formatStay } from '../analytics-insights';
 
 describe('formatStay', () => {
   it('writes minutes under an hour as minutes', () => {
@@ -18,6 +18,46 @@ describe('formatStay', () => {
 
   it('writes a dash when there is no figure', () => {
     expect(formatStay(null)).toBe('–');
+  });
+});
+
+describe('dailyBars', () => {
+  it('scales each day against the window’s busiest day', () => {
+    expect(dailyBars([0, 2, 4]).map((bar) => bar.height)).toEqual([0, 0.5, 1]);
+  });
+
+  it('keeps every day of a quiet window visible, at zero height', () => {
+    const bars = dailyBars([0, 0]);
+
+    expect(bars.map((bar) => bar.hidden)).toEqual([false, false]);
+    expect(bars.map((bar) => bar.height)).toEqual([0, 0]);
+  });
+
+  it('marks a privacy-hidden day hidden, with no height and no value', () => {
+    const bars = dailyBars([4, null, 2]);
+
+    expect(bars[1]).toEqual({ value: null, height: 0, hidden: true });
+    // A hidden day is not a zero: it may not lower the scale of the days it is drawn beside.
+    expect(bars[0]).toEqual({ value: 4, height: 1, hidden: false });
+    expect(bars[2]).toEqual({ value: 2, height: 0.5, hidden: false });
+  });
+
+  it('marks the whole window hidden when the API suppressed every day', () => {
+    expect(dailyBars([null, null])).toEqual([
+      { value: null, height: 0, hidden: true },
+      { value: null, height: 0, hidden: true },
+    ]);
+  });
+
+  it('draws a single day at full height, and an empty window as no bars', () => {
+    expect(dailyBars([3])).toEqual([{ value: 3, height: 1, hidden: false }]);
+    expect(dailyBars([])).toEqual([]);
+  });
+
+  it('never scales against a negative figure', () => {
+    // The API counts activity, so a negative day is a broken answer; it may not become a bar
+    // taller than the days that are real.
+    expect(dailyBars([-1, -2]).map((bar) => bar.height)).toEqual([0, 0]);
   });
 });
 
