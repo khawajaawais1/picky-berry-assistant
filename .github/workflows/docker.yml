@@ -1,0 +1,55 @@
+name: docker
+
+# Builds the Postgres 17 + PostGIS + h3 image and the ML image, and proves the Postgres image
+# starts with the extensions the migrations need (postgis, pgcrypto, h3, h3_postgis).
+# Build only: nothing is pushed.
+on:
+  pull_request:
+    paths: ["docker/**", ".github/workflows/docker.yml"]
+  push:
+    branches: [main]
+    paths: ["docker/**", ".github/workflows/docker.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build -t picky-postgres docker/postgres
+      - name: Start it and check the extensions
+        run: |
+          docker run -d --name pg -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=picky picky-postgres
+          for i in $(seq 1 30); do
+            docker exec pg pg_isready -U postgres -d picky && break
+            sleep 2
+          done
+          # The init script restarts the server once, so wait until it answers a real query.
+          for i in $(seq 1 30); do
+            docker exec pg psql -U postgres -d picky -tAc "select 1" >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec pg psql -U postgres -d picky -v ON_ERROR_STOP=1 -tAc \
+            "select string_agg(extname, ',' order by extname) from pg_extension where extname in ('postgis','pgcrypto','h3','h3_postgis')" \
+            | tee /tmp/extensions.txt
+          grep -qx "h3,h3_postgis,pgcrypto,postgis" /tmp/extensions.txt
+      - if: failure()
+        run: docker logs pg
+
+  ml:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build -f docker/ml/Dockerfile -t picky-ml .
