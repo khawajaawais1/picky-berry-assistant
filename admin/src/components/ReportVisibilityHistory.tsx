@@ -1,5 +1,10 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import type { AuditEntry, AuditResponse } from '../api/types';
+import {
+  isUnsupportedTargetFilter,
+  useAuditTargetFilter,
+} from '../lib/auditTargetFilter';
 import { formatDate, formatRelative } from '../lib/format';
 import { useApi } from '../lib/useApi';
 import { Badge, Card, ErrorState, Loading } from './ui';
@@ -129,20 +134,28 @@ export function ReportVisibilityEntry({ entry }: { entry: AuditEntry }) {
 
 /** Fetch and render one report's visibility audit trail, newest first. */
 export function ReportVisibilityHistory({ reportId }: { reportId: string }) {
-  // The deployed API predates the exact-target filter: it rejects `target_id`
-  // with a 422. Fetch the report visibility trail and filter by target here so
-  // the drawer works against both API versions.
+  // Ask for the exact target first. An API built before that filter answers
+  // 422 VALIDATION_ERROR; only then fetch the newest visibility entries and
+  // filter in the browser, saying so instead of claiming the report has none.
+  const { fallback, reportUnsupported } = useAuditTargetFilter();
   const params = new URLSearchParams({
     target_type: 'report',
     action: 'report.visibility',
     page: '1',
     page_size: '50',
   });
+  if (!fallback) params.set('target_id', reportId);
   const { data, error, loading, reload } = useApi<AuditResponse>(
     `/admin/audit?${params.toString()}`,
   );
-  const entries =
-    data?.entries.filter((entry) => entry.target_id === reportId) ?? [];
+
+  useEffect(() => {
+    reportUnsupported(error);
+  }, [error, reportUnsupported]);
+
+  const entries = fallback
+    ? (data?.entries.filter((entry) => entry.target_id === reportId) ?? [])
+    : (data?.entries ?? []);
 
   return (
     <Card
@@ -157,20 +170,33 @@ export function ReportVisibilityHistory({ reportId }: { reportId: string }) {
         </Link>
       }
     >
-      {error ? (
+      {error && !isUnsupportedTargetFilter(error) ? (
         <ErrorState error={error} onRetry={reload} />
       ) : loading && !data ? (
         <Loading label="Reading visibility history…" />
       ) : !data ? null : entries.length === 0 ? (
         <p className="muted small">
-          No visibility changes recorded for this report yet.
+          {fallback
+            ? 'No visibility changes for this report in the newest 50 visibility entries. This API cannot filter by target, so older changes may not appear here.'
+            : 'No visibility changes recorded for this report yet.'}
         </p>
       ) : (
-        <div className="visibility-history" aria-label="Report visibility history">
-          {entries.map((entry) => (
-            <ReportVisibilityEntry key={entry.id} entry={entry} />
-          ))}
-        </div>
+        <>
+          <div
+            className="visibility-history"
+            aria-label="Report visibility history"
+          >
+            {entries.map((entry) => (
+              <ReportVisibilityEntry key={entry.id} entry={entry} />
+            ))}
+          </div>
+          {fallback ? (
+            <p className="muted small">
+              This API cannot filter by target; showing the newest 50
+              visibility entries, so older changes may be missing.
+            </p>
+          ) : null}
+        </>
       )}
     </Card>
   );
