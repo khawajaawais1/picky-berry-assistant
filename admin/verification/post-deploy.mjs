@@ -3,6 +3,7 @@ import { assertBrowserSignIn } from './lib/browser.mjs';
 import {
   assertApiHealth,
   assertBuildApiOrigin,
+  assertBuildDeploymentId,
   assertBuildVersion,
   assertIgnoreCommandBuildsOnMissing,
   assertIgnoreCommandSkipsUnchanged,
@@ -92,7 +93,10 @@ async function main() {
       }
       const identity = assertBuildVersion(payload, expectedSha);
       const apiOrigin = assertBuildApiOrigin(payload, expectedApiOrigin);
-      return `${identity}; API ${apiOrigin}`;
+      const deploymentId = config.expectedDeploymentId
+        ? `; deployment ${assertBuildDeploymentId(payload, config.expectedDeploymentId)}`
+        : '';
+      return `${identity}; API ${apiOrigin}${deploymentId}`;
     }),
   );
 

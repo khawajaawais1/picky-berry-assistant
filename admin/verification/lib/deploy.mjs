@@ -54,6 +54,7 @@ export function resolveDeployConfig(env = process.env, { cwd = DEFAULT_ADMIN_DIR
       'API_HEALTH_URL',
     ),
     bypassSecret: env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim() || null,
+    expectedDeploymentId: env.EXPECTED_DEPLOYMENT_ID?.trim() || null,
     cwd,
   };
 }
@@ -142,6 +143,23 @@ export function assertBuildVersion(payload, expectedSha) {
     throw new Error(`The deployed commit ${actual} does not match expected ${expectedSha}.`);
   }
   return `${actual} (${version})`;
+}
+
+export function assertBuildDeploymentId(payload, expectedId) {
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('The deployed version endpoint did not return a JSON object.');
+  }
+  if (!expectedId) {
+    throw new Error('EXPECTED_DEPLOYMENT_ID is required for the deployment identity check.');
+  }
+  const actual = typeof payload.deployment_id === 'string' ? payload.deployment_id.trim() : '';
+  if (!actual) {
+    throw new Error('The deployed version endpoint has no deployment_id.');
+  }
+  if (actual !== expectedId) {
+    throw new Error(`The deployed deployment ID ${actual} does not match expected ${expectedId}.`);
+  }
+  return actual;
 }
 
 export function assertBuildApiOrigin(payload, expectedOrigin) {

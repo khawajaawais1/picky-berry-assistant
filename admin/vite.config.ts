@@ -60,7 +60,16 @@ function resolveBuildSha(env: Record<string, string>): string {
   }
 }
 
-function buildVersionPlugin(buildSha: string, version: string, apiBaseUrl: string): Plugin {
+function resolveDeploymentId(env: Record<string, string>): string {
+  return env.VERCEL_DEPLOYMENT_ID?.trim() || process.env.VERCEL_DEPLOYMENT_ID?.trim() || '';
+}
+
+function buildVersionPlugin(
+  buildSha: string,
+  version: string,
+  apiBaseUrl: string,
+  deploymentId: string,
+): Plugin {
   return {
     name: 'picky-build-version',
     generateBundle() {
@@ -68,7 +77,12 @@ function buildVersionPlugin(buildSha: string, version: string, apiBaseUrl: strin
         type: 'asset',
         fileName: 'version.json',
         source: `${JSON.stringify(
-          { build_sha: buildSha, version, api_base_url: apiBaseUrl },
+          {
+            build_sha: buildSha,
+            version,
+            api_base_url: apiBaseUrl,
+            ...(deploymentId ? { deployment_id: deploymentId } : {}),
+          },
           null,
           2,
         )}\n`,
@@ -83,11 +97,15 @@ export default defineConfig(({ mode }) => {
   assertDeployableApiBase(env);
   const buildSha = resolveBuildSha(env);
   const apiBaseUrl = resolveApiBase(env);
+  const deploymentId = resolveDeploymentId(env);
   const packageVersion = JSON.parse(
     readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
   ).version as string;
   return {
-    plugins: [react(), buildVersionPlugin(buildSha, packageVersion, apiBaseUrl)],
+    plugins: [
+      react(),
+      buildVersionPlugin(buildSha, packageVersion, apiBaseUrl, deploymentId),
+    ],
     define: {
       __ADMIN_BUILD_SHA__: JSON.stringify(buildSha),
       __ADMIN_API_BASE__: JSON.stringify(apiBaseUrl),

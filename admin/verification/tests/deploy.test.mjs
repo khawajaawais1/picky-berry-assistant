@@ -10,6 +10,7 @@ import { cspViolations } from '../lib/browser.mjs';
 import {
   assertApiHealth,
   assertBuildApiOrigin,
+  assertBuildDeploymentId,
   assertBuildVersion,
   assertIgnoreCommandBuildsOnMissing,
   assertIgnoreCommandSkipsUnchanged,
@@ -198,6 +199,24 @@ test('the built admin API origin must match the expected API origin', () => {
   );
 });
 
+test('the built deployment ID must match the deployment that triggered the check', () => {
+  const payload = {
+    build_sha: 'a'.repeat(40),
+    version: '0.1.0',
+    api_base_url: 'https://api.example.com/api/v1',
+    deployment_id: 'dpl_123',
+  };
+  assert.equal(assertBuildDeploymentId(payload, 'dpl_123'), 'dpl_123');
+  assert.throws(
+    () => assertBuildDeploymentId(payload, 'dpl_other'),
+    /does not match/,
+  );
+  assert.throws(
+    () => assertBuildDeploymentId({ ...payload, deployment_id: undefined }, 'dpl_123'),
+    /deployment_id/,
+  );
+});
+
 test('the expected build SHA comes from the smoke environment or GitHub', () => {
   const sha = 'a'.repeat(40);
   assert.equal(expectedBuildSha({ EXPECTED_BUILD_SHA: sha }), sha);
@@ -248,6 +267,22 @@ test('sign-in HTML and API health require the deployed contracts', () => {
   );
   assert.doesNotThrow(() => assertApiHealth(200, { status: 'ok', db: 'ok' }));
   assert.throws(() => assertApiHealth(200, { status: 'ok', db: 'down' }), /database health/);
+});
+
+test('the post-deploy workflow is driven by Vercel deployment metadata', () => {
+  const workflow = readFileSync(
+    path.join(DEFAULT_ADMIN_DIR, '..', '.github', 'workflows', 'admin-post-deploy.yml'),
+    'utf8',
+  );
+  assert.match(workflow, /repository_dispatch:/);
+  assert.match(workflow, /vercel\.deployment\.ready/);
+  assert.match(workflow, /client_payload\.url/);
+  assert.match(workflow, /client_payload\.git\.sha/);
+  assert.match(workflow, /client_payload\.id/);
+  assert.match(workflow, /vercel\/repository-dispatch\/actions\/status@v1/);
+  assert.match(workflow, /EXPECTED_DEPLOYMENT_ID/);
+  assert.doesNotMatch(workflow, /workflow_dispatch/);
+  assert.doesNotMatch(workflow, /inputs\.admin_url/);
 });
 
 test('the checked-in vercel.json still has an ignore command', () => {

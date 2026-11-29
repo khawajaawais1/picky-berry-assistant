@@ -77,8 +77,9 @@ by `GET /health`. The environment is derived from the resolved API origin, not a
 loopback/private hosts are **Local**, staging/preview hosts are **Staging**, and any other deployed
 host is **Production**. The build SHA comes from `VITE_BUILD_SHA`, then the Vercel/GitHub commit
 SHA, then local git HEAD, injected by `vite.config.ts`. Vercel supplies its commit SHA automatically.
-The same build emits `version.json` with `build_sha`, `version` and `api_base_url`; the API base is
-the exact `__ADMIN_API_BASE__` value the client uses, not a separately maintained copy.
+The same build emits `version.json` with `build_sha`, `version`, `api_base_url` and, when Vercel
+exposes system environment variables, `deployment_id`. The API base is the exact `__ADMIN_API_BASE__`
+value the client uses, not a separately maintained copy.
 
 Privileged mutations (report hide, role change, session revoke, job retry, analytics refresh,
 score recompute and mutating Feature lab requests) require typing `production` when the target is
@@ -134,9 +135,10 @@ One-time setup in the Vercel dashboard (needs someone who can install the Vercel
    no path) to `CORS_ORIGINS` on the API and restart it. The API allows only listed origins and
    rejects a wildcard.
 
-Vercel deploys as soon as the merge lands; it does not wait for GitHub Actions. Branch
-protection on `main` (required `admin` / `server` checks) is what keeps a failing change from
-reaching production.
+Vercel starts the production build as soon as the merge lands; it does not wait for the branch's
+GitHub Actions checks. Branch protection on `main` (required `admin` / `server` checks) keeps a
+failing change out of `main`, and the post-deploy Deployment Check below holds the build from
+the production domain until its smoke passes.
 
 To deploy by hand from `admin/`: `npx vercel --prod`.
 
@@ -148,12 +150,37 @@ lacks the endpoint (deploy the matching `picky-server`).
 
 ### Post-deploy smoke
 
-Run this after a Vercel deployment:
+The check runs automatically for production deployments. When the admin project is connected
+through Vercel for GitHub, Vercel emits `vercel.deployment.ready`; the
+[`admin-post-deploy.yml`](../.github/workflows/admin-post-deploy.yml) workflow reads that
+payload's own deployment URL, Git SHA and deployment ID. It does not accept URL or SHA inputs and
+does not checkout the workflow's default-branch SHA. The workflow reports the commit status
+`Vercel - picky-admin: post-deploy smoke`, which must be selected in the Vercel project's
+Deployment Checks before it can hold a production promotion.
+
+One-time setup in the Vercel project:
+
+1. Enable **Settings → Environment Variables → Enable access to System Environment Variables**.
+   Without `VERCEL_DEPLOYMENT_ID` the deployed version metadata cannot prove which deployment it
+   came from, and the check fails closed.
+2. Add the repository variable `VERCEL_ADMIN_PROJECT_ID` with the admin project's `prj_…` ID. The
+   workflow ignores production events from other Vercel projects in this repository.
+3. Optionally set the repository variable `ADMIN_API_HEALTH_URL`; otherwise the smoke uses the
+   production API health endpoint already documented in `deploy.mjs`.
+4. In **Settings → Build and Deployment → Deployment Checks**, add a GitHub check named
+   `Vercel - picky-admin: post-deploy smoke`. Keep automatic production aliasing enabled. Until
+   that check is selected, the workflow result is visible but does not block promotion.
+5. Merge the workflow to the default branch. GitHub only runs `repository_dispatch` workflows from
+   the default branch.
+
+The workflow runs for production deployments only; preview deployments are not gated. For local
+debugging, run the same command with explicit values:
 
 ```bash
 ADMIN_URL=https://<deployed-console> \
 API_HEALTH_URL=https://picky-berry-assistant.vercel.app/api/v1/health \
 EXPECTED_BUILD_SHA=$(git rev-parse HEAD) \
+EXPECTED_DEPLOYMENT_ID=<dpl_...> \
 VERCEL_AUTOMATION_BYPASS_SECRET=<bypass-secret> \
 npm run verify:deploy
 ```
@@ -161,22 +188,17 @@ npm run verify:deploy
 The bypass secret is only needed when Vercel Deployment Protection is enabled. Without it, the
 sign-in page redirects to Vercel SSO and the check reports that protection is active. The check
 verifies that `/sign-in` serves the built console, that `/version.json` reports the expected
-commit and an `api_base_url` whose origin matches `API_HEALTH_URL`, that every
+commit, deployment ID and an `api_base_url` whose origin matches `API_HEALTH_URL`, that every
 script/stylesheet/image referenced by the sign-in page returns its expected content type, and
-that the CSP and security headers from `vercel.json` are present. It then loads
-the real sign-in form in Chromium, fails on CSP console violations, and proves an API health
-request from the admin origin passes CORS. Install the browser once locally with
-`npx playwright install chromium`.
+that the CSP and security headers from `vercel.json` are present. It then loads the real sign-in
+form in Chromium, fails on CSP console violations, and proves an API health request from the admin
+origin passes CORS. Install the browser once locally with `npx playwright install chromium`.
 
 The check also executes the actual Vercel `ignoreCommand` with a missing previous SHA and expects
 exit `1` (build), then with an unchanged tree and expects exit `0` (skip). The same regression test
 builds a temporary depth-1 clone, as Vercel does, and covers an unset previous SHA and a root
 commit; it runs in `npm run verify:test`, so reverting to the raw `git diff` fails CI instead of
 failing a production deployment.
-
-The `admin-post-deploy.yml` workflow runs the same command manually: **Actions → admin
-post-deploy smoke → Run workflow**. It is manual because Vercel does not create a GitHub
-deployment event for this project.
 
 ### Other static hosts
 
