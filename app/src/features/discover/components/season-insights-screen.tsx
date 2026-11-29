@@ -224,11 +224,23 @@ function SeasonFigures({ season }: { season: Season }) {
         <View className="w-full flex-row gap-gap">
           <SeasonMetric
             label={t('discover.season.metric.harvested')}
-            value={season.harvestedL > 0 ? `${formatDecimal(season.harvestedL, locale)} L` : `${formatDecimal(season.harvestedKg, locale)} kg`}
+            value={
+              season.harvestedL > 0
+                ? `${formatDecimal(season.harvestedL, locale)} L`
+                : `${formatDecimal(season.harvestedKg, locale)} kg`
+            }
           />
           <SeasonMetric
             label={t('discover.season.metric.rate')}
-            value={season.harvestedL > 0 ? (season.lPerHour === null ? '–' : formatDecimal(season.lPerHour, locale)) : (season.kgPerHour === null ? '–' : formatDecimal(season.kgPerHour, locale))}
+            value={
+              season.harvestedL > 0
+                ? season.lPerHour === null
+                  ? '–'
+                  : formatDecimal(season.lPerHour, locale)
+                : season.kgPerHour === null
+                  ? '–'
+                  : formatDecimal(season.kgPerHour, locale)
+            }
           />
         </View>
 
