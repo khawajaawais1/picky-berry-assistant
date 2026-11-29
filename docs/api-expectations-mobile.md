@@ -58,10 +58,9 @@ Mobile sends (`ReportsApi.send`):
 }
 ```
 Mobile expects: 2xx → recorded (even if body unreadable); 409/422 → refused; else retry.
-**Missing on backend:** presigned upload URL for photos, YOLO photo analysis trigger, trust
-weighting (`T = (agree+1)/(agree+disagree+2)`), fraud checks (visit-backed reports once per
-zone/day, >10 reports/day flagged, >50 km from last visit flagged). Feedback without a visit
-gets half weight.
+**Implemented:** the trust-update path and fraud flags (one visit-backed report per zone/day,
+>10 reports/day, >50 km from the last visit); feedback without a visit gets half weight.
+**Still missing:** the presigned upload URL for photos and the YOLO photo analysis trigger.
 
 ### 2.2 Media / photos (feature 6.4)
 - `POST /media/presigned-url` (or similar) → `{ upload_url, object_key }` so the app uploads
@@ -70,14 +69,16 @@ gets half weight.
   from bytes, EXIF (incl. GPS) stripped, server-generated storage names.
 
 ### 2.3 Trust (feature 6.5)
-- `user_trust` table, trust recomputation job, moderation endpoints (admin). App reads trust only
-  indirectly via `trust: 'trusted'|'unverified'` on zone reports.
+- Implemented: `user_trust`, trust updates from report processing, fraud flags and consensus
+  weighting. App reads trust indirectly via `trust: 'trusted'|'unverified'` on zone reports.
+- Still pending: admin report verdicts and the trust-rule editor (E5 phase 8).
 
 ### 2.4 Yield prediction (feature 6.6)
-- `prediction` module: phenology baseline → XGBoost, daily 07:00 job writing `zone_scores` /
-  `zone_scores_current` with `score, confidence, ripeness, explanation, computed_at`.
-- `explanation` must carry `inputs`, `reasons[]` (≥2 reason codes), `model_version`.
-- Ripeness thresholds (GDD) per species still an open decision (Asmer).
+- Implemented: the nightly score pass (03:00 UTC) calls the ML service and writes
+  `zone_model_scores`, `zone_scores_current` and `zone_scores` with `score, confidence,
+  ripeness, explanation, computed_at`.
+- `explanation` carries `inputs`, `reasons[]` (≥2 reason codes), `model_version`.
+- Ripeness thresholds (GDD) per species and live/staging ML validation remain open.
 
 ### 2.5 Alerts (feature 6.7)
 - `GET /alerts?lat=&lng=&limit=` → list of alerts with reason codes, already localized.
@@ -101,8 +102,10 @@ Already implemented: `GET/PATCH /me`, `PATCH /me/privacy`, `POST /me/devices`, `
 - `PATCH /me/privacy` body `{ privacy_level }` → `{ privacy_level }`.
 - `POST /me/export` → JSON document with sections `profile, consents, devices, visits, reports`.
 - `DELETE /me` body `{ password }` → 204.
-- **Still pending:** retention enforcement (12 months), backup/erasure path, account row carrying
-  locale + consent timestamps (ADR-054).
+- **Retention:** the daily `purge_personal_data` job removes visits, reports and photo metadata
+  older than 12 months; deployment and backup expiry remain operational checks.
+- **Still pending:** the backup/erasure path, and the account row carrying locale + consent
+  timestamps (ADR-054).
 
 ### 2.8 Offline / sync (feature 6.9)
 - Mobile has durable outbox (SQLite/Drizzle + AsyncStorage fallback) for reports and visits.
