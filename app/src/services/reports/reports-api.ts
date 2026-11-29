@@ -86,13 +86,6 @@ const str = (value: unknown): string | null => (typeof value === 'string' ? valu
 const num = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
 
-function parseAmount(value: Record<string, unknown>): ReportAmount | null {
-  const litres = num(value.amount_l);
-  if (litres !== null) return { value: litres, unit: 'L' };
-  const kilograms = num(value.amount_kg);
-  return kilograms === null ? null : { value: kilograms, unit: 'kg' };
-}
-
 /** The picker's typed harvest ("1,3", "1.3 kg") as kilograms, or nothing when it is not one. */
 export function parseKilograms(text: string): number | null {
   const match = /^\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:kg)?\s*$/i.exec(text);
@@ -132,6 +125,13 @@ export function parseZoneReportPage(body: unknown): ZoneReportPage | null {
     countThisWeek: num(body.count_7d) ?? 0,
     reports: body.reports.map(parseZoneReport).filter((r): r is ZoneReport => r !== null),
   };
+}
+
+function parseAmount(value: Record<string, unknown>): ReportAmount | null {
+  const litres = num(value.amount_l);
+  if (litres !== null) return { value: litres, unit: 'L' };
+  const kilograms = num(value.amount_kg);
+  return kilograms === null ? null : { value: kilograms, unit: 'kg' };
 }
 
 function parseOwnReport(value: unknown): OwnReport | null {
