@@ -139,7 +139,7 @@ describe('AnalyticsService.zone small-group protection', () => {
     ]);
   });
 
-  it.skip('does not let a hidden species be recovered by subtracting from the totals', async () => {
+  it('does not let a hidden species be recovered by subtracting from the totals', async () => {
     const service = buildService({
       ...emptyFixture,
       reporters: 4,
@@ -178,7 +178,7 @@ describe('AnalyticsService.zone small-group protection', () => {
     expect(body.reports.avg_rating).toBe(4);
   });
 
-  it.skip('keeps the totals unchanged when every species reaches the threshold', async () => {
+  it('keeps the totals unchanged when every species reaches the threshold', async () => {
     const service = buildService({
       ...emptyFixture,
       reporters: 4,
