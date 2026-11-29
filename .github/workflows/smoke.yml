@@ -1,0 +1,34 @@
+name: smoke
+
+# Manual check of a deployed API: health, login, zones and personal analytics.
+# Needs the repository secrets SMOKE_BASE_URL (ending in /api/v1), SMOKE_EMAIL and
+# SMOKE_PASSWORD, for a dedicated non-admin test account.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: picky-server
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: picky-server/package-lock.json
+      - run: npm ci
+      - run: npm run smoke
+        env:
+          SMOKE_BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
