@@ -69,20 +69,29 @@ export function createMediaApi({ baseUrl, tokens, fetchImpl }: MediaApiOptions):
       const token = await tokens.accessToken();
       if (token === null) return { ok: false, error: { kind: 'unauthenticated' } };
 
+      const url = `${root}/media/analyze?submission_id=${encodeURIComponent(input.submissionId)}`;
+      const post = (bearer: string) =>
+        fetcher(url, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${bearer}`,
+            // The same key on a retry, so the server answers with the saved analysis.
+            'Idempotency-Key': input.photoId,
+            Accept: 'application/json',
+          },
+          body: input.form,
+        });
+
       let response: { ok: boolean; status: number; json: () => Promise<unknown> };
       try {
-        response = await fetcher(
-          `${root}/media/analyze?submission_id=${encodeURIComponent(input.submissionId)}`,
-          {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Idempotency-Key': input.photoId,
-              Accept: 'application/json',
-            },
-            body: input.form,
-          },
-        );
+        response = await post(token);
+        // As the API client does: one refresh and one retry after a 401, never a loop.
+        if (response.status === 401) {
+          const renewed = await tokens.refresh();
+          if (renewed === null) return { ok: false, error: { kind: 'unauthenticated' } };
+          response = await post(renewed);
+          if (response.status === 401) return { ok: false, error: { kind: 'unauthenticated' } };
+        }
       } catch {
         return { ok: false, error: { kind: 'network' } };
       }

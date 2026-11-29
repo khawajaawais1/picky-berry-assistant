@@ -155,4 +155,70 @@ describe('createMediaApi', () => {
     if (!result.ok) expect(result.error.kind).toBe('unauthenticated');
     expect(fetchImpl).not.toHaveBeenCalled();
   });
+
+  const IDS = {
+    photoId: '00000000-0000-4000-8000-000000000001',
+    submissionId: '00000000-0000-4000-8000-000000000002',
+  };
+  const ANALYSIS = {
+    photo_id: IDS.photoId,
+    submission_id: IDS.submissionId,
+    counts: { bilberry: 3 },
+    total: 3,
+    model_version: 'v1',
+  };
+  const unauthorized = { ok: false, status: 401, json: async () => ({}) };
+
+  it('refreshes the session once after a 401 and retries with the new token', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(unauthorized)
+      .mockResolvedValueOnce(okResponse(ANALYSIS));
+    const refresh = jest.fn(async () => 'fresh');
+    const api = createMediaApi({
+      baseUrl: 'http://api.test',
+      tokens: { accessToken: async () => 'stale', refresh },
+      fetchImpl,
+    });
+
+    const result = await api.analyze({ ...IDS, form: new FormData() });
+
+    expect(result.ok).toBe(true);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const [, retry] = fetchImpl.mock.calls[1] as [string, { headers: Record<string, string> }];
+    expect(retry.headers.Authorization).toBe('Bearer fresh');
+    // The retry is the same upload: same idempotency key, so the server cannot count it twice.
+    expect(retry.headers['Idempotency-Key']).toBe(IDS.photoId);
+  });
+
+  it('is unauthenticated when the refresh cannot renew the session', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(unauthorized);
+    const api = createMediaApi({
+      baseUrl: 'http://api.test',
+      tokens: { accessToken: async () => 'stale', refresh: async () => null },
+      fetchImpl,
+    });
+
+    const result = await api.analyze({ ...IDS, form: new FormData() });
+
+    expect(result).toEqual({ ok: false, error: { kind: 'unauthenticated' } });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('is unauthenticated when the retry is refused too, without a second refresh', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(unauthorized);
+    const refresh = jest.fn(async () => 'fresh');
+    const api = createMediaApi({
+      baseUrl: 'http://api.test',
+      tokens: { accessToken: async () => 'stale', refresh },
+      fetchImpl,
+    });
+
+    const result = await api.analyze({ ...IDS, form: new FormData() });
+
+    expect(result).toEqual({ ok: false, error: { kind: 'unauthenticated' } });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
 });
