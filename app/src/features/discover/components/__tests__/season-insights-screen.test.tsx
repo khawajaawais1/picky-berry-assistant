@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import type { VisitPage } from '@/features/visits';
+import type { MyAnalytics } from '@/services/analytics';
 import { QueryProvider } from '@/services/query-client';
 import { enqueueReport } from '@/services/report-queue';
 
@@ -10,11 +11,53 @@ import { SeasonInsightsScreen } from '../season-insights-screen';
 
 const reportsApi = { season: async () => SEASON, mine: async () => OWN_REPORTS };
 
+const MY_ANALYTICS: MyAnalytics = {
+  window: { days: 30, from: '2026-10-31', to: '2026-11-29', timezone: 'Europe/Helsinki' },
+  visits: { count: 2, totalStayMin: 90, medianStayMin: 45, longestStayMin: 60 },
+  zonesVisited: { count: 1, top: [] },
+  reports: { count: 1, bySpecies: [] },
+  daily: [],
+};
+
 beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
 describe('SeasonInsightsScreen', () => {
+  it('shows the last 30 days’ activity from the analytics API', async () => {
+    const mine = jest.fn().mockResolvedValue(MY_ANALYTICS);
+
+    await render(<SeasonInsightsScreen analyticsApi={{ mine }} reportsApi={reportsApi} />, {
+      wrapper: QueryProvider,
+    });
+
+    const card = within(await screen.findByTestId('my-analytics'));
+    expect(card.getByText('Last 30 days')).toBeOnTheScreen();
+    expect(card.getByTestId('my-analytics-stay')).toHaveTextContent('1 h 30 min');
+    expect(mine).toHaveBeenCalledWith({ days: 30 });
+  });
+
+  it('says when the recent activity could not be read, and still shows the season', async () => {
+    const mine = jest.fn().mockRejectedValue(new Error('offline'));
+
+    await render(<SeasonInsightsScreen analyticsApi={{ mine }} reportsApi={reportsApi} />, {
+      wrapper: QueryProvider,
+    });
+
+    expect(await screen.findByTestId('my-analytics-status')).toHaveTextContent(
+      'Your recent activity could not be read.',
+    );
+    expect(await screen.findByTestId('season-summary')).toBeOnTheScreen();
+  });
+
+  it('draws no analytics card when the build has no analytics API', async () => {
+    await render(<SeasonInsightsScreen reportsApi={reportsApi} />, { wrapper: QueryProvider });
+
+    await screen.findByTestId('season-summary');
+    expect(screen.queryByTestId('my-analytics')).toBeNull();
+    expect(screen.queryByTestId('my-analytics-status')).toBeNull();
+  });
+
   it('prints the season’s figures and chart from the API', async () => {
     await render(<SeasonInsightsScreen reportsApi={reportsApi} />, { wrapper: QueryProvider });
 

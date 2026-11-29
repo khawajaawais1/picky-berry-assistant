@@ -143,7 +143,9 @@ export function DiscoverScreen({
       : status === 'error'
         ? t('discover.map.unavailable')
         : matches.length === 0 && !filtering
-          ? t('discover.map.empty')
+          ? interpolate(t('discover.map.empty'), {
+              place: t(demo ? 'discover.map.place' : 'discover.map.place.live'),
+            })
           : null;
 
   if (view === 'map') {

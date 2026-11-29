@@ -17,6 +17,7 @@ import {
   useTranslation,
   type Translation,
 } from '@/services/i18n';
+import type { AnalyticsApi } from '@/services/analytics';
 import type { ReportsApi, Season } from '@/services/reports';
 
 import {
@@ -34,6 +35,7 @@ import {
   type VisitHistoryEntry,
   type VisitHistoryPeriod,
 } from '../domain/season-insights';
+import { MyAnalyticsCard } from './my-analytics-card';
 import { speciesLabelKey } from './species-copy';
 
 export type SeasonInsightsScreenProps = {
@@ -42,7 +44,12 @@ export type SeasonInsightsScreenProps = {
   visitsApi?: Pick<VisitsApi, 'list'>;
   /** The picker's reports and season figures; without it only this phone's queue is shown. */
   reportsApi?: Pick<ReportsApi, 'mine' | 'season'>;
+  /** The picker's rolling activity (`GET /me/analytics`); without it the card is not drawn. */
+  analyticsApi?: Pick<AnalyticsApi, 'mine'>;
 };
+
+/** The analytics card's window, in Helsinki calendar days including today. */
+const ANALYTICS_DAYS = 30;
 
 /** The chart draws the season's latest harvests, this many at most. */
 const CHART_BARS = 7;
@@ -56,7 +63,12 @@ const CHART_BARS = 7;
  * everything, and the lines under its heading say how many rows each period holds and leaves out.
  * The screen opens on “All visits”, because screen 10 saves a report and lands here.
  */
-export function SeasonInsightsScreen({ onBack, visitsApi, reportsApi }: SeasonInsightsScreenProps) {
+export function SeasonInsightsScreen({
+  onBack,
+  visitsApi,
+  reportsApi,
+  analyticsApi,
+}: SeasonInsightsScreenProps) {
   const { locale, t } = useTranslation();
   const { error, reports } = useReportQueue();
   const [period, setPeriod] = useState<VisitHistoryPeriod>('all');
@@ -64,6 +76,12 @@ export function SeasonInsightsScreen({ onBack, visitsApi, reportsApi }: SeasonIn
     queryKey: ['me', 'season'],
     queryFn: () => reportsApi!.season(),
     enabled: reportsApi !== undefined,
+    retry: false,
+  });
+  const analytics = useQuery({
+    queryKey: ['me', 'analytics', ANALYTICS_DAYS],
+    queryFn: () => analyticsApi!.mine({ days: ANALYTICS_DAYS }),
+    enabled: analyticsApi !== undefined,
     retry: false,
   });
   const synced = useQuery({
@@ -113,6 +131,18 @@ export function SeasonInsightsScreen({ onBack, visitsApi, reportsApi }: SeasonIn
             {t(
               season.isError ? 'discover.season.figures.failed' : 'discover.season.figures.loading',
             )}
+          </StatusMessage>
+        ) : null}
+
+        {analytics.data ? (
+          <MyAnalyticsCard analytics={analytics.data} />
+        ) : analyticsApi ? (
+          <StatusMessage
+            testID="my-analytics-status"
+            tone={analytics.isError ? 'danger' : 'muted'}
+            variant="bodySmall"
+          >
+            {t(analytics.isError ? 'discover.analytics.failed' : 'discover.analytics.loading')}
           </StatusMessage>
         ) : null}
 

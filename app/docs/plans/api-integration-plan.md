@@ -16,6 +16,9 @@ suite.
 | 4   | Visits                   | `POST /visits` (idempotent `client_id`), `GET /visits`                                             | local-only visit lifecycle; outbox flush                    | Done        |
 | 5   | Account and privacy      | `GET/PATCH/DELETE /me`, `PATCH /me/privacy`, `POST /me/export`, `POST /me/devices`                 | privacy screens' local state, your-data export              | Done        |
 | 6   | Offline                  | `GET /zones/snapshot` (full and incremental)                                                       | downloads screen's stand-in                                 | Done        |
+| 7   | Feedback contract        | `POST /reports`, `POST /visits/{id}/feedback` (submission_id + ratings, amount_l)             | old single-report body                                      | Done        |
+| 8   | Analytics                | `GET /me/analytics`, `GET /analytics/zones/{id}`                                               | new adapters (no screen yet)                                | Done        |
+| 9   | Media / photos           | `POST /media/analyze`                                                                          | new adapter (no UI yet)                                     | Done        |
 
 ## Known contract gaps to raise with the backend team
 
