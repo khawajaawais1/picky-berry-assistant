@@ -117,3 +117,142 @@ describe('createAnalyticsApi', () => {
     );
   });
 });
+
+describe('analytics read errors', () => {
+  it('throws on a failed mine read', async () => {
+    const { client } = clientAnswering({ ok: false, error: { kind: 'network' } });
+    const api = createAnalyticsApi({ client });
+    await expect(api.mine()).rejects.toThrow();
+  });
+
+  it('throws on a failed zone read', async () => {
+    const { client } = clientAnswering({ ok: false, error: { kind: 'network' } });
+    const api = createAnalyticsApi({ client });
+    await expect(api.forZone('z1')).rejects.toThrow();
+  });
+});
+
+describe('parseMyAnalytics invalid bodies', () => {
+  it('returns null for missing or bad fields', () => {
+    expect(parseMyAnalytics(null)).toBeNull();
+    expect(parseMyAnalytics({})).toBeNull();
+    expect(
+      parseMyAnalytics({ window: { days: 1, from: 'a', to: 'b', timezone: 'Europe/Helsinki' } }),
+    ).toBeNull();
+    expect(
+      parseMyAnalytics({
+        window: { days: 1, from: 'a', to: 'b', timezone: 'Europe/Helsinki' },
+        visits: { count: 0, total_stay_min: 0, median_stay_min: null, longest_stay_min: null },
+        zones_visited: { count: 0, top: [] },
+        reports: { count: 0, by_species: [] },
+        daily: 'nope',
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('parseZoneAnalytics invalid bodies', () => {
+  it('returns null for missing or bad fields', () => {
+    expect(parseZoneAnalytics(null)).toBeNull();
+    expect(parseZoneAnalytics({})).toBeNull();
+    expect(
+      parseZoneAnalytics({
+        zone_id: 'z1',
+        window: { days: 1, from: 'a', to: 'b', timezone: 'Europe/Helsinki' },
+        as_of: 'x',
+        min_users: 3,
+        visits: { suppressed: false, count: 1, visitors: 1, median_stay_min: null },
+        reports: { suppressed: false, count: 1, reporters: 1, avg_rating: null, by_species: [] },
+        daily: 'nope',
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('parseZoneAnalytics invalid suppressed', () => {
+  it('returns null for non-boolean suppressed', () => {
+    const base = {
+      zone_id: 'z1',
+      window: { days: 1, from: 'a', to: 'b', timezone: 'Europe/Helsinki' },
+      as_of: 'x',
+      min_users: 3,
+      daily: [],
+    };
+    expect(
+      parseZoneAnalytics({
+        ...base,
+        visits: { suppressed: 'nope' },
+        reports: { suppressed: true },
+      }),
+    ).toBeNull();
+    expect(
+      parseZoneAnalytics({
+        ...base,
+        visits: { suppressed: true },
+        reports: { suppressed: 'nope' },
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('parseZoneAnalytics invalid counts', () => {
+  it('returns null when suppressed false has bad counts', () => {
+    const base = {
+      zone_id: 'z1',
+      window: { days: 1, from: 'a', to: 'b', timezone: 'Europe/Helsinki' },
+      as_of: 'x',
+      min_users: 3,
+      daily: [],
+    };
+    expect(
+      parseZoneAnalytics({
+        ...base,
+        visits: { suppressed: false, count: null, visitors: 1, median_stay_min: null },
+        reports: { suppressed: true },
+      }),
+    ).toBeNull();
+    expect(
+      parseZoneAnalytics({
+        ...base,
+        visits: { suppressed: false, count: 1, visitors: null, median_stay_min: null },
+        reports: { suppressed: true },
+      }),
+    ).toBeNull();
+    expect(
+      parseZoneAnalytics({
+        ...base,
+        visits: { suppressed: true },
+        reports: { suppressed: false, count: null, reporters: 1, avg_rating: null, by_species: [] },
+      }),
+    ).toBeNull();
+    expect(
+      parseZoneAnalytics({
+        ...base,
+        visits: { suppressed: true },
+        reports: { suppressed: false, count: 1, reporters: null, avg_rating: null, by_species: [] },
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('parseZoneAnalytics valid suppressed false', () => {
+  it('parses valid suppressed false stats', () => {
+    const body = {
+      zone_id: 'z1',
+      zone_name: 'Zone',
+      window: { days: 30, from: '2026-11-01', to: '2026-11-30', timezone: 'Europe/Helsinki' },
+      as_of: '2026-11-30T00:00:00.000Z',
+      min_users: 3,
+      visits: { suppressed: false, count: 2, visitors: 2, median_stay_min: 5 },
+      reports: {
+        suppressed: false,
+        count: 2,
+        reporters: 2,
+        avg_rating: 4,
+        by_species: [{ species: 'bilberry', count: 2, avg_rating: 4 }],
+      },
+      daily: [],
+    };
+    expect(parseZoneAnalytics(body)).not.toBeNull();
+  });
+});
