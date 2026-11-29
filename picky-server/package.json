@@ -26,6 +26,7 @@
     "openapi:lint": "redocly lint docs/openapi/zones.yaml docs/openapi/auth.yaml docs/openapi/visits.yaml docs/openapi/admin.yaml docs/openapi/analytics.yaml docs/openapi/feeds.yaml docs/openapi/feedback.yaml",
     "seed:users": "ts-node -r tsconfig-paths/register scripts/seed-dev-users.ts",
     "seed:admin-verification": "ts-node -r tsconfig-paths/register scripts/seed-admin-verification.ts",
+    "smoke": "ts-node -r tsconfig-paths/register scripts/smoke.ts",
     "make-admin": "ts-node -r tsconfig-paths/register scripts/make-admin.ts"
   },
   "dependencies": {
