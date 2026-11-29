@@ -1,4 +1,4 @@
-import { failureVerdict, type ApiClient, type ApiFailure } from '@/services/api';
+import { type ApiClient, type ApiFailure } from '@/services/api';
 
 export type AnalyticsWindow = {
   days: number;
@@ -112,7 +112,8 @@ export function parseMyAnalytics(body: unknown): MyAnalytics | null {
   if (!isRecord(body)) return null;
   const window = parseWindow(body.window);
   if (!window) return null;
-  if (!isRecord(body.visits) || !isRecord(body.zones_visited) || !isRecord(body.reports)) return null;
+  if (!isRecord(body.visits) || !isRecord(body.zones_visited) || !isRecord(body.reports))
+    return null;
   if (!Array.isArray(body.daily)) return null;
 
   const visits = body.visits as Record<string, unknown>;
@@ -218,7 +219,13 @@ export function parseZoneAnalytics(body: unknown): ZoneAnalytics | null {
           const species = str(entry.species);
           const c = num(entry.count);
           if (!species || c === null) return [];
-          return [{ species, count: c, avgRating: entry.avg_rating === null ? null : num(entry.avg_rating) }];
+          return [
+            {
+              species,
+              count: c,
+              avgRating: entry.avg_rating === null ? null : num(entry.avg_rating),
+            },
+          ];
         })
       : [];
     zoneReports = { suppressed: false, count, reporters, avgRating, bySpecies };
