@@ -57,6 +57,8 @@ export class ApiError extends Error {
 
 const STORAGE_KEY = 'picky.admin.session.v1';
 const REFRESH_AHEAD_MS = 30_000;
+export const PRODUCTION_CONFIRMATION_HEADER =
+  'X-Admin-Production-Confirmation';
 
 function fallbackCode(status: number): string {
   if (status === 400 || status === 422) return 'VALIDATION_ERROR';
@@ -187,10 +189,14 @@ function send(
   method: string,
   body: unknown,
   token: string | null | undefined,
+  confirmation?: string,
 ): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (confirmation) {
+    headers[PRODUCTION_CONFIRMATION_HEADER] = confirmation;
+  }
   return fetch(`${API_BASE}${normalizePath(path)}`, {
     method,
     headers,
@@ -242,6 +248,8 @@ async function refreshSession(): Promise<Session> {
 export interface RequestOptions {
   method?: string;
   body?: unknown;
+  /** Sent only after the production confirmation dialog has unlocked the action. */
+  confirmation?: string;
 }
 
 export async function api<T>(
@@ -259,14 +267,26 @@ export async function api<T>(
     }
   }
 
-  let response = await send(path, method, options.body, session?.access_token);
+  let response = await send(
+    path,
+    method,
+    options.body,
+    session?.access_token,
+    options.confirmation,
+  );
   if (
     response.status === 401 &&
     currentSession &&
     !path.startsWith('/auth/')
   ) {
     session = await refreshSession();
-    response = await send(path, method, options.body, session.access_token);
+    response = await send(
+      path,
+      method,
+      options.body,
+      session.access_token,
+      options.confirmation,
+    );
   }
 
   if (!response.ok) throw await toApiError(response);
@@ -284,11 +304,17 @@ export interface RawResult {
   text: string;
 }
 
+export interface RawRequestOptions {
+  /** Sent only after the production confirmation dialog has unlocked the request. */
+  confirmation?: string;
+}
+
 /** The feature lab's door: same auth and refresh, but never throws on a non-2xx answer. */
 export async function apiRaw(
   method: string,
   path: string,
   body?: unknown,
+  options: RawRequestOptions = {},
 ): Promise<RawResult> {
   const started = performance.now();
   let session = currentSession;
@@ -300,10 +326,22 @@ export async function apiRaw(
     }
   }
 
-  let response = await send(path, method, body, session?.access_token);
+  let response = await send(
+    path,
+    method,
+    body,
+    session?.access_token,
+    options.confirmation,
+  );
   if (response.status === 401 && currentSession && !path.startsWith('/auth/')) {
     session = await refreshSession();
-    response = await send(path, method, body, session.access_token);
+    response = await send(
+      path,
+      method,
+      body,
+      session.access_token,
+      options.confirmation,
+    );
   }
 
   const text = await response.text();

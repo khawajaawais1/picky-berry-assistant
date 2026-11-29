@@ -11,6 +11,11 @@ info:
     `Cache-Control: no-store` because they contain operational data and account emails.
 
     Mutating routes write one row to `audit_log` with the caller, the target and the request id.
+
+    When the API runs with `NODE_ENV=production`, every mutating admin request must also send
+    `X-Admin-Production-Confirmation: production`. The console only sends this header after the
+    operator types the phrase in the production dialog. A missing or wrong value returns
+    `403 PRODUCTION_CONFIRMATION_REQUIRED`; report restore is exempt because it widens visibility.
 servers:
   - url: /api/v1
 security:
@@ -223,6 +228,7 @@ paths:
             required: true,
             schema: { type: integer, minimum: 1 },
           }
+        - $ref: '#/components/parameters/ProductionConfirmation'
       requestBody:
         required: false
         content:
@@ -333,6 +339,7 @@ paths:
           in: path
           required: true
           schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/ProductionConfirmation'
       requestBody:
         required: true
         content:
@@ -423,6 +430,7 @@ paths:
             required: true,
             schema: { type: string, format: uuid },
           }
+        - $ref: '#/components/parameters/ProductionConfirmation'
       requestBody:
         required: true
         content:
@@ -460,6 +468,7 @@ paths:
             required: true,
             schema: { type: string, format: uuid },
           }
+        - $ref: '#/components/parameters/ProductionConfirmation'
       requestBody:
         required: true
         content:
@@ -588,6 +597,8 @@ paths:
       tags: [admin]
       summary: Enqueue a score recomputation
       description: With neither `zone_id` nor `species`, enqueues today's `score_zones_daily`; supply both fields to enqueue a zone/species recomputation. An optional `reason` is recorded for the audit entry. Repeats are deduplicated while a job is queued.
+      parameters:
+        - $ref: '#/components/parameters/ProductionConfirmation'
       requestBody:
         required: false
         content:
@@ -619,6 +630,8 @@ paths:
       tags: [admin]
       summary: Enqueue a materialized analytics refresh
       description: Enqueues refresh_analytics; repeated requests are deduplicated while a job is queued and audited.
+      parameters:
+        - $ref: '#/components/parameters/ProductionConfirmation'
       responses:
         '202':
           description: The queued refresh job
@@ -647,6 +660,15 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ProductionConfirmation:
+      name: X-Admin-Production-Confirmation
+      in: header
+      required: false
+      description: >-
+        Required in production for mutating admin requests. The value must be
+        `production`; the console sends it only after the typed confirmation.
+        Report restore is exempt.
+      schema: { type: string, enum: [production] }
   schemas:
     AdminMapSpot:
       type: object

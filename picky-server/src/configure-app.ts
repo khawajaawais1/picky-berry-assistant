@@ -19,7 +19,12 @@ export function configureApp(app: INestApplication): void {
   app.enableCors({
     origin: parseCorsOrigins(process.env.CORS_ORIGINS),
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'],
+    allowedHeaders: [
+      'Authorization',
+      'Content-Type',
+      'Idempotency-Key',
+      'X-Admin-Production-Confirmation',
+    ],
     maxAge: 600,
   });
   app.setGlobalPrefix(API_PREFIX);

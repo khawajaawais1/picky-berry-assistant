@@ -144,6 +144,7 @@ describe('ModerationPage report visibility', () => {
           verdict: 'restore',
           reason: 'Reviewed the photo and notes.',
         },
+        confirmation: '',
       },
     );
     expect(

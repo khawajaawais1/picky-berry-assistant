@@ -78,7 +78,9 @@ SHA, then local git HEAD, injected by `vite.config.ts`. Vercel supplies its comm
 Privileged mutations (report hide, role change, session revoke, job retry, analytics refresh,
 score recompute and mutating Feature lab requests) require typing `production` when the target is
 Production. Local and staging keep the existing confirmation (and the audit reason where the
-action requires one).
+action requires one). The API enforces the same rule server-side: a production mutating admin
+request must send `X-Admin-Production-Confirmation: production` or it returns
+`403 PRODUCTION_CONFIRMATION_REQUIRED`. Report restore is exempt because it widens visibility.
 
 The generated schema is committed. New endpoint types should alias it directly; the older
 hand-written interfaces remain because several response schemas are still

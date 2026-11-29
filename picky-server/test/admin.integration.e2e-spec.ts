@@ -6,6 +6,11 @@ import { App } from 'supertest/types';
 import { configureApp } from '../src/configure-app';
 import type { AdminMap } from '../src/admin/admin-map.service';
 import {
+  PRODUCTION_CONFIRMATION_HEADER,
+  PRODUCTION_CONFIRMATION_PHRASE,
+  PRODUCTION_CONFIRMATION_REQUIRED,
+} from '../src/admin/production-confirmation.guard';
+import {
   startAdminIntegrationDatabase,
   resetAdminFixtures,
   type AdminFixtures,
@@ -301,6 +306,31 @@ describe('Admin API against PostGIS (integration)', () => {
       );
       expect(response.status).toBe(route.status);
       expect(response.headers['cache-control']).toBe('no-store');
+    }
+  });
+
+  it('requires the typed production confirmation for admin mutations', async () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      const denied = await request(app.getHttpServer())
+        .post('/api/v1/admin/scores/recompute')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({})
+        .expect(403);
+      expect((denied.body as ProblemResponse).error.code).toBe(
+        PRODUCTION_CONFIRMATION_REQUIRED,
+      );
+
+      await request(app.getHttpServer())
+        .post('/api/v1/admin/scores/recompute')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .set(PRODUCTION_CONFIRMATION_HEADER, PRODUCTION_CONFIRMATION_PHRASE)
+        .send({})
+        .expect(202);
+    } finally {
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousNodeEnv;
     }
   });
 

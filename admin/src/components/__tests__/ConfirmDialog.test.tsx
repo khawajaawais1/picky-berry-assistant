@@ -25,7 +25,7 @@ describe('ConfirmDialog', () => {
     await user.type(screen.getByLabelText(/reason/i), 'nightly refresh');
     expect(confirm).toBeEnabled();
     await user.click(confirm);
-    expect(onConfirm).toHaveBeenCalledWith('nightly refresh');
+    expect(onConfirm).toHaveBeenCalledWith('nightly refresh', '');
     expect(onClose).not.toHaveBeenCalled();
   });
 

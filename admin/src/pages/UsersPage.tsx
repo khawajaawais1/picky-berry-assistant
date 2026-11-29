@@ -75,7 +75,7 @@ export function UsersPage() {
     setRoleChange({ account, next });
   };
 
-  const changeRole = async (reason: string) => {
+  const changeRole = async (reason: string, confirmation: string) => {
     if (!roleChange) return;
     setRoleBusy(true);
     setRoleError(null);
@@ -83,6 +83,7 @@ export function UsersPage() {
       await api(`/admin/users/${roleChange.account.id}/role`, {
         method: 'PATCH',
         body: { role: roleChange.next, reason },
+        confirmation,
       });
       toast(
         'good',
@@ -286,7 +287,9 @@ export function UsersPage() {
             setRoleError(null);
           }
         }}
-        onConfirm={(reason) => void changeRole(reason)}
+        onConfirm={(reason, confirmation) =>
+          void changeRole(reason, confirmation)
+        }
       />
     </div>
   );

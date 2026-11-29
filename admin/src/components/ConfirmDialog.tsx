@@ -26,7 +26,7 @@ export function ConfirmDialog({
   error?: string | null;
   tone?: 'danger' | 'primary' | 'default';
   onClose: () => void;
-  onConfirm: (reason: string) => void;
+  onConfirm: (reason: string, confirmation: string) => void;
 }) {
   return (
     <ActionDialog

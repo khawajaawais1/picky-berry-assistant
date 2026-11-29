@@ -6,10 +6,11 @@ import { SpeciesModule } from '../species/species.module';
 import { AdminController } from './admin.controller';
 import { AdminMapService } from './admin-map.service';
 import { AdminService } from './admin.service';
+import { ProductionConfirmationGuard } from './production-confirmation.guard';
 
 @Module({
   imports: [SpeciesModule, JobsModule, MlModule, OperationsModule],
   controllers: [AdminController],
-  providers: [AdminService, AdminMapService],
+  providers: [AdminService, AdminMapService, ProductionConfirmationGuard],
 })
 export class AdminModule {}

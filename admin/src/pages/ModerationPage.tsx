@@ -129,7 +129,7 @@ export function ModerationPage() {
     }
   };
 
-  const submitVerdict = async (reason: string) => {
+  const submitVerdict = async (reason: string, confirmation: string) => {
     if (!verdict) return;
     setVerdictBusy(true);
     setVerdictError(null);
@@ -141,6 +141,7 @@ export function ModerationPage() {
       }>(`/admin/reports/${verdict.report.id}/verdict`, {
         method: 'POST',
         body: { verdict: verdict.action, reason },
+        confirmation,
       });
       toast(
         'good',
@@ -550,7 +551,9 @@ export function ModerationPage() {
             setVerdictError(null);
           }
         }}
-        onConfirm={(reason) => void submitVerdict(reason)}
+        onConfirm={(reason, confirmation) =>
+          void submitVerdict(reason, confirmation)
+        }
       />
     </div>
   );

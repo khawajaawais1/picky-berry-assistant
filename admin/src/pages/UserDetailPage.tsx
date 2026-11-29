@@ -53,13 +53,13 @@ export function UserDetailPage() {
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return null;
 
-  const revokeSessions = async (reason: string) => {
+  const revokeSessions = async (reason: string, confirmation: string) => {
     setRevoking(true);
     setDialogError(null);
     try {
       const result = await api<RevokeSessionsResponse>(
         `/admin/users/${id}/revoke-sessions`,
-        { method: 'POST', body: { reason } },
+        { method: 'POST', body: { reason }, confirmation },
       );
       toast(
         'good',
@@ -432,7 +432,9 @@ export function UserDetailPage() {
         busy={revoking}
         error={dialogError}
         onClose={() => setDialogOpen(false)}
-        onConfirm={(reason) => void revokeSessions(reason)}
+        onConfirm={(reason, confirmation) =>
+          void revokeSessions(reason, confirmation)
+        }
       />
     </div>
   );

@@ -143,12 +143,13 @@ export function OperationsPage() {
     alertHistory.reload();
   };
 
-  const recomputeAll = async (reason: string) => {
+  const recomputeAll = async (reason: string, confirmation: string) => {
     setRecomputing(true);
     try {
       const result = await api<EnqueueResult>('/admin/scores/recompute', {
         method: 'POST',
         body: { reason },
+        confirmation,
       });
       toast(
         'good',
@@ -544,9 +545,9 @@ export function OperationsPage() {
         destructive
         busy={recomputing}
         onClose={() => setConfirmOpen(false)}
-        onConfirm={(reason) => {
+        onConfirm={(reason, confirmation) => {
           setConfirmOpen(false);
-          void recomputeAll(reason);
+          void recomputeAll(reason, confirmation);
         }}
       />
     </div>

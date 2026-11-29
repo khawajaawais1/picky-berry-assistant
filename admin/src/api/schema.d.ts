@@ -630,6 +630,8 @@ export interface components {
         Page: number;
         PageSize: number;
         ZoneId: string;
+        /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+        ProductionConfirmation: "production";
     };
     requestBodies: never;
     headers: never;
@@ -845,7 +847,10 @@ export interface operations {
     retryAdminJob: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+                "X-Admin-Production-Confirmation"?: components["parameters"]["ProductionConfirmation"];
+            };
             path: {
                 id: number;
             };
@@ -925,7 +930,10 @@ export interface operations {
     setAdminReportVerdict: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+                "X-Admin-Production-Confirmation"?: components["parameters"]["ProductionConfirmation"];
+            };
             path: {
                 id: string;
             };
@@ -1018,7 +1026,10 @@ export interface operations {
     revokeAdminUserSessions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+                "X-Admin-Production-Confirmation"?: components["parameters"]["ProductionConfirmation"];
+            };
             path: {
                 id: string;
             };
@@ -1054,7 +1065,10 @@ export interface operations {
     updateAdminUserRole: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+                "X-Admin-Production-Confirmation"?: components["parameters"]["ProductionConfirmation"];
+            };
             path: {
                 id: string;
             };
@@ -1169,7 +1183,10 @@ export interface operations {
     recomputeAdminScores: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+                "X-Admin-Production-Confirmation"?: components["parameters"]["ProductionConfirmation"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1203,7 +1220,10 @@ export interface operations {
     refreshAdminAnalytics: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required in production for mutating admin requests. The value must be `production`; the console sends it only after the typed confirmation. Report restore is exempt. */
+                "X-Admin-Production-Confirmation"?: components["parameters"]["ProductionConfirmation"];
+            };
             path?: never;
             cookie?: never;
         };

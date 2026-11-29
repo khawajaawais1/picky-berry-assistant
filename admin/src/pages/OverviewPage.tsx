@@ -30,12 +30,13 @@ export function OverviewPage() {
   const [recomputing, setRecomputing] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const recomputeAll = async (reason: string) => {
+  const recomputeAll = async (reason: string, confirmation: string) => {
     setRecomputing(true);
     try {
       const result = await api<EnqueueResult>('/admin/scores/recompute', {
         method: 'POST',
         body: { reason },
+        confirmation,
       });
       toast(
         'good',
@@ -252,9 +253,9 @@ export function OverviewPage() {
         destructive
         busy={recomputing}
         onClose={() => setConfirmOpen(false)}
-        onConfirm={(reason) => {
+        onConfirm={(reason, confirmation) => {
           setConfirmOpen(false);
-          void recomputeAll(reason);
+          void recomputeAll(reason, confirmation);
         }}
       />
     </div>

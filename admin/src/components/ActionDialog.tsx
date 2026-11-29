@@ -36,7 +36,7 @@ export function ActionDialog({
   busy?: boolean;
   error?: string | null;
   onClose: () => void;
-  onConfirm: (reason: string) => void;
+  onConfirm: (reason: string, confirmation: string) => void;
 }) {
   const titleId = useId();
   const descriptionId = useId();
@@ -190,7 +190,14 @@ export function ActionDialog({
             variant={tone === 'danger' ? 'danger' : tone === 'primary' ? 'primary' : 'default'}
             loading={busy}
             disabled={!reasonReady || !confirmationReady}
-            onClick={() => onConfirm(reason.trim())}
+            onClick={() =>
+              onConfirm(
+                reason.trim(),
+                needsProductionConfirmation
+                  ? confirmation.trim().toLowerCase()
+                  : '',
+              )
+            }
           >
             {confirmLabel}
           </Button>

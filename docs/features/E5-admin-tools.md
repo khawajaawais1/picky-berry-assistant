@@ -355,8 +355,11 @@ hand-written types remain where the contract still says `additionalProperties: t
   (Vercel/GitHub commit or local git fallback) and the API version from `GET /health`.
   `ActionDialog` requires the operator to type `production` for privileged production mutations
   (report hide, role and session changes, job retry, analytics refresh, score recompute and raw
-  mutating Feature-lab requests). Unit tests cover origin classification and typed confirmation;
-  the local smoke confirms the shell renders the provenance and the health version.
+  mutating Feature-lab requests). The API enforces the same rule server-side: production
+  mutations must carry `X-Admin-Production-Confirmation: production` or return
+  `403 PRODUCTION_CONFIRMATION_REQUIRED`; report restore is exempt. Unit tests cover origin
+  classification, typed confirmation, the server guard and the raw Feature-lab request; the
+  local smoke confirms the shell renders the provenance and the health version.
 - **Report visibility history:** `GET /admin/audit?target_type=report&target_id=<report>` returns the
   verdict trail (newest first), including actor email, reason and `before_data`/`after_data` flags.
   The moderation drawer renders it, and the audit screen renders the same actor/reason/flags in a

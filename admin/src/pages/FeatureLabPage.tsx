@@ -107,11 +107,18 @@ export function FeatureLabPage() {
     setLocalError(null);
   };
 
-  const sendRequest = async (request: PendingRequest) => {
+  const sendRequest = async (
+    request: PendingRequest,
+    confirmation?: string,
+  ) => {
     setLocalError(null);
     setSending(true);
     try {
-      setResult(await apiRaw(request.method, request.path, request.body));
+      setResult(
+        await apiRaw(request.method, request.path, request.body, {
+          confirmation,
+        }),
+      );
     } catch (cause) {
       setLocalError(errorMessage(cause));
     } finally {
@@ -141,12 +148,13 @@ export function FeatureLabPage() {
     void sendRequest(request);
   };
 
-  const recomputeAll = async (reason: string) => {
+  const recomputeAll = async (reason: string, confirmation: string) => {
     setBusyAction('all');
     try {
       const response = await api<EnqueueResult>('/admin/scores/recompute', {
         method: 'POST',
         body: { reason },
+        confirmation,
       });
       toast(
         'good',
@@ -161,7 +169,7 @@ export function FeatureLabPage() {
     }
   };
 
-  const recomputeZone = async () => {
+  const recomputeZone = async (confirmation: string) => {
     if (!zoneId.trim()) {
       toast('bad', 'Enter a zone id first.');
       return;
@@ -173,6 +181,7 @@ export function FeatureLabPage() {
       const response = await api<EnqueueResult>('/admin/scores/recompute', {
         method: 'POST',
         body: payload,
+        confirmation,
       });
       toast(
         'good',
@@ -187,7 +196,7 @@ export function FeatureLabPage() {
     }
   };
 
-  const retryJob = async () => {
+  const retryJob = async (confirmation: string) => {
     const parsed = Number(jobId);
     if (!Number.isInteger(parsed) || parsed < 1) {
       toast('bad', 'Enter a numeric job id.');
@@ -197,6 +206,7 @@ export function FeatureLabPage() {
     try {
       const response = await api<EnqueueResult>(`/admin/jobs/${parsed}/retry`, {
         method: 'POST',
+        confirmation,
       });
       toast(
         'good',
@@ -467,9 +477,9 @@ export function FeatureLabPage() {
         destructive
         busy={busyAction === 'all'}
         onClose={() => setConfirmOpen(false)}
-        onConfirm={(reason) => {
+        onConfirm={(reason, confirmation) => {
           setConfirmOpen(false);
-          void recomputeAll(reason);
+          void recomputeAll(reason, confirmation);
         }}
       />
       <ConfirmDialog
@@ -481,9 +491,9 @@ export function FeatureLabPage() {
         destructive
         busy={busyAction === 'zone'}
         onClose={() => setZoneConfirmOpen(false)}
-        onConfirm={() => {
+        onConfirm={(_reason, confirmation) => {
           setZoneConfirmOpen(false);
-          void recomputeZone();
+          void recomputeZone(confirmation);
         }}
       />
       <ConfirmDialog
@@ -495,9 +505,9 @@ export function FeatureLabPage() {
         destructive
         busy={busyAction === 'retry'}
         onClose={() => setRetryConfirmOpen(false)}
-        onConfirm={() => {
+        onConfirm={(_reason, confirmation) => {
           setRetryConfirmOpen(false);
-          void retryJob();
+          void retryJob(confirmation);
         }}
       />
       <ActionDialog
@@ -515,10 +525,10 @@ export function FeatureLabPage() {
         onClose={() => {
           if (!sending) setPendingRequest(null);
         }}
-        onConfirm={() => {
+        onConfirm={(_reason, confirmation) => {
           const request = pendingRequest;
           setPendingRequest(null);
-          if (request) void sendRequest(request);
+          if (request) void sendRequest(request, confirmation);
         }}
       />
     </div>

@@ -35,12 +35,13 @@ export function AnalyticsPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const refreshAnalytics = async (reason: string) => {
+  const refreshAnalytics = async (reason: string, confirmation: string) => {
     setRefreshing(true);
     try {
       const result = await api<EnqueueResult>('/admin/analytics/refresh', {
         method: 'POST',
         body: { reason },
+        confirmation,
       });
       toast('good', `Refresh queued #${result.job_id}`);
       setConfirmOpen(false);
@@ -288,7 +289,9 @@ export function AnalyticsPage() {
       destructive
       busy={refreshing}
       onClose={() => setConfirmOpen(false)}
-      onConfirm={(reason) => void refreshAnalytics(reason)}
+      onConfirm={(reason, confirmation) =>
+        void refreshAnalytics(reason, confirmation)
+      }
     />
     </>
   );

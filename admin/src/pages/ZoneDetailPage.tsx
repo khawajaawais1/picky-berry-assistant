@@ -79,7 +79,7 @@ export function ZoneDetailPage() {
     }
   }, [data, selected]);
 
-  const recompute = async (species?: string) => {
+  const recompute = async (species?: string, confirmation?: string) => {
     if (!id) return;
     setBusySpecies(species ?? 'all');
     try {
@@ -88,6 +88,7 @@ export function ZoneDetailPage() {
       const result = await api<EnqueueResult>('/admin/scores/recompute', {
         method: 'POST',
         body,
+        confirmation,
       });
       toast(
         'good',
@@ -543,10 +544,10 @@ export function ZoneDetailPage() {
         destructive
         busy={busySpecies !== null}
         onClose={() => setRecomputeTarget(null)}
-        onConfirm={() => {
+        onConfirm={(_reason, confirmation) => {
           const target = recomputeTarget;
           setRecomputeTarget(null);
-          void recompute(target?.species);
+          void recompute(target?.species, confirmation);
         }}
       />
     </div>

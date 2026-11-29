@@ -12,6 +12,7 @@ import {
   Post,
   Query,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
@@ -20,6 +21,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { EnqueueResult } from '../jobs/jobs.service';
 import { AdminMap, AdminMapService } from './admin-map.service';
 import { AdminService } from './admin.service';
+import { ProductionConfirmationGuard } from './production-confirmation.guard';
 import { AnalyticsQueryDto } from './dto/analytics-query.dto';
 import { AuditQueryDto } from './dto/audit-query.dto';
 import { JobsQueryDto } from './dto/jobs-query.dto';
@@ -66,6 +68,7 @@ function requestMetaOf(request: AdminRequest): {
  */
 @Controller('admin')
 @Roles('admin')
+@UseGuards(ProductionConfirmationGuard)
 export class AdminController {
   constructor(
     private readonly admin: AdminService,

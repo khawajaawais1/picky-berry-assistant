@@ -69,12 +69,17 @@ export function JobsPage() {
 
   usePolling(reload, 5000, live);
 
-  const retry = async (jobId: number, reason: string) => {
+  const retry = async (
+    jobId: number,
+    reason: string,
+    confirmation: string,
+  ) => {
     setRetrying(jobId);
     try {
       const result = await api<EnqueueResult>(`/admin/jobs/${jobId}/retry`, {
         method: 'POST',
         body: { reason },
+        confirmation,
       });
       toast(
         'good',
@@ -320,10 +325,10 @@ export function JobsPage() {
         destructive
         busy={retryConfirm !== null && retrying === retryConfirm}
         onClose={() => setRetryConfirm(null)}
-        onConfirm={(reason) => {
+        onConfirm={(reason, confirmation) => {
           const id = retryConfirm;
           setRetryConfirm(null);
-          if (id !== null) void retry(id, reason);
+          if (id !== null) void retry(id, reason, confirmation);
         }}
       />
     </div>

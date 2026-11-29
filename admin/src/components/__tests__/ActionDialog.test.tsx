@@ -34,7 +34,7 @@ describe('ActionDialog', () => {
     expect(confirm).toBeEnabled();
     await user.click(confirm);
 
-    expect(onConfirm).toHaveBeenCalledWith('suspected compromise');
+    expect(onConfirm).toHaveBeenCalledWith('suspected compromise', '');
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -67,7 +67,7 @@ describe('ActionDialog', () => {
     expect(confirmation).toHaveFocus();
     expect(confirm).toBeEnabled();
     await user.click(confirm);
-    expect(onConfirm).toHaveBeenCalledWith('bad report');
+    expect(onConfirm).toHaveBeenCalledWith('bad report', 'production');
   });
 
   it('does not show the production phrase outside production', () => {
