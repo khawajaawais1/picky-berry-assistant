@@ -1,0 +1,85 @@
+name: backup
+
+# Nightly logical backup of the Supabase database, and a restore check after each backup into a
+# throwaway PostGIS container. Secrets (repository settings):
+#   BACKUP_DATABASE_URL  direct or session-pooler connection string (read-only role is best)
+#   BACKUP_BUCKET        s3://bucket/prefix
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION, AWS_ENDPOINT_URL (Supabase Storage S3)
+on:
+  schedule:
+    - cron: "15 1 * * *" # 01:15 UTC daily
+  workflow_dispatch:
+    inputs:
+      restore_test:
+        description: "Also restore the newest dump into a scratch database"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  BACKUP_BUCKET: ${{ secrets.BACKUP_BUCKET }}
+  AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+  AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+  AWS_ENDPOINT_URL: ${{ secrets.AWS_ENDPOINT_URL }}
+
+jobs:
+  script-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash deploy/backups/test/run.sh
+
+  backup:
+    needs: script-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+      - name: Back up
+        run: deploy/backups/backup.sh
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+
+  restore-test:
+    needs: backup
+    if: github.event_name == 'schedule' || inputs.restore_test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      scratch:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: scratch
+          POSTGRES_PASSWORD: scratch
+          POSTGRES_DB: scratch
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U scratch" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+      - name: Prepare the scratch database like Supabase
+        run: |
+          psql "postgres://scratch:scratch@localhost:5432/scratch" -c "CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;"
+      - name: Restore and check
+        run: deploy/backups/restore-test.sh
+        env:
+          RESTORE_DATABASE_URL: postgres://scratch:scratch@localhost:5432/scratch?options=-csearch_path%3Dpublic%2Cextensions
