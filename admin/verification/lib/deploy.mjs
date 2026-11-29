@@ -7,6 +7,7 @@ export const DEFAULT_ADMIN_DIR = path.resolve(
   fileURLToPath(new URL('../..', import.meta.url)),
 );
 
+export const SIGN_IN_PATH = '/sign-in';
 const MISSING_SHA = '0000000000000000000000000000000000000000';
 const DEFAULT_API_HEALTH_URL =
   'https://picky-berry-assistant.vercel.app/api/v1/health';
@@ -101,6 +102,10 @@ export function assertIgnoreCommandSkipsUnchanged(
   return status;
 }
 
+export function signInUrl(adminUrl) {
+  return `${adminUrl}${SIGN_IN_PATH}`;
+}
+
 export function validateCsp(value) {
   if (!value) throw new Error('The deployed page has no Content-Security-Policy header.');
   for (const requiredPart of REQUIRED_CSP) {
@@ -135,22 +140,22 @@ export function validateSecurityHeaders(headers) {
   }
 }
 
-export function assertLoginPage({ status, contentType, body }) {
+export function assertSignInPage({ status, contentType, body }) {
   if (status !== 200) {
     const hint =
       status === 401 || status === 403 || (status >= 300 && status < 400)
         ? ' Deployment protection is active; set VERCEL_AUTOMATION_BYPASS_SECRET.'
         : '';
-    throw new Error(`Admin login page returned HTTP ${status}.${hint}`);
+    throw new Error(`Admin sign-in page returned HTTP ${status}.${hint}`);
   }
   if (!contentType?.toLowerCase().includes('text/html')) {
-    throw new Error(`Admin login page returned ${contentType ?? 'no content type'}, not HTML.`);
+    throw new Error(`Admin sign-in page returned ${contentType ?? 'no content type'}, not HTML.`);
   }
   if (!body.includes('<title>Picky · Operator console</title>')) {
-    throw new Error('Admin login page is missing the expected document title.');
+    throw new Error('Admin sign-in page is missing the expected document title.');
   }
   if (!body.includes('id="root"')) {
-    throw new Error('Admin login page is missing the SPA root element.');
+    throw new Error('Admin sign-in page is missing the SPA root element.');
   }
 }
 

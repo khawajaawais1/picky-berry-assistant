@@ -25,7 +25,7 @@ defaults:
 
 jobs:
   smoke:
-    name: Login, headers, API health and deploy regression
+    name: Sign-in, headers, API health and deploy regression
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

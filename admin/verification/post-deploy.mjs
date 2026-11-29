@@ -3,9 +3,10 @@ import {
   assertApiHealth,
   assertIgnoreCommandBuildsOnMissing,
   assertIgnoreCommandSkipsUnchanged,
-  assertLoginPage,
+  assertSignInPage,
   readVercelIgnoreCommand,
   resolveDeployConfig,
+  signInUrl,
   validateSecurityHeaders,
 } from './lib/deploy.mjs';
 
@@ -48,13 +49,13 @@ async function main() {
   );
 
   results.push(
-    await verify('admin login page and security headers', async () => {
-      const response = await fetch(`${config.adminUrl}/login`, {
+    await verify('admin sign-in page and security headers', async () => {
+      const response = await fetch(signInUrl(config.adminUrl), {
         headers: loginHeaders(config.bypassSecret),
         redirect: 'manual',
       });
       const body = await response.text();
-      assertLoginPage({
+      assertSignInPage({
         status: response.status,
         contentType: response.headers.get('content-type'),
         body,

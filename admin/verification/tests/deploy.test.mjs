@@ -7,10 +7,12 @@ import {
   assertApiHealth,
   assertIgnoreCommandBuildsOnMissing,
   assertIgnoreCommandSkipsUnchanged,
-  assertLoginPage,
+  assertSignInPage,
   DEFAULT_ADMIN_DIR,
   readVercelIgnoreCommand,
   runIgnoreCommand,
+  SIGN_IN_PATH,
+  signInUrl,
   validateCsp,
   validateSecurityHeaders,
 } from '../lib/deploy.mjs';
@@ -67,9 +69,16 @@ test('all configured security headers are required', () => {
   );
 });
 
-test('login HTML and API health require the deployed contracts', () => {
+test('the post-deploy sign-in check uses the console route', () => {
+  assert.equal(SIGN_IN_PATH, '/sign-in');
+  assert.equal(signInUrl('https://admin.example.com'), 'https://admin.example.com/sign-in');
+  const app = readFileSync(path.join(DEFAULT_ADMIN_DIR, 'src/App.tsx'), 'utf8');
+  assert.match(app, /<Route path="\/sign-in"/);
+});
+
+test('sign-in HTML and API health require the deployed contracts', () => {
   assert.doesNotThrow(() =>
-    assertLoginPage({
+    assertSignInPage({
       status: 200,
       contentType: 'text/html; charset=utf-8',
       body: '<title>Picky · Operator console</title><div id="root"></div>',
@@ -77,7 +86,7 @@ test('login HTML and API health require the deployed contracts', () => {
   );
   assert.throws(
     () =>
-      assertLoginPage({
+      assertSignInPage({
         status: 401,
         contentType: 'text/plain',
         body: 'Forbidden',

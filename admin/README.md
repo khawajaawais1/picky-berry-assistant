@@ -154,8 +154,8 @@ npm run verify:deploy
 ```
 
 The bypass secret is only needed when Vercel Deployment Protection is enabled. Without it, the
-login page redirects to Vercel SSO and the check reports that protection is active. The check
-verifies that `/login` serves the built console, that the CSP and security headers from
+sign-in page redirects to Vercel SSO and the check reports that protection is active. The check
+verifies that `/sign-in` serves the built console, that the CSP and security headers from
 `vercel.json` are present, and that the API health response has `status=ok` and `db=ok`. It also
 executes the actual Vercel `ignoreCommand` with a missing previous SHA and expects exit `1`
 (build), then with an unchanged tree and expects exit `0` (skip). The same regression test runs
