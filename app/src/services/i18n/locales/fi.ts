@@ -357,6 +357,31 @@ export const fi: Record<TranslationKey, string> = {
   'report.rating.lots': 'Paljon',
   'report.amount.label': 'Kerätty määrä litroina · valinnainen',
   'report.amount.placeholder': '1,3 l',
+  // Kuvanäyttö ruudulla 10 (ominaisuus 6.4). Tunnistimen luvut ovat vain vihje, eikä kuvan
+  // tarkistus estä raportin tallentamista.
+  'report.photo.title': 'Lisää kuva marjoista',
+  'report.photo.hint': 'Valinnainen · auttaa kypsyyden arvioinnissa',
+  'report.photo.take': 'Ota kuva',
+  'report.photo.choose': 'Valitse kuva',
+  'report.photo.row': 'Kuva {number}',
+  'report.photo.analyzing': 'Tarkistetaan kuvaa…',
+  'report.photo.counts.one': '{count} marja tunnistettu · vain vihje',
+  'report.photo.counts.many': '{count} marjaa tunnistettu · vain vihje',
+  'report.photo.retry': 'Tarkista kuva {number} uudelleen',
+  'report.photo.remove': 'Poista kuva {number}',
+  'report.photo.limit': 'Voit lisätä enintään {count} kuvaa.',
+  'report.photo.notice.permission': 'Picky tarvitsee kameran käyttöoikeuden kuvan ottamiseen.',
+  'report.photo.notice.cameraUnavailable': 'Kamera ei ole käytettävissä tällä laitteella.',
+  'report.photo.notice.tooLarge': 'Kuva on liian suuri. Kokeile toista kuvaa.',
+  'report.photo.notice.unreadable': 'Kuvasta ei saatu selvää. Kokeile toista kuvaa.',
+  'report.photo.failure.tooLarge': 'Kuva on liian suuri. Voit silti tallentaa raportin.',
+  'report.photo.failure.analysisUnavailable':
+    'Kuvien analysointi ei ole juuri nyt käytettävissä. Voit silti tallentaa raportin.',
+  'report.photo.failure.offline':
+    'Kuvien analysointi vaatii verkkoyhteyden. Voit silti tallentaa raportin.',
+  'report.photo.failure.signedOut':
+    'Kirjaudu uudelleen sisään tarkistaaksesi kuvan. Voit silti tallentaa raportin.',
+  'report.photo.failure.refused': 'Kuvaa ei voitu tarkistaa. Voit silti tallentaa raportin.',
   'report.offline.title': 'Offline-tila · valmis jonoon',
   'report.offline.body':
     'Käyntisi ja raporttisi pysyvät tällä puhelimella ja siirtyvät, kun olet verkossa.',

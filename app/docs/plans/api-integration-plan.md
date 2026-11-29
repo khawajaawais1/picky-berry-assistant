@@ -18,7 +18,7 @@ suite.
 | 6   | Offline                  | `GET /zones/snapshot` (full and incremental)                                                       | downloads screen's stand-in                                 | Done        |
 | 7   | Feedback contract        | `POST /reports`, `POST /visits/{id}/feedback` (submission_id + ratings, amount_l)             | old single-report body                                      | Done        |
 | 8   | Analytics                | `GET /me/analytics`, `GET /analytics/zones/{id}`                                               | new adapters (no screen yet)                                | Done        |
-| 9   | Media / photos           | `POST /media/analyze`                                                                          | new adapter (no UI yet)                                     | Done        |
+| 9   | Media / photos           | `POST /media/analyze`                                                                          | feedback screen's photo row (online analysis only)          | Done        |
 
 ## Known contract gaps to raise with the backend team
 
