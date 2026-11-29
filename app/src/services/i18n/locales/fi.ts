@@ -484,6 +484,7 @@ export const fi: Record<TranslationKey, string> = {
   'discover.zoneTrends.title': 'Viimeiset {days} päivää tällä alueella',
   'discover.zoneTrends.metric.visitors': 'Poimijat',
   'discover.zoneTrends.metric.rating': 'Keskiarvosana',
+  'discover.zoneTrends.failed': 'Alueen viimeaikaisia tietoja ei voitu lukea.',
   'discover.zoneTrends.visitsHidden':
     'Käynnit näytetään vasta, kun täällä on käynyt vähintään {min} poimijaa, jotta he pysyvät nimettöminä.',
   'discover.zoneTrends.reportsHidden':

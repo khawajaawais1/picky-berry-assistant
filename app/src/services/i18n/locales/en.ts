@@ -523,6 +523,7 @@ export const en = {
   'discover.zoneTrends.title': 'Last {days} days in this zone',
   'discover.zoneTrends.metric.visitors': 'Pickers',
   'discover.zoneTrends.metric.rating': 'Average rating',
+  'discover.zoneTrends.failed': 'This zone’s recent trends could not be read.',
   'discover.zoneTrends.visitsHidden':
     'Visits are hidden until at least {min} pickers have been here, to keep them anonymous.',
   'discover.zoneTrends.reportsHidden':

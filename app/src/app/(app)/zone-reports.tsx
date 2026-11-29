@@ -1,6 +1,7 @@
 import { router, useCanGoBack, useLocalSearchParams } from 'expo-router';
 
 import { isSpecies, ZoneReportsScreen } from '@/features/discover';
+import { appAnalyticsApi } from '@/services/analytics';
 import { appReportsApi } from '@/services/reports';
 
 /**
@@ -13,6 +14,7 @@ export default function ZoneReportsRoute() {
 
   return (
     <ZoneReportsScreen
+      analyticsApi={appAnalyticsApi}
       onBack={canGoBack ? () => router.back() : undefined}
       reportsApi={appReportsApi}
       species={isSpecies(params.species) ? params.species : undefined}
