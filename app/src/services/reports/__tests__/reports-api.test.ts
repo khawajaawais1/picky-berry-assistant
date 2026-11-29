@@ -56,10 +56,9 @@ describe('createReportsApi', () => {
     expect(request).toHaveBeenCalledWith(
       expect.objectContaining({
         method: 'POST',
-        path: '/reports',
+        path: `/visits/${REPORT.visitId}/feedback`,
         body: {
           submission_id: REPORT.clientId,
-          zone_id: 'zone-a',
           ratings: [{ species: 'bilberry', rating: 4, amount_l: 1.3 }],
         },
       }),
