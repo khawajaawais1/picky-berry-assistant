@@ -57,9 +57,19 @@ async function renderField({
   capture = captureReturning({ ok: true, photo: PICKED }),
   resize = recordingResizer(),
   mediaApi = recordingMedia(),
+  queuePhoto,
+  unqueuePhoto,
+}: {
+  capture?: PhotoCapture;
+  resize?: PhotoResizer;
+  mediaApi?: ReturnType<typeof recordingMedia>;
+  queuePhoto?: () => Promise<void>;
+  unqueuePhoto?: () => Promise<void>;
 } = {}) {
   await render(
     <FeedbackPhotoField
+      queuePhoto={queuePhoto}
+      unqueuePhoto={unqueuePhoto}
       capture={capture}
       mediaApi={mediaApi}
       resize={resize}
@@ -238,5 +248,23 @@ describe('FeedbackPhotoField', () => {
     );
     expect(screen.queryByRole('button', { name: 'Take photo' })).not.toBeOnTheScreen();
     expect(screen.getByText('Photo 5')).toBeOnTheScreen();
+  });
+
+  it('keeps a photo taken offline and says it will be checked when the connection returns', async () => {
+    const queuePhoto = jest.fn().mockResolvedValue(undefined);
+    await renderField({
+      mediaApi: recordingMedia({ ok: false, error: { kind: 'network' } }),
+      queuePhoto,
+    });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Take photo' }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText('Saved on this phone. It will be checked when you’re back online.'),
+      ).toBeOnTheScreen(),
+    );
+    expect(queuePhoto).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/needs a connection/)).not.toBeOnTheScreen();
   });
 });

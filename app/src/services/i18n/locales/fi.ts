@@ -381,6 +381,7 @@ export const fi: Record<TranslationKey, string> = {
     'Kuvien analysointi vaatii verkkoyhteyden. Voit silti tallentaa raportin.',
   'report.photo.failure.signedOut':
     'Kirjaudu uudelleen sisään tarkistaaksesi kuvan. Voit silti tallentaa raportin.',
+  'report.photo.queued': 'Tallennettu puhelimeen. Kuva tarkistetaan, kun olet taas verkossa.',
   'report.photo.failure.refused': 'Kuvaa ei voitu tarkistaa. Voit silti tallentaa raportin.',
   'report.offline.title': 'Offline-tila · valmis jonoon',
   'report.offline.body':

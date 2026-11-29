@@ -5,6 +5,11 @@ import { useState } from 'react';
 import { PostVisitFeedbackScreen } from '@/features/discover';
 import { clearLastFinalized, useVisitSession, type VisitSessionVisit } from '@/features/visits';
 import { appMediaApi, expoPhotoCapture, expoPhotoResizer } from '@/services/media';
+import {
+  flushAppPhotoQueue,
+  queueAnalysisPhoto,
+  unqueueAnalysisPhoto,
+} from '@/services/photo-queue';
 import { enqueueReport } from '@/services/report-queue';
 import { appReportsApi, flushReportQueue } from '@/services/reports';
 
@@ -43,12 +48,15 @@ export default function PostVisitFeedbackRoute() {
       photos={{
         capture: expoPhotoCapture,
         mediaApi: appMediaApi,
+        queuePhoto: queueAnalysisPhoto,
+        unqueuePhoto: unqueueAnalysisPhoto,
         resize: expoPhotoResizer,
       }}
       onSave={async (report) => {
         await enqueueReport(report);
         // Kept on the phone first, then sent: without signal it waits in the queue for the next pass.
-        void flushReportQueue(appReportsApi)
+        void flushAppPhotoQueue()
+          .then(() => flushReportQueue(appReportsApi))
           .then(() => queryClient.invalidateQueries({ queryKey: ['me'] }))
           .catch(() => undefined);
         clearLastFinalized();
