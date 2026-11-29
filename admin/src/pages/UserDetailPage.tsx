@@ -2,6 +2,13 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import type { RevokeSessionsResponse, UserDetail } from '../api/types';
+
+interface SetTrustResponse {
+  id: string;
+  trust: number;
+  previous_trust: number;
+  recompute_jobs: number;
+}
 import { ActionDialog } from '../components/ActionDialog';
 import { VisibilityBadge } from '../components/VisibilityBadge';
 import {
@@ -10,6 +17,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  Field,
   Loading,
   PageHeader,
   Stars,
@@ -47,11 +55,41 @@ export function UserDetailPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [revoking, setRevoking] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [trustOpen, setTrustOpen] = useState(false);
+  const [trustInput, setTrustInput] = useState('');
+  const [settingTrust, setSettingTrust] = useState(false);
+  const [trustError, setTrustError] = useState<string | null>(null);
 
   if (!id) return <EmptyState title="No account id in this URL" />;
   if (loading && !data) return <Loading label="Reading the account…" />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return null;
+
+  const parsedTrust =
+    trustInput.trim() === '' ? Number.NaN : Number(trustInput);
+  const trustValid = parsedTrust >= 0 && parsedTrust <= 1;
+
+  const setTrust = async (reason: string, confirmation: string) => {
+    setSettingTrust(true);
+    setTrustError(null);
+    try {
+      const result = await api<SetTrustResponse>(`/admin/users/${id}/trust`, {
+        method: 'PATCH',
+        body: { trust: parsedTrust, reason },
+        confirmation,
+      });
+      toast(
+        'good',
+        `Trust set to ${formatTrust(result.trust)} · ${result.recompute_jobs} zone score${result.recompute_jobs === 1 ? '' : 's'} queued to recompute.`,
+      );
+      setTrustOpen(false);
+      reload();
+    } catch (cause) {
+      setTrustError(errorMessage(cause));
+    } finally {
+      setSettingTrust(false);
+    }
+  };
 
   const revokeSessions = async (reason: string, confirmation: string) => {
     setRevoking(true);
@@ -89,6 +127,15 @@ export function UserDetailPage() {
             </Link>
             <Button onClick={reload} loading={loading}>
               Refresh
+            </Button>
+            <Button
+              onClick={() => {
+                setTrustError(null);
+                setTrustInput(String(data.trust));
+                setTrustOpen(true);
+              }}
+            >
+              Set trust
             </Button>
             <Button
               variant="danger"
@@ -131,7 +178,7 @@ export function UserDetailPage() {
             <strong>
               <TrustBadge value={data.trust} />
             </strong>
-            <small>read-only until 6.5</small>
+            <small>edit with a reason</small>
           </div>
           <div className="kv">
             <span>Reports</span>
@@ -156,9 +203,7 @@ export function UserDetailPage() {
           title="Active sessions"
           subtitle="Refresh tokens that can still issue a new access token."
           actions={
-            <span className="muted small">
-              {data.sessions.length} active
-            </span>
+            <span className="muted small">{data.sessions.length} active</span>
           }
         >
           {data.sessions.length === 0 ? (
@@ -214,14 +259,16 @@ export function UserDetailPage() {
               <dt>Alert radius</dt>
               <dd>
                 <strong>{data.alert_radius_km} km</strong>
-                <small>species interest: {data.species_interest.join(', ') || 'none'}</small>
+                <small>
+                  species interest: {data.species_interest.join(', ') || 'none'}
+                </small>
               </dd>
             </div>
           </dl>
           <div className="notice">
-            <strong>Role changes stay in Accounts.</strong> This page is for
-            investigation; it does not expose a trust editor. Feature 6.5 owns
-            the rule that changes trust.
+            <strong>Role changes stay in Accounts.</strong> Trust can be set
+            here with a reason; every change is audited and the zones this
+            account reported in are rescored.
           </div>
         </Card>
       </div>
@@ -243,7 +290,9 @@ export function UserDetailPage() {
               tabIndex={0}
             >
               <table>
-                <caption className="sr-only">Recent reports by this account</caption>
+                <caption className="sr-only">
+                  Recent reports by this account
+                </caption>
                 <thead>
                   <tr>
                     <th scope="col">When</th>
@@ -301,7 +350,9 @@ export function UserDetailPage() {
               tabIndex={0}
             >
               <table>
-                <caption className="sr-only">Recent visits by this account</caption>
+                <caption className="sr-only">
+                  Recent visits by this account
+                </caption>
                 <thead>
                   <tr>
                     <th scope="col">Started</th>
@@ -365,7 +416,9 @@ export function UserDetailPage() {
             tabIndex={0}
           >
             <table>
-              <caption className="sr-only">Audit entries for this account</caption>
+              <caption className="sr-only">
+                Audit entries for this account
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">When</th>
@@ -417,10 +470,44 @@ export function UserDetailPage() {
       </Card>
 
       <p className="muted small">
-        Trust is {formatTrust(data.trust)} from <code>user_trust</code>, with the
-        schema default of {formatTrust(0.5)} when no row exists. It is shown for
-        investigation, not editing.
+        Trust is {formatTrust(data.trust)} from <code>user_trust</code>, with
+        the schema default of {formatTrust(0.5)} when no row exists. Automatic
+        updates keep running after a manual change.
       </p>
+
+      <ActionDialog
+        open={trustOpen}
+        title="Set trust"
+        consequence={`Trust weights how much ${data.email}'s reports count in zone scores. The change is audited and the zones they recently reported in are rescored.`}
+        confirmLabel="Set trust"
+        reasonLabel="Why is this trust changing?"
+        minReasonLength={10}
+        extraValid={trustValid}
+        destructive
+        tone="primary"
+        busy={settingTrust}
+        error={trustError}
+        onClose={() => setTrustOpen(false)}
+        onConfirm={(reason, confirmation) =>
+          void setTrust(reason, confirmation)
+        }
+      >
+        <Field
+          label="New trust (0 to 1)"
+          htmlFor="trust-value"
+          hint="Currently the value shown on this page."
+        >
+          <input
+            id="trust-value"
+            type="number"
+            min={0}
+            max={1}
+            step={0.05}
+            value={trustInput}
+            onChange={(event) => setTrustInput(event.target.value)}
+          />
+        </Field>
+      </ActionDialog>
 
       <ActionDialog
         open={dialogOpen}
