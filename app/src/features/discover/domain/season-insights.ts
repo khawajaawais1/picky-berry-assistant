@@ -170,7 +170,7 @@ export function syncedHistoryRows(
     clientId: string | null;
     zoneName: string | null;
     species: string;
-    amountKg: number | null;
+    amount: { value: number; unit: string } | null;
     minutes: number | null;
     recordedAt: string;
   }[],
@@ -180,7 +180,10 @@ export function syncedHistoryRows(
   return reports
     .filter((report) => report.clientId === null || !queuedIds.has(report.clientId))
     .map((report) => ({
-      amountText: report.amountKg === null ? '' : `${formatDecimal(report.amountKg, locale)} kg`,
+      amountText:
+        report.amount === null
+          ? ''
+          : `${formatDecimal(report.amount.value, locale)} ${report.amount.unit}`,
       date: formatShortDate(report.recordedAt, locale),
       minutes: report.minutes ?? 0,
       recordedAt: report.recordedAt,

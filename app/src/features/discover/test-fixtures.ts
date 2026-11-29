@@ -77,7 +77,7 @@ export const OWN_REPORTS = [
     zoneName: 'Laajavuori 14',
     species: 'lingonberry',
     rating: 4,
-    amountKg: 1.3,
+    amount: { value: 1.3, unit: 'kg' as const },
     minutes: 52,
     recordedAt: '2026-08-28T10:55:00.000Z',
   },

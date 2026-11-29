@@ -15,11 +15,17 @@ export class ReportsReadError extends Error {
 
 export type ReportTrust = 'trusted' | 'unverified';
 
+/**
+ * What a picker said they harvested, in the unit the server stored it in: feedback sent on the
+ * current contract carries litres (`amount_l`), reports from before it carry kilograms.
+ */
+export type ReportAmount = { value: number; unit: 'kg' | 'L' };
+
 export type ZoneReport = {
   id: string;
   species: string;
   rating: number;
-  amountKg: number | null;
+  amount: ReportAmount | null;
   minutes: number | null;
   trust: ReportTrust;
   recordedAt: string;
@@ -39,7 +45,7 @@ export type OwnReport = {
   zoneName: string | null;
   species: string;
   rating: number;
-  amountKg: number | null;
+  amount: ReportAmount | null;
   minutes: number | null;
   recordedAt: string;
 };
@@ -80,6 +86,13 @@ const str = (value: unknown): string | null => (typeof value === 'string' ? valu
 const num = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
 
+function parseAmount(value: Record<string, unknown>): ReportAmount | null {
+  const litres = num(value.amount_l);
+  if (litres !== null) return { value: litres, unit: 'L' };
+  const kilograms = num(value.amount_kg);
+  return kilograms === null ? null : { value: kilograms, unit: 'kg' };
+}
+
 /** The picker's typed harvest ("1,3", "1.3 kg") as kilograms, or nothing when it is not one. */
 export function parseKilograms(text: string): number | null {
   const match = /^\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:kg)?\s*$/i.exec(text);
@@ -101,7 +114,7 @@ function parseZoneReport(value: unknown): ZoneReport | null {
     id,
     species,
     rating,
-    amountKg: num(value.amount_kg) ?? num(value.amount_l),
+    amount: parseAmount(value),
     minutes: num(value.minutes),
     trust: value.trust === 'trusted' ? 'trusted' : 'unverified',
     recordedAt,
@@ -137,7 +150,7 @@ function parseOwnReport(value: unknown): OwnReport | null {
     zoneName: str(value.zone_name),
     species,
     rating,
-    amountKg: num(value.amount_kg) ?? num(value.amount_l),
+    amount: parseAmount(value),
     minutes: num(value.minutes),
     recordedAt,
   };
