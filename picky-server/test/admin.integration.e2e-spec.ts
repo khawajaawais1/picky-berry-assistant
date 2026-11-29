@@ -137,8 +137,8 @@ interface AuditIntegrityRow {
 }
 
 /**
- * The suite covers moderation visibility (hide/restore) but not trust verdicts: feature
- * 6.5 has not frozen those rules. Queue coverage is limited to the retry/dedupe/conflict
+ * The suite covers moderation visibility (hide/restore), the trust editor and the trust
+ * verdicts (confirm/reject, ADR 0012). Queue coverage is limited to the retry/dedupe/conflict
  * paths that the current jobs schema implements; lease/reaper tests arrive with P0.2.
  */
 describe('Admin API against PostGIS (integration)', () => {
@@ -199,6 +199,12 @@ describe('Admin API against PostGIS (integration)', () => {
         path: `/api/v1/admin/users/${f.targetId}/role`,
         status: 200,
         body: { role: 'buyer', reason: 'authorization matrix' },
+      },
+      {
+        method: 'patch',
+        path: `/api/v1/admin/users/${f.targetId}/trust`,
+        status: 200,
+        body: { trust: 0.7, reason: 'authorization matrix check' },
       },
       {
         method: 'post',
@@ -696,6 +702,140 @@ describe('Admin API against PostGIS (integration)', () => {
       [fixtures.pickerId],
     );
     expect(trust.rows[0].trust).toBeCloseTo(0.4, 5);
+  });
+
+  it('sets a user’s trust by hand, audits it and queues the score recompute', async () => {
+    const server = app.getHttpServer();
+
+    const response = await request(server)
+      .patch(`/api/v1/admin/users/${fixtures.pickerId}/trust`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .set('x-request-id', 'trust-edit-test')
+      .send({ trust: 0.7, reason: 'Restored after a manual review.' })
+      .expect(200);
+    expect(response.body).toMatchObject({
+      id: fixtures.pickerId,
+      trust: 0.7,
+      previous_trust: 0.4,
+      recompute_jobs: 1,
+    });
+
+    const stored = await database.pool.query<{ trust: number }>(
+      'SELECT trust FROM user_trust WHERE user_id = $1',
+      [fixtures.pickerId],
+    );
+    expect(stored.rows[0].trust).toBeCloseTo(0.7, 5);
+
+    const job = await database.pool.query<{ type: string; status: string }>(
+      'SELECT type, status FROM jobs WHERE dedupe_key = $1',
+      [`recompute:${fixtures.zoneId}:bilberry`],
+    );
+    expect(job.rows[0]).toMatchObject({
+      type: 'recompute_zone_score',
+      status: 'queued',
+    });
+
+    const audit = await database.pool.query<AuditIntegrityRow>(
+      `SELECT actor_id, reason, before_data, after_data, outcome, detail, request_id
+       FROM audit_log WHERE action = 'user.trust' AND target_id = $1`,
+      [fixtures.pickerId],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0]).toMatchObject({
+      actor_id: fixtures.adminId,
+      reason: 'Restored after a manual review.',
+      before_data: { trust: 0.4 },
+      after_data: { trust: 0.7 },
+      outcome: 'success',
+      request_id: 'trust-edit-test',
+    });
+  });
+
+  it('refuses a trust outside 0 to 1, a short reason and an unknown account', async () => {
+    const server = app.getHttpServer();
+    const patch = (id: string, body: Record<string, unknown>) =>
+      request(server)
+        .patch(`/api/v1/admin/users/${id}/trust`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(body);
+
+    await patch(fixtures.pickerId, {
+      trust: 1.5,
+      reason: 'Far too trusting a value.',
+    }).expect(422);
+    await patch(fixtures.pickerId, { trust: 0.5, reason: 'too short' }).expect(
+      422,
+    );
+    await patch('00000000-0000-4000-8000-0000000000ff', {
+      trust: 0.5,
+      reason: 'There is nobody with this id.',
+    }).expect(404);
+
+    const stored = await database.pool.query<{ trust: number }>(
+      'SELECT trust FROM user_trust WHERE user_id = $1',
+      [fixtures.pickerId],
+    );
+    expect(stored.rows[0].trust).toBeCloseTo(0.4, 5);
+  });
+
+  it('confirm raises and reject lowers the reporter’s trust, and a report is judged once', async () => {
+    const server = app.getHttpServer();
+    const judge = (reportId: string, verdict: string) =>
+      request(server)
+        .post(`/api/v1/admin/reports/${reportId}/verdict`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ verdict, reason: 'Compared with the photo evidence.' });
+    const trustOf = async (userId: string) =>
+      (
+        await database.pool.query<{ trust: number }>(
+          'SELECT trust FROM user_trust WHERE user_id = $1',
+          [userId],
+        )
+      ).rows[0].trust;
+
+    const confirmed = await judge(fixtures.lowReportId, 'confirm').expect(200);
+    expect(confirmed.body).toMatchObject({
+      id: fixtures.lowReportId,
+      verdict: 'confirm',
+      trust_before: 0.4,
+      trust_after: 0.45,
+      hidden: false,
+    });
+    expect(await trustOf(fixtures.pickerId)).toBeCloseTo(0.45, 5);
+
+    const again = await judge(fixtures.lowReportId, 'reject').expect(409);
+    expect((again.body as ProblemResponse).error.code).toBe(
+      'REPORT_ALREADY_JUDGED',
+    );
+    expect(await trustOf(fixtures.pickerId)).toBeCloseTo(0.45, 5);
+
+    const rejected = await judge(fixtures.highReportId, 'reject').expect(200);
+    expect(rejected.body).toMatchObject({
+      verdict: 'reject',
+      trust_before: 0.9,
+      trust_after: 0.8,
+      hidden: true,
+      admin_hidden: true,
+    });
+    expect(await trustOf(fixtures.targetId)).toBeCloseTo(0.8, 5);
+
+    const publicReports = await request(server)
+      .get(`/api/v1/zones/${fixtures.zoneId}/reports`)
+      .query({ species: 'lingonberry' })
+      .set('Authorization', `Bearer ${pickerToken}`)
+      .expect(200);
+    expect((publicReports.body as ModerationListResponse).reports).toEqual([]);
+
+    const audit = await database.pool.query<AuditIntegrityRow>(
+      `SELECT before_data, after_data, reason FROM audit_log
+       WHERE action = 'report.verdict' AND outcome = 'success' ORDER BY id`,
+    );
+    expect(audit.rows).toHaveLength(2);
+    expect(audit.rows[1]).toMatchObject({
+      before_data: { trust: 0.9, hidden: false },
+      after_data: { trust: 0.8, hidden: true },
+      reason: 'Compared with the photo evidence.',
+    });
   });
 
   it('shows reporter trust and evidence in the zone detail', async () => {

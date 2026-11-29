@@ -87,7 +87,8 @@ them with the feature's owner.
 |---|-------|-----|--------|
 | 1 | Agreeing reports raise a user's trust; outliers and flagged reports do not move scores | Seed several reports, run the drain, read the zone score | |
 | 2 | An admin-hidden report disappears from public reads, scores and analytics, and comes back on restore | Admin moderation page | |
-| 3 | Trust is read-only in the console (editing is deferred, ADR 0008 (`docs/decisions/`)) | Admin user detail | |
+| 3 | An admin sets a user's trust with a reason (≥10 chars); the audit row shows before and after; the zone score recomputes with the new weight (ADR 0012) | Admin user detail, `GET /admin/audit?action=user.trust` | |
+| 4 | `confirm` raises and `reject` lowers the reporter's trust by 0.05 / 0.10, `reject` hides the report, and a second verdict on the same report is refused | Admin moderation page | |
 
 ### 6.6 Yield prediction
 

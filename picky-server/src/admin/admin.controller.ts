@@ -29,6 +29,7 @@ import { MapQueryDto } from './dto/map-query.dto';
 import { OperationsAlertsQueryDto } from './dto/operations-alerts-query.dto';
 import { RecomputeDto } from './dto/recompute.dto';
 import { ReportVerdictDto } from './dto/report-verdict.dto';
+import { UpdateTrustDto } from './dto/update-trust.dto';
 import { RetryJobDto } from './dto/retry-job.dto';
 import { ReportsQueryDto } from './dto/reports-query.dto';
 import { RevokeSessionsDto } from './dto/revoke-sessions.dto';
@@ -230,6 +231,27 @@ export class AdminController {
     return this.admin.updateUserRole(
       userId,
       body,
+      request.user.id,
+      requestIdOf(request),
+      meta.ip,
+      meta.userAgent,
+    );
+  }
+
+  @Patch('users/:id/trust')
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  updateUserTrust(
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 422 }))
+    userId: string,
+    @Body() body: UpdateTrustDto,
+    @Req() request: AdminRequest,
+  ): Promise<Record<string, unknown>> {
+    const meta = requestMetaOf(request);
+    return this.admin.setUserTrust(
+      userId,
+      body.trust,
+      body.reason,
       request.user.id,
       requestIdOf(request),
       meta.ip,
