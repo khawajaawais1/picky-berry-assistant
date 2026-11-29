@@ -86,7 +86,8 @@ describe('AdminService report triage filters', () => {
       sort: 'newest',
     })) as { reports: Record<string, unknown>[] };
 
-    expect(String(query.mock.calls[1]?.[0])).toContain('r.flags');
+    const calls = query.mock.calls as unknown[][];
+    expect(String(calls[1]?.[0])).toContain('r.flags');
     expect(result.reports[0]).toMatchObject({
       flags: ['admin_hidden'],
       hidden: true,
@@ -156,7 +157,7 @@ describe('AdminService report triage filters', () => {
       admin_hidden: true,
       job_id: 42,
     });
-    const auditCall = clientQuery.mock.calls.find(([sql]) =>
+    const auditCall = (clientQuery.mock.calls as unknown[][]).find(([sql]) =>
       String(sql).includes('INSERT INTO audit_log'),
     );
     expect(auditCall).toBeDefined();

@@ -454,7 +454,7 @@ describe('Admin API against PostGIS (integration)', () => {
       .query({ species: 'bilberry' })
       .set('Authorization', `Bearer ${pickerToken}`)
       .expect(200);
-    expect(before.body.reports).toHaveLength(1);
+    expect((before.body as ModerationListResponse).reports).toHaveLength(1);
 
     const hidden = await request(server)
       .post(`/api/v1/admin/reports/${fixtures.lowReportId}/verdict`)
@@ -462,47 +462,50 @@ describe('Admin API against PostGIS (integration)', () => {
       .set('x-request-id', 'hide-report-test')
       .send({ verdict: 'hide', reason: 'The report shows the wrong species.' })
       .expect(200);
-    expect(hidden.body as ReportVerdictResponse).toMatchObject({
+    const verdict = hidden.body as ReportVerdictResponse;
+    expect(verdict).toMatchObject({
       id: fixtures.lowReportId,
       flags: ['admin_hidden'],
       hidden: true,
       admin_hidden: true,
-      job_id: expect.any(Number),
       deduplicated: false,
     });
+    expect(typeof verdict.job_id).toBe('number');
 
     const afterHide = await request(server)
       .get(publicPath)
       .query({ species: 'bilberry' })
       .set('Authorization', `Bearer ${pickerToken}`)
       .expect(200);
-    expect(afterHide.body.reports).toEqual([]);
+    expect((afterHide.body as ModerationListResponse).reports).toEqual([]);
 
     const adminList = await request(server)
       .get('/api/v1/admin/reports')
       .query({ species: 'bilberry' })
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
-    expect(adminList.body.reports[0]).toMatchObject({
-      id: fixtures.lowReportId,
-      flags: ['admin_hidden'],
-      hidden: true,
-      admin_hidden: true,
-    });
+    expect((adminList.body as ModerationListResponse).reports[0]).toMatchObject(
+      {
+        id: fixtures.lowReportId,
+        flags: ['admin_hidden'],
+        hidden: true,
+        admin_hidden: true,
+      },
+    );
 
     const hiddenList = await request(server)
       .get('/api/v1/admin/reports')
       .query({ species: 'bilberry', visibility: 'hidden' })
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
-    expect(hiddenList.body.reports).toHaveLength(1);
+    expect((hiddenList.body as ModerationListResponse).reports).toHaveLength(1);
 
     const visibleList = await request(server)
       .get('/api/v1/admin/reports')
       .query({ species: 'bilberry', visibility: 'visible' })
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
-    expect(visibleList.body.reports).toEqual([]);
+    expect((visibleList.body as ModerationListResponse).reports).toEqual([]);
 
     const job = await database.pool.query<{
       type: string;
@@ -580,20 +583,23 @@ describe('Admin API against PostGIS (integration)', () => {
       .set('x-request-id', 'restore-report-test')
       .send({ verdict: 'restore', reason: 'Second look confirmed the report.' })
       .expect(200);
-    expect(restored.body as ReportVerdictResponse).toMatchObject({
+    const restoredVerdict = restored.body as ReportVerdictResponse;
+    expect(restoredVerdict).toMatchObject({
       id: fixtures.lowReportId,
       flags: [],
       hidden: false,
       admin_hidden: false,
-      job_id: expect.any(Number),
     });
+    expect(typeof restoredVerdict.job_id).toBe('number');
 
     const afterRestore = await request(server)
       .get(publicPath)
       .query({ species: 'bilberry' })
       .set('Authorization', `Bearer ${pickerToken}`)
       .expect(200);
-    expect(afterRestore.body.reports).toHaveLength(1);
+    expect((afterRestore.body as ModerationListResponse).reports).toHaveLength(
+      1,
+    );
 
     const trust = await database.pool.query<{ trust: number }>(
       'SELECT trust FROM user_trust WHERE user_id = $1',
