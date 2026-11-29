@@ -125,3 +125,10 @@ Full catalogue, sprints and status: [`../docs/features/README.md`](../docs/featu
 | [docs/design-source.md](docs/design-source.md) | The Figma design inventory, screen-by-screen status, and how values are extracted |
 | [docs/plans/team-mvp-plan.md](docs/plans/team-mvp-plan.md) | The team's MVP plan as it concerns the app |
 | [docs/adr/](docs/adr/) | Why the app's architecture is what it is |
+
+## Web build
+
+The web build (`npm run web`) is a **development tool only**. The session is kept in
+memory, so a full page reload signs the user out. This is intentional: persisting
+tokens in browser storage would expose them to any script running on the page
+(SECURITY.md). Native builds use the secure store.
