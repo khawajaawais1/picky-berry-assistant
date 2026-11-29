@@ -163,6 +163,10 @@ components:
         visits: { $ref: '#/components/schemas/ZoneVisitStats' }
         reports: { $ref: '#/components/schemas/ZoneReportStats' }
         daily:
+          description: >-
+            One entry per day, from the last materialized-view refresh (see `as_of`); the
+            visits and reports summaries are live. A day that only 1 to `min_users` - 1
+            people contributed to is `null`, an empty day is 0.
           type: array
           items: { $ref: '#/components/schemas/ZoneDailyActivity' }
     ZoneVisitStats:
