@@ -13,6 +13,7 @@ describe('AdminService audit filters', () => {
       { pool: { query } } as unknown as DbService,
       {} as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
 
     await service.listAudit({

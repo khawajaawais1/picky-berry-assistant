@@ -27,6 +27,7 @@ describe('JobsRunnerService', () => {
       error: jest.fn(),
       warn: jest.fn(),
     };
+    const alerts = { evaluate: jest.fn().mockResolvedValue({}) };
     const runner = new JobsRunnerService(
       { pool: { query } } as unknown as DbService,
       {
@@ -39,6 +40,7 @@ describe('JobsRunnerService', () => {
       {
         get: (_key: string, defaultValue: unknown) => defaultValue,
       } as unknown as ConfigService,
+      alerts as never,
       logger as unknown as PinoLogger,
     );
 
@@ -69,6 +71,7 @@ describe('JobsRunnerService', () => {
       ]),
     );
     expect(JSON.stringify(result)).not.toContain('private-report-data');
+    expect(alerts.evaluate).toHaveBeenCalledTimes(1);
   });
 
   it('reports a lost lease as a warning rather than a handler error', async () => {
@@ -93,6 +96,7 @@ describe('JobsRunnerService', () => {
       error: jest.fn(),
       warn: jest.fn(),
     };
+    const alerts = { evaluate: jest.fn().mockResolvedValue({}) };
     const runner = new JobsRunnerService(
       { pool: { query } } as unknown as DbService,
       { handle: jest.fn() } as unknown as MlJobsService,
@@ -101,6 +105,7 @@ describe('JobsRunnerService', () => {
       {
         get: (_key: string, defaultValue: unknown) => defaultValue,
       } as unknown as ConfigService,
+      alerts as never,
       logger as unknown as PinoLogger,
     );
 
@@ -119,5 +124,44 @@ describe('JobsRunnerService', () => {
       'Job lease was lost before completion.',
     );
     expect(logger.error).not.toHaveBeenCalled();
+    expect(alerts.evaluate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not fail the queue run when alert evaluation throws', async () => {
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce({ rows: [{ stale: false }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ count: 0 }] });
+    const logger = {
+      setContext: jest.fn(),
+      error: jest.fn(),
+      warn: jest.fn(),
+    };
+    const alerts = {
+      evaluate: jest.fn().mockRejectedValue(new Error('webhook is down')),
+    };
+    const runner = new JobsRunnerService(
+      { pool: { query } } as unknown as DbService,
+      { handle: jest.fn() } as unknown as MlJobsService,
+      { handle: jest.fn() } as never,
+      { enqueue: jest.fn() } as never,
+      {
+        get: (_key: string, defaultValue: unknown) => defaultValue,
+      } as unknown as ConfigService,
+      alerts as never,
+      logger as unknown as PinoLogger,
+    );
+
+    await expect(runner.run()).resolves.toEqual({
+      ran: 0,
+      failed: 0,
+      remaining: 0,
+      errors: [],
+    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ err: expect.any(Error) as unknown }),
+      'Operations alert evaluation failed',
+    );
   });
 });

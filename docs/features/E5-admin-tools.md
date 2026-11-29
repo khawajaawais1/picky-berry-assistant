@@ -225,6 +225,16 @@ and reaping functions and their exact semantics are in
   `explanation.model_version` and out-of-range numeric values are also checked. Every check
   names an owner, a threshold and a runbook. Ingest runs are checked only when `ingest_runs` is
   installed.
+- **Operations alerting** is opt-in (`OPS_ALERTS_ENABLED`) and pushes the same health snapshot
+  to `OPS_ALERTS_WEBHOOK_URL` on every job-runner tick. Warn/fail checks are delivered with a
+  cooldown (`OPS_ALERTS_COOLDOWN_MINUTES`) so an unchanged status is not repeated; a status
+  change escalates immediately and a return to ok sends one recovery. The payload is structured
+  JSON or Slack text (`OPS_ALERTS_WEBHOOK_FORMAT`). `ops_alert_state` stores the last notified
+  status so a restart does not repeat it, and every delivery attempt is written to `audit_log`
+  as `ops.alert` / `ops.alert.recovery` with the check id, status and delivery outcome. The
+  webhook URL is server configuration and is never written to the audit log or the browser.
+  Evaluation runs on every job-runner tick; the deployed schedule is the daily Vercel cron, so
+  tighten it (or call `/api/v1/internal/jobs/run`) where faster detection is needed.
 - **Recompute** keeps the existing dedupe keys (`recompute_all`, `recompute:<zone>`), so repeated
   clicks do not queue a flood.
 - **Retry** uses `retry:<job id>` as its dedupe key and only accepts `done` or `failed` jobs.
@@ -301,6 +311,7 @@ and role carries a text label as well as a colour.
 | 7 | Run against staging with pilot data; role/audit/retry checks; Vercel project + CORS allow-list | ⬜ operational check (needs staging access) |
 | 8a | Report visibility: hide/restore with audit, public-read exclusion, score and analytics refresh | ✅ this branch |
 | 8b | Zone geometry authoring, trust-rule editor, 6.5 validation verdicts, media review | ⬜ blocked on ADR-009/6.5 and missing media bytes |
+| 8c | Operations alerting: configurable webhook for warn/fail checks with cooldown, escalation, recovery and audit evidence | ✅ `feat/salman/ops-alerts` |
 
 The panel is deliberately built against the tables that exist. Report visibility uses the
 existing flags column; trust edits remain read-only and labelled with the feature that owns
@@ -328,7 +339,9 @@ hand-written types remain where the contract still says `additionalProperties: t
   from the request string.
 - **Frontend:** `tsc --noEmit`, ESLint, Vitest/Testing Library and `vite build` gate the branch.
   Server tests cover the operations-health builder, thresholds and SQL availability path;
-  frontend tests cover the privileged-action/drawer primitives. Route smoke is manual against a
+  `ops-alerts.service.spec.ts` covers the alert threshold, cooldown, escalation, recovery,
+  Slack payload and failed-delivery audit, and the runner spec proves a webhook failure cannot
+  fail the queue run. Frontend tests cover the privileged-action/drawer primitives. Route smoke is manual against a
   database, and empty states are part of the acceptance check. Last smoke (22 Nov 2026): the
   production build, served with the `vercel.json` headers, against the integration fixtures —
   every route in §7 rendered with data, a zone recompute landed in the audit log, there were no

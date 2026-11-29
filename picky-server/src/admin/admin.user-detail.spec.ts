@@ -20,6 +20,7 @@ describe('AdminService account investigation', () => {
       } as unknown as DbService,
       {} as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
   });
 
@@ -133,6 +134,7 @@ describe('AdminService account investigation', () => {
       { pool: { query, connect } } as unknown as DbService,
       {} as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
 
     const result = await service.revokeSessions(
@@ -174,6 +176,7 @@ describe('AdminService account investigation', () => {
       } as unknown as DbService,
       {} as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
 
     await expect(

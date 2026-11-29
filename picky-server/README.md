@@ -174,6 +174,11 @@ One-time project setup:
    | `ANALYTICS_REFRESH_MINUTES` | `60` — lazy refresh interval |
    | `JOBS_RUN_TOKEN` | secret for manual internal queue runs |
    | `CRON_SECRET` | Vercel Cron bearer secret |
+   | `OPS_ALERTS_ENABLED` | `true` to push operations-health alerts on each cron tick |
+   | `OPS_ALERTS_WEBHOOK_URL` | Slack incoming webhook or custom JSON endpoint (server-only) |
+   | `OPS_ALERTS_WEBHOOK_FORMAT` | `slack` or `json` (default `json`) |
+   | `OPS_ALERTS_MIN_STATUS` | `warn` (default) or `fail` |
+   | `OPS_ALERTS_PANEL_URL` | console origin used in the “Open Operations” link |
 
    `DEV_AUTH_BYPASS` must be unset or `false`; the API refuses to start in production with it
    on. Without `CORS_ORIGINS` the API allows only the localhost development origins, so the

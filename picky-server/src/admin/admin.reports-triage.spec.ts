@@ -16,6 +16,7 @@ describe('AdminService report triage filters', () => {
       { pool: { query } } as unknown as DbService,
       {} as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
   });
 
@@ -126,6 +127,7 @@ describe('AdminService report triage filters', () => {
       } as unknown as DbService,
       { enqueue } as unknown as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
 
     const result = await service.setReportVerdict(
@@ -206,6 +208,7 @@ describe('AdminService report triage filters', () => {
       } as unknown as DbService,
       { enqueue } as unknown as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
 
     const result = await service.setReportVerdict(
@@ -253,6 +256,7 @@ describe('AdminService report triage filters', () => {
       } as unknown as DbService,
       { enqueue } as unknown as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
 
     const result = await service.setReportVerdict(
@@ -296,6 +300,7 @@ describe('AdminService report triage filters', () => {
       } as unknown as DbService,
       { enqueue: jest.fn() } as unknown as JobsService,
       {} as SpeciesService,
+      {} as never,
     );
 
     await expect(
