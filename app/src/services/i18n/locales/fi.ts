@@ -239,6 +239,7 @@ export const fi: Record<TranslationKey, string> = {
   'discover.details.insight.reportsCount': '{count} raporttia tällä viikolla',
   'discover.details.insight.reportsCountOne': '{count} raportti tällä viikolla',
   'discover.details.insight.history': 'Viimeiset {days} päivää: {low}–{high}',
+  'discover.details.insight.historyFlat': 'Viimeiset {days} päivää: {value}',
   'discover.details.insight.loading': 'Kysytään vyöhykepalvelulta…',
   'discover.details.insight.unavailable': 'Vyöhykepalvelu ei vastannut.',
   'discover.details.sample':

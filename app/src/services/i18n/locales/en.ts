@@ -292,6 +292,7 @@ export const en = {
   'discover.details.insight.reportsCount': '{count} reports this week',
   'discover.details.insight.reportsCountOne': '{count} report this week',
   'discover.details.insight.history': 'Last {days} days: {low}–{high}',
+  'discover.details.insight.historyFlat': 'Last {days} days: {value}',
   'discover.details.insight.loading': 'Asking the zone service…',
   'discover.details.insight.unavailable': 'The zone service could not answer.',
   'discover.details.sample':
