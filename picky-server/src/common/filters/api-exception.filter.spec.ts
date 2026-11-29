@@ -268,4 +268,64 @@ describe('ApiExceptionFilter', () => {
       },
     });
   });
+
+  it('records a refused trust verdict as a verdict, not a visibility change', async () => {
+    const { host } = hostFor({
+      id: 'request-judge',
+      method: 'POST',
+      originalUrl:
+        '/api/v1/admin/reports/00000000-0000-4000-8000-000000000001/verdict',
+      ip: '127.0.0.1',
+      headers: { 'user-agent': 'vitest' },
+      user: { id: 'actor-1', role: 'admin' },
+      body: { verdict: 'confirm', reason: 'checked against the photo' },
+    });
+    const filter = new ApiExceptionFilter(logger, audit);
+
+    await filter.catch(
+      new ConflictException({
+        error: 'REPORT_ALREADY_JUDGED',
+        message: 'This report already has a verdict.',
+      }),
+      host,
+    );
+
+    expect(recordFailure).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'report.verdict',
+        targetType: 'report',
+        targetId: '00000000-0000-4000-8000-000000000001',
+      }),
+    );
+  });
+
+  it('records a refused trust edit against the user', async () => {
+    const { host } = hostFor({
+      id: 'request-trust',
+      method: 'PATCH',
+      originalUrl:
+        '/api/v1/admin/users/00000000-0000-4000-8000-0000000000b1/trust',
+      ip: '127.0.0.1',
+      headers: { 'user-agent': 'vitest' },
+      user: { id: 'actor-1', role: 'admin' },
+      body: { trust: 0.9, reason: 'a long enough reason' },
+    });
+    const filter = new ApiExceptionFilter(logger, audit);
+
+    await filter.catch(
+      new ForbiddenException({
+        error: 'PRODUCTION_CONFIRMATION_REQUIRED',
+        message: 'Production confirmation is required for this action.',
+      }),
+      host,
+    );
+
+    expect(recordFailure).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'user.trust',
+        targetType: 'user',
+        targetId: '00000000-0000-4000-8000-0000000000b1',
+      }),
+    );
+  });
 });
