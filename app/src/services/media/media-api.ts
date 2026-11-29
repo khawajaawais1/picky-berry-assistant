@@ -1,4 +1,4 @@
-import type { ApiFailure, ApiResult } from '@/services/api';
+import type { ApiResult } from '@/services/api';
 
 export type PhotoAnalysis = {
   photoId: string;

@@ -1,6 +1,4 @@
-import type { ApiResult } from '@/services/api';
-
-import { createMediaApi, parsePhotoAnalysis, type PhotoAnalysis } from '../media-api';
+import { createMediaApi, parsePhotoAnalysis } from '../media-api';
 
 function okResponse(body: unknown, status = 201) {
   return { ok: true, status, json: async () => body };
