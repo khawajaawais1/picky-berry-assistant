@@ -68,6 +68,23 @@ describe('createReportsApi', () => {
     expect(request).toHaveBeenCalledWith(
       expect.objectContaining({
         method: 'POST',
+        path: `/visits/${REPORT.visitId}/feedback`,
+        body: {
+          submission_id: REPORT.clientId,
+          ratings: [{ species: 'bilberry', rating: 4, amount_l: 1.3 }],
+        },
+      }),
+    );
+  });
+
+  it('posts a report without a visit to /reports, naming its zone', async () => {
+    const { client, request } = clientAnswering({ ok: true, status: 201, data: { id: 'r1' } });
+    const { visitId: _visitId, ...withoutVisit } = REPORT;
+
+    await expect(createReportsApi({ client }).send(withoutVisit)).resolves.toBe('recorded');
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'POST',
         path: '/reports',
         body: {
           submission_id: REPORT.clientId,
