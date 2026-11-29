@@ -21,6 +21,7 @@ import {
   type Tone,
 } from '../components/ui';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { MlHealthCard } from '../components/MlHealthCard';
 import { RelativeTime } from '../components/RelativeTime';
 import { errorMessage } from '../lib/errors';
 import {
@@ -406,6 +407,8 @@ export function OperationsPage() {
           </Card>
         </div>
       </div>
+
+      <MlHealthCard />
 
       <p className="muted small">
         The server derives freshness, coverage, queue age and lease health from
