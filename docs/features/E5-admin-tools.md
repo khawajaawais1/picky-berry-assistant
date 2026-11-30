@@ -86,8 +86,8 @@ change the reporter's trust. The trust editor (`PATCH /admin/users/:id/trust`) a
 | D3 | `jobs` table and `JobsService.enqueue` | Hassan | Queue, recompute, retry | none needed | ✅ built |
 | D4 | `reports` / `visits` tables and their read/submit API | Hassan | Activity reads | seed scores; insert report/visit rows for local checks | ✅ tables + report API |
 | D5 | `audit_log` | Hassan / Salman | Audit trail | migrations `0010`, `0011` in this branch | ✅ this branch |
-| D6 | Live API origin + CORS for the admin origin | Sabih / Hassan | Deployed panel | local Vite proxy | ✅ `CORS_ORIGINS` allow-list |
-| D7 | Zone validation/moderation rules (6.5) | Hassan | Trust edits and validation verdicts | report visibility, trust editor and confirm/reject verdicts built (ADR 0012); not yet verified on staging | 🟡 |
+| D6 | Live API origin + CORS for the admin origin | Sabih / Hassan | Deployed panel | local Vite proxy | ✅ `CORS_ORIGINS` allow-list + deploy login preflight check |
+| D7 | Zone validation/moderation rules (6.5) | Hassan | Trust edits and validation verdicts | report visibility, trust editor and confirm/reject verdicts built (ADR 0012); verified locally end-to-end against a seeded API + built console + live ML service on 2026-11-29 (`verify:d7`: audit before/after, fixed trust deltas, hide-on-reject, single-judgement, and a drained verdict job that moved the persisted crowberry score 40→42 at trust 0→0.05, shown in the console); staging sign-off pending | 🟡 |
 
 ## 3. Architecture
 
@@ -295,8 +295,9 @@ and role carries a text label as well as a colour.
   database level. Detail is limited to ids, roles, counts and statuses — no tokens, secrets or
   GPS.
 - **Transport:** HTTPS only in deployment. `picky-server` accepts browser calls only from the
-  origins in `CORS_ORIGINS` (the console and Expo web development origins by default); a wildcard
-  is rejected, and a deployed console adds its origin to that list.
+  origins in `CORS_ORIGINS`; a wildcard is rejected. The default list is localhost-only, so a
+  deployed console adds its origin explicitly (the production console is
+  `https://admin-gray-three-78.vercel.app`).
 - **Throttling:** admin mutations inherit the API's throttler and the tighter per-route limits on
   sign-in and recompute.
 
@@ -391,7 +392,7 @@ hand-written types remain where the contract still says `additionalProperties: t
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| A new console origin is missing from `CORS_ORIGINS` | The browser blocks the panel | The API lists only explicit origins; add the deployed console origin to the environment |
+| A new console origin is missing from `CORS_ORIGINS` | The browser blocks the panel | The API lists only explicit origins; add the deployed console origin (`https://admin-gray-three-78.vercel.app` today) to the environment and redeploy |
 | Refresh token in `sessionStorage` is XSS-reachable | Token theft through a future XSS | Strict CSP and `frame-ancestors 'none'` in `admin/vercel.json` (no `unsafe-inline`), no third-party scripts, `HttpOnly` cookie later |
 | Admin queries scan large tables (`reports`, `jobs`) | Slow panel on a big pilot | Indexes exist for zone/time paths; add `created_at` indexes if p95 > 500 ms |
 | Report visibility is a flag, not a trust verdict | Hiding a report leaves existing trust unchanged | Deliberate: 6.5 owns trust validation and ADR-009 requires a versioned rule. The UI labels the action visibility-only and the API never writes `user_trust`. |

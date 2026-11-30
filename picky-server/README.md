@@ -175,7 +175,7 @@ One-time project setup:
    | `DB_SSL` | `require` |
    | `DB_POOL_MAX` | `2` — every function instance opens its own pool |
    | `JWT_SECRET` | 32+ random characters (`openssl rand -hex 32`) |
-   | `CORS_ORIGINS` | the admin console's origin, e.g. `https://picky-admin.vercel.app` |
+   | `CORS_ORIGINS` | comma-separated; must include the deployed console, e.g. `https://admin-gray-three-78.vercel.app,http://localhost:8081` |
    | `APP_PUBLIC_URL` | the app's public origin (used in emails) |
    | `ML_MODE` | `live` |
    | `ML_SERVICE_URL` | ML API origin |
@@ -192,7 +192,7 @@ One-time project setup:
 
    `DEV_AUTH_BYPASS` must be unset or `false`; the API refuses to start in production with it
    on. Without `CORS_ORIGINS` the API allows only the localhost development origins, so the
-   deployed console is blocked.
+   deployed console is blocked. List its origin explicitly in `CORS_ORIGINS`.
 3. **Migrations are not run by Vercel.** Before the first deploy, and whenever a migration is
    added, run them once against the production database from a machine that can reach it:
    `DATABASE_URL=<production url> DB_SSL=require npm run db:migrate`. A database that already

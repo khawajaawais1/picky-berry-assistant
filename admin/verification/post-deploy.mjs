@@ -8,8 +8,10 @@ import {
   assertIgnoreCommandBuildsOnMissing,
   assertIgnoreCommandSkipsUnchanged,
   assertSignInPage,
+  apiBaseUrlFromHealthUrl,
   apiHealthUrlFromBase,
   assetReferences,
+  probeLoginCors,
   expectedAssetType,
   expectedBuildSha,
   readVercelIgnoreCommand,
@@ -108,6 +110,13 @@ async function main() {
         ? `; deployment ${assertBuildDeploymentId(payload, config.expectedDeploymentId)}`
         : '';
       return `${identity}; API ${apiBase}${deploymentId}`;
+    }),
+  );
+
+  results.push(
+    await verify('login CORS preflight for the production console', async () => {
+      const apiBase = apiBaseUrlFromHealthUrl(requireBuiltApiHealthUrl());
+      return probeLoginCors(apiBase);
     }),
   );
 

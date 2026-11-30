@@ -19,6 +19,10 @@ import {
   Pagination,
 } from "../components/ui";
 import {
+  isUnsupportedTargetFilter,
+  useAuditTargetFilter,
+} from "../lib/auditTargetFilter";
+import {
   formatDate,
   formatNumber,
   formatRelative,
@@ -205,24 +209,35 @@ export function AuditPage() {
     setPage(1);
   }, [q, targetType, targetId, days, outcome]);
 
+  // Ask for the exact target first. An API built before that filter answers
+  // 422 VALIDATION_ERROR; only then fetch the newest page and filter it in the
+  // browser, with a visible caveat because older matching rows may be missing.
+  const { fallback: targetFallback, reportUnsupported } =
+    useAuditTargetFilter();
+
   const params = new URLSearchParams({
     page: String(page),
     page_size: String(targetId ? 100 : PAGE_SIZE),
   });
   if (q.trim()) params.set("q", q.trim());
   if (targetType) params.set("target_type", targetType);
-  // The deployed API predates the exact-target filter and rejects `target_id`
-  // with a 422. Filter the fetched page by target here instead.
+  if (targetId && !targetFallback) params.set("target_id", targetId);
   if (days) params.set("days", days);
   if (outcome) params.set("outcome", outcome);
 
   const { data, error, loading, reload } = useApi<AuditResponse>(
     `/admin/audit?${params.toString()}`,
   );
+
+  useEffect(() => {
+    reportUnsupported(error);
+  }, [error, reportUnsupported]);
+
   const entries = targetId
     ? (data?.entries.filter((entry) => entry.target_id === targetId) ?? [])
     : (data?.entries ?? []);
-  const total = targetId ? entries.length : (data?.total ?? 0);
+  const total =
+    targetId && targetFallback ? entries.length : (data?.total ?? 0);
 
   const activeFilters = [q.trim(), targetType, targetId, days, outcome].filter(
     Boolean,
@@ -306,6 +321,13 @@ export function AuditPage() {
             Clear filters
           </Button>
         </div>
+        {targetId && targetFallback ? (
+          <p className="hint audit-target-filter">
+            This API version cannot filter by target id. The log below is the
+            newest 100 entries filtered in the browser, so older matching
+            entries may not appear.
+          </p>
+        ) : null}
         {targetId ? (
           <p className="hint audit-target-filter">
             Exact target <code className="mono">{targetId}</code>{" "}
@@ -320,21 +342,30 @@ export function AuditPage() {
         ) : null}
       </Card>
 
-      {error ? (
+      {error && !isUnsupportedTargetFilter(error) ? (
         <ErrorState error={error} onRetry={reload} />
       ) : loading && !data ? (
         <Loading label="Reading the audit log…" />
       ) : !data ? null : entries.length === 0 ? (
-        <EmptyState title="No audit entries match">
-          Widen the search or target filter. Privileged actions write the first
-          row.
+        <EmptyState
+          title={
+            targetId && targetFallback
+              ? "No matches in the newest 100 entries"
+              : "No audit entries match"
+          }
+        >
+          {targetId && targetFallback
+            ? "This API cannot filter by target, so older entries for this target may exist. Widen the search or use an API build with the exact filter."
+            : "Widen the search or target filter. Privileged actions write the first row."}
         </EmptyState>
       ) : (
         <Card
           title={`${formatNumber(total)} ${total === 1 ? "entry" : "entries"}`}
           subtitle={
             targetId
-              ? "Filtered to the exact target from the deep link."
+              ? targetFallback
+                ? "Filtered in the browser from the newest 100 audit entries; older matches may be missing."
+                : "Filtered to the exact target from the deep link."
               : "Newest first. The actor's email is joined on read; detail keeps its recorded shape."
           }
         >
@@ -446,7 +477,7 @@ export function AuditPage() {
               </tbody>
             </table>
           </div>
-          {targetId ? null : (
+          {targetId && targetFallback ? null : (
             <Pagination
               page={data.page}
               pageSize={data.page_size}

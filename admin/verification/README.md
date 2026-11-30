@@ -21,8 +21,12 @@ edge cases the panel is supposed to make visible without SQL.
 | Kit tests | `verification/tests/*.test.mjs`, run by `npm run verify:test` |
 
 The fixture loader is idempotent: every run replaces the same five report rows, three score rows
-and three job rows, and upserts one verification zone and one soft-deleted account. It creates no
-passwords and never runs in production. Seed the real admin and picker accounts separately.
+and three job rows, and upserts one verification zone and one soft-deleted account. It also creates
+a fresh set of four D7 trust/verdict reports, because a report can be judged only once, and
+removes the previous set by its own `submission_id = id` marker. Cleanup is scoped to that marker
+in the verification zone and picker, never to ids read from a manifest, so a stale or copied
+manifest cannot delete another report. It creates no passwords and never runs in production. Seed
+the real admin and picker accounts separately.
 
 ## Local run
 
@@ -61,13 +65,28 @@ DATABASE_URL="$DATABASE_URL" DB_SSL=disable VERIFY_PICKER_EMAIL=picker@example.c
   npm run seed:admin-verification -- --out ../admin/verification/.local/fixtures.json
 ```
 
-Start the API against that database (keep it running in another terminal):
+Start the ML scoring service, which the D7 score drain uses for real (`ml/` needs Python 3.11+).
+Run it from `ml/` so its model files resolve:
+
+```bash
+cd ml
+python3.11 -m venv .venv
+.venv/bin/pip install -r requirements.txt -r requirements-service.txt
+ML_API_KEY=local-ml-key PYTHONPATH=. .venv/bin/uvicorn service.app:app \
+  --host 127.0.0.1 --port 8100
+```
+
+Start the API against that database (keep it running in another terminal). `JOBS_RUN_TOKEN` is the
+worker secret the D7 drain sends as `x-jobs-token`; `ML_MODE=live` makes the worker call the
+service above instead of its built-in scoring client:
 
 ```bash
 npm run build
 PORT=3100 DB_SSL=disable DEV_AUTH_BYPASS=false \
 DATABASE_URL="$DATABASE_URL" \
 CORS_ORIGINS=http://127.0.0.1:4173 \
+ML_MODE=live ML_SERVICE_URL=http://127.0.0.1:8100 ML_API_KEY=local-ml-key \
+JOBS_RUN_TOKEN=local-jobs-token \
 npm run start:prod
 ```
 
@@ -98,12 +117,59 @@ npm run verify:smoke
 The command exits non-zero if any route, API check or edge check fails. Use `--headed` to watch the
 browser, or `npm run verify:smoke -- --headed`. Set `VERIFY_EVIDENCE_DIR` to keep a named run.
 
+## D7 trust and verdict run
+
+`verify:smoke` is read-only. The D7 check (feature 6.5) exercises the write paths instead: the
+trust editor and the confirm/reject verdicts. Run it against the same local stack after re-running
+the fixture loader, which creates fresh, unjudged reports:
+
+```bash
+cd picky-server
+DATABASE_URL="$DATABASE_URL" DB_SSL=disable VERIFY_PICKER_EMAIL=picker@example.com \
+  npm run seed:admin-verification -- --out ../admin/verification/.local/fixtures.json
+cd ../admin
+VERIFY_JOBS_TOKEN=local-jobs-token \
+  node --env-file=verification/.env verification/d7-trust-verdict.mjs
+```
+
+The runner signs in as the admin and the picker, then:
+
+- sets a user's trust with a reason and checks the `user.trust` audit row (before/after, actor,
+  reason), the stored value and the queued `recompute_zone_score` job;
+- refuses an out-of-range trust and a reason shorter than 10 characters;
+- confirms a report (+0.05), rejects another (−0.10, hidden from public zone reads), refuses a
+  second verdict with `REPORT_ALREADY_JUDGED`, and restores the rejected report without giving
+  the trust back;
+- drives the built console's trust dialog, the moderation drawer's confirm verdict and the audit
+  drawer's before/after diff, with screenshots in the same evidence layout;
+- drains the worker (`POST /internal/jobs/run`) for a real verdict: at trust 0 the crowberry
+  baseline is 40 with no evidence, then the verdict raises trust to 0.05 and the worker + live ML
+  service persist 42 with three reports counted and a higher evidence weight. The check fails if
+  `/admin/ml/health` reports the mock scorer, so a stubbed score cannot pass;
+- reloads the zone in the built console and asserts the displayed crowberry score equals the API
+  score; `d7-04-recomputed-score.png` captures it.
+
+The local sign-off run on 2026-11-29 is `verification/evidence/runs/2026-11-29T20-35-57-366Z/`:
+`summary.md` and `results.json` record the completed job id, both scores and the trust/weight
+transition, and `screenshots/d7-04-recomputed-score.png` shows the console's 42.
+
+It writes data by design, so never point it at production. Re-run the fixture loader before each
+run; the D7 reports it names are new, so an earlier verdict cannot block this run. The fixture
+loader also seeds the deterministic `zone_model_scores` baseline the recompute handler needs.
+
+**Reseed before `verify:smoke` after a D7 run.** Draining the queue reaps the fixture's expired
+lease, and `verify:smoke` intentionally asserts that stuck job; a fresh seed (which recreates the
+fixture jobs) restores it. `verify:smoke` itself is read-only, so running it before D7 needs no
+reseed.
+
 ## Staging run
 
 1. Point `DATABASE_URL` at the staging database (never production), run
    `npm run seed:admin-verification -- --out ...` from `picky-server`, then run the built console
    and `npm run verify:smoke` against the staging origins. The fixture loader refuses
    `NODE_ENV=production`; it does not check the host name, so confirm the target before running.
+   For a deployed console, the API's `CORS_ORIGINS` must include its exact origin; the production
+   console is `https://admin-gray-three-78.vercel.app`.
 2. Use a real non-admin picker account. The smoke checks anonymous `401`, picker `403` on every
    admin read endpoint, and that a stored picker session lands on `/sign-in`.
 3. Put the variables above in an untracked `verification/.env` (gitignored) and run

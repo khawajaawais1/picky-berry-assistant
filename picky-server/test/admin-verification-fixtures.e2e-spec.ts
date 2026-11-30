@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import {
   resetAdminFixtures,
@@ -49,7 +50,14 @@ describe('admin verification fixtures', () => {
     expect(manifest.reports.visible_id).toBeTruthy();
     expect(manifest.reports.hidden_id).toBeTruthy();
     expect(manifest.reports.duplicate_ids).toHaveLength(2);
-    expect(reports.rows).toHaveLength(5);
+    // Five fixed rows plus the four fresh D7 trust/verdict reports.
+    expect(reports.rows).toHaveLength(9);
+    const d7 = reports.rows.filter((row) =>
+      manifest.d7.report_ids.includes(row.id),
+    );
+    expect(d7).toHaveLength(4);
+    // The loader marks its own D7 rows so cleanup never depends on a manifest.
+    expect(d7.every((row) => row.submission_id === row.id)).toBe(true);
 
     const visible = reports.rows.find(
       (row) => row.id === manifest.reports.visible_id,
@@ -185,7 +193,37 @@ describe('admin verification fixtures', () => {
       `SELECT count(*)::int AS count FROM jobs
        WHERE dedupe_key LIKE 'admin-verification:%'`,
     );
-    expect(reports.rows[0].count).toBe(5);
+    expect(reports.rows[0].count).toBe(9);
     expect(jobs.rows[0].count).toBe(3);
+
+    const previousD7 = await database.pool.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM reports WHERE id = ANY($1::uuid[])',
+      [first.d7.report_ids],
+    );
+    expect(previousD7.rows[0].count).toBe(0);
+  });
+
+  it('never deletes a report the loader did not mark, even in the verification zone', async () => {
+    const manifest = await seed();
+    const foreignReportId = randomUUID();
+    await database.pool.query(
+      `INSERT INTO reports
+         (id, submission_id, user_id, zone_id, species, rating, flags, created_at)
+       VALUES ($1, $2, $3, $4, 'bilberry', 4, '{}', now())`,
+      [
+        foreignReportId,
+        randomUUID(),
+        manifest.users.picker_id,
+        manifest.zone.id,
+      ],
+    );
+
+    await seed();
+
+    const survived = await database.pool.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM reports WHERE id = $1',
+      [foreignReportId],
+    );
+    expect(survived.rows[0].count).toBe(1);
   });
 });

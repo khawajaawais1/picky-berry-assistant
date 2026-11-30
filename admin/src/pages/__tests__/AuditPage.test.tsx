@@ -2,8 +2,10 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../api/client';
 import type { AuditEntry, AuditResponse } from '../../api/types';
 import { ToastProvider } from '../../components/ui';
+import { resetAuditTargetFilterMode } from '../../lib/auditTargetFilter';
 import { useApi } from '../../lib/useApi';
 import { AuditPage } from '../AuditPage';
 
@@ -90,6 +92,7 @@ function lastPath(): string {
 describe('AuditPage operations target filter', () => {
   beforeEach(() => {
     vi.mocked(useApi).mockReset();
+    resetAuditTargetFilterMode();
     mockAudit();
   });
 
@@ -148,15 +151,85 @@ describe('AuditPage operations target filter', () => {
     expect(screen.getAllByText('admin_hidden').length).toBeGreaterThan(0);
   });
 
-  it('reads an exact target id from the audit deep link', () => {
+  it('uses the exact server-side target filter when the API supports it', () => {
+    vi.mocked(useApi).mockImplementation((path) => ({
+      data: path?.includes('target_id=')
+        ? {
+            entries: [reportVisibility],
+            page: 1,
+            page_size: 100,
+            total: 1,
+          }
+        : auditResponse,
+      error: null,
+      loading: false,
+      reload: vi.fn(),
+    }));
+
     renderPage([
       `/audit?target_type=report&target_id=${reportVisibility.target_id}`,
     ]);
 
     expect(lastPath()).toContain('target_type=report');
-    // The older live API rejects target_id; it is filtered from the response.
-    expect(lastPath()).not.toContain('target_id');
+    expect(lastPath()).toContain(`target_id=${reportVisibility.target_id}`);
+    expect(
+      screen.getByText('Filtered to the exact target from the deep link.'),
+    ).toBeInTheDocument();
     expect(screen.getByText('admin@picky.fi')).toBeInTheDocument();
     expect(screen.queryByText('coverage')).not.toBeInTheDocument();
+  });
+
+  it('falls back to browser filtering, with a caveat, when the API rejects target_id', async () => {
+    vi.mocked(useApi).mockImplementation((path) => ({
+      data: path?.includes('target_id=') ? null : auditResponse,
+      error: path?.includes('target_id=')
+        ? new ApiError(
+            422,
+            'VALIDATION_ERROR',
+            'property target_id should not exist',
+          )
+        : null,
+      loading: false,
+      reload: vi.fn(),
+    }));
+
+    renderPage([
+      `/audit?target_type=report&target_id=${reportVisibility.target_id}`,
+    ]);
+
+    expect(
+      await screen.findByText(/cannot filter by target id/i),
+    ).toBeInTheDocument();
+    expect(lastPath()).not.toContain('target_id');
+    expect(screen.getByText('admin@picky.fi')).toBeInTheDocument();
+    expect(
+      screen.getByText(/older matching entries may not appear/i),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a target_id validation error instead of falling back when the property is known', async () => {
+    vi.mocked(useApi).mockImplementation((path) => ({
+      data: path?.includes('target_id=') ? null : auditResponse,
+      error: path?.includes('target_id=')
+        ? new ApiError(422, 'VALIDATION_ERROR', 'target_id must be a UUID')
+        : null,
+      loading: false,
+      reload: vi.fn(),
+    }));
+
+    renderPage([
+      `/audit?target_type=report&target_id=${reportVisibility.target_id}`,
+    ]);
+
+    expect(
+      await screen.findByText('target_id must be a UUID'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/cannot filter by target id/i),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/older matching entries may not appear/i),
+    ).not.toBeInTheDocument();
+    expect(lastPath()).toContain(`target_id=${reportVisibility.target_id}`);
   });
 });

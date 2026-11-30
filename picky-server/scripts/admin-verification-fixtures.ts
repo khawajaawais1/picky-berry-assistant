@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { cellToParent, latLngToCell } from 'h3-js';
 import { Pool, type PoolClient } from 'pg';
 
@@ -78,6 +79,18 @@ export interface AdminVerificationFixtures {
     duplicate_species: 'crowberry';
     deleted_email: string;
   };
+  /**
+   * Fresh reports for the D7 trust/verdict run. A report can be judged once, so these ids
+   * are new on every seed; the next seed removes the previous set by its marker. The verdict
+   * is recorded in the append-only audit log, never reset.
+   */
+  d7: {
+    confirm_report_id: string;
+    reject_report_id: string;
+    ui_report_id: string;
+    score_report_id: string;
+    report_ids: string[];
+  };
 }
 
 export interface SeedAdminVerificationOptions {
@@ -106,6 +119,10 @@ export async function seedAdminVerificationFixtures(
   options: SeedAdminVerificationOptions = {},
 ): Promise<AdminVerificationFixtures> {
   const pickerEmail = (options.pickerEmail ?? 'picker@example.com').trim();
+  const d7ConfirmReportId = randomUUID();
+  const d7RejectReportId = randomUUID();
+  const d7UiReportId = randomUUID();
+  const d7ScoreReportId = randomUUID();
   const client: PoolClient = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -184,6 +201,43 @@ export async function seedAdminVerificationFixtures(
         [zoneId, species, suitability],
       );
     }
+
+    // The D7 score check needs a model baseline for the recompute handler. Without one the
+    // worker logs "baseline missing" and writes nothing, so seed a deterministic map score.
+    const baselineExplanation = JSON.stringify({
+      model_version: 'admin-verification',
+      rules_version: 'admin-verification',
+      reasons: ['verification_fixture'],
+      inputs: {
+        site_class: 'good',
+        site_potential: 0.6,
+        forest_share: 0.8,
+        reports_used: 0,
+        evidence_weight: 0,
+      },
+    });
+    await client.query(
+      `INSERT INTO zone_model_scores
+         (zone_id, species, score, confidence, ripeness, explanation,
+          score_date, model_version, rules_version)
+       VALUES
+         ($1, 'bilberry', 55, 'medium', 'ripe', $2::jsonb,
+          CURRENT_DATE, 'admin-verification', 'admin-verification'),
+         ($1, 'lingonberry', 50, 'medium', 'ripening', $2::jsonb,
+          CURRENT_DATE, 'admin-verification', 'admin-verification'),
+         ($1, 'crowberry', 40, 'low', 'unripe', $2::jsonb,
+          CURRENT_DATE, 'admin-verification', 'admin-verification')
+       ON CONFLICT (species, zone_id) DO UPDATE
+       SET score = EXCLUDED.score,
+           confidence = EXCLUDED.confidence,
+           ripeness = EXCLUDED.ripeness,
+           explanation = EXCLUDED.explanation,
+           score_date = EXCLUDED.score_date,
+           model_version = EXCLUDED.model_version,
+           rules_version = EXCLUDED.rules_version,
+           computed_at = now()`,
+      [zoneId, baselineExplanation],
+    );
 
     await client.query('DELETE FROM zone_scores WHERE zone_id = $1', [zoneId]);
     await client.query('DELETE FROM zone_scores_current WHERE zone_id = $1', [
@@ -301,6 +355,33 @@ export async function seedAdminVerificationFixtures(
       ],
     );
 
+    // D7 fixture reports are marked by `submission_id = id`, which only this loader writes
+    // (clients send their own submission id). Cleanup keys on that marker inside the
+    // verification zone and picker, never on a manifest, so a stale or copied manifest
+    // cannot delete a report this loader did not create.
+    await client.query(
+      `DELETE FROM reports
+       WHERE zone_id = $1 AND user_id = $2 AND submission_id = id`,
+      [zoneId, pickerRow.id],
+    );
+    await client.query(
+      `INSERT INTO reports
+         (id, submission_id, user_id, zone_id, species, rating, flags, created_at)
+       VALUES
+         ($1, $1, $2, $3, 'bilberry', 4, '{}', now()),
+         ($4, $4, $2, $3, 'bilberry', 2, '{}', now()),
+         ($5, $5, $2, $3, 'bilberry', 3, '{}', now()),
+         ($6, $6, $2, $3, 'crowberry', 5, '{}', now())`,
+      [
+        d7ConfirmReportId,
+        pickerRow.id,
+        zoneId,
+        d7RejectReportId,
+        d7UiReportId,
+        d7ScoreReportId,
+      ],
+    );
+
     await client.query(
       `DELETE FROM jobs WHERE dedupe_key LIKE 'admin-verification:%'`,
     );
@@ -384,6 +465,18 @@ export async function seedAdminVerificationFixtures(
         stale_species: 'lingonberry',
         duplicate_species: 'crowberry',
         deleted_email: VERIFICATION_DELETED_EMAIL,
+      },
+      d7: {
+        confirm_report_id: d7ConfirmReportId,
+        reject_report_id: d7RejectReportId,
+        ui_report_id: d7UiReportId,
+        score_report_id: d7ScoreReportId,
+        report_ids: [
+          d7ConfirmReportId,
+          d7RejectReportId,
+          d7UiReportId,
+          d7ScoreReportId,
+        ],
       },
     };
   } catch (error) {

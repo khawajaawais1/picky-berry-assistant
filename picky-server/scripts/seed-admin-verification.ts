@@ -32,6 +32,9 @@ async function main(): Promise<void> {
     throw new Error('--out needs a file path.');
   }
 
+  // The D7 reports are regenerated on every seed because a report can be judged once. The
+  // loader removes the previous set by its own marker, not from this manifest, so a stale or
+  // copied manifest can never name the rows cleanup deletes.
   const pool = new Pool({
     connectionString,
     max: 2,

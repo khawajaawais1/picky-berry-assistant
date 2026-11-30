@@ -97,9 +97,13 @@ hand-written interfaces remain because several response schemas are still
 `verification/` contains deterministic edge-case fixtures and a Playwright smoke that visits
 every route, checks the admin authorization matrix, exercises hidden/visible/deleted-account
 tooling and writes an evidence pack (`summary.md`, `results.json`, screenshots). It is read-only
-apart from signing in and loading its own fixture rows, and it never deploys. See
-[`verification/README.md`](./verification/README.md) for the local database setup, fixture
-manifest, `npm run verify:smoke` environment and staging procedure.
+apart from signing in and loading its own fixture rows, and it never deploys. The companion D7
+check (`verification/d7-trust-verdict.mjs`, `npm run verify:d7`) exercises the write paths: the
+trust editor and the confirm/reject verdicts through the API and the built console, including the
+audit before/after, then drains the worker so a real verdict's `recompute_zone_score` job applies
+the new trust weight and the persisted score (API and console) is asserted. See
+[`verification/README.md`](./verification/README.md) for the local database, ML service, fixture
+manifest, `verify:smoke` environment, D7 run and staging procedure.
 
 ## Deployment
 
@@ -131,9 +135,22 @@ One-time setup in the Vercel dashboard (needs someone who can install the Vercel
    not `https`: without it the console would call its own static domain instead of the API.
    A local `npm run build` also uses this file, so `vite preview` talks to production; use
    `npm run dev` (proxy to `localhost:3000`) for local work.
-5. **API CORS:** add the console's production origin (e.g. `https://picky-admin.vercel.app`,
-   no path) to `CORS_ORIGINS` on the API and restart it. The API allows only listed origins and
-   rejects a wildcard.
+5. **API CORS:** the production console is `https://admin-gray-three-78.vercel.app`. Set
+   `CORS_ORIGINS` on the API (Production) to that exact bare origin, comma-separated with any
+   other allowed origins, then redeploy the API. The API allows only listed origins and rejects a
+   wildcard; its default is localhost-only, so the deployed console must be listed explicitly.
+   Verify the deployed allowlist before signing in:
+
+   ```bash
+   curl -s -D - -o /dev/null -X OPTIONS \
+     https://picky-berry-assistant.vercel.app/api/v1/auth/login \
+     -H 'Origin: https://admin-gray-three-78.vercel.app' \
+     -H 'Access-Control-Request-Method: POST' \
+     -H 'Access-Control-Request-Headers: content-type' \
+     | grep -i access-control-allow-origin
+   ```
+
+   It must print `access-control-allow-origin: https://admin-gray-three-78.vercel.app`.
 
 Vercel starts the production build as soon as the merge lands; it does not wait for the branch's
 GitHub Actions checks. Branch protection on `main` (required `admin` / `server` checks) keeps a
@@ -142,9 +159,11 @@ the production domain until its smoke passes.
 
 To deploy by hand from `admin/`: `npx vercel --prod`.
 
-After a deploy, sign in and open **Operations** and **Map**. "API not reachable" means
-`VITE_API_BASE_URL` or CORS is wrong; "not integrated with the API yet" means that API version
-lacks the endpoint (deploy the matching `picky-server`).
+After a deploy, sign in and open **Operations** and **Map**. "API not reachable" or a sign-in
+form that says “The API at … could not be reached.” means `VITE_API_BASE_URL` or the API's
+`CORS_ORIGINS` is wrong — check the `access-control-allow-origin` header with the `curl`
+preflight above before retrying credentials. "Not integrated with the API yet" means that API
+version lacks the endpoint (deploy the matching `picky-server`).
 
 `/api/*` is never rewritten to `index.html`, so a wrong API base fails visibly instead of returning the SPA's HTML.
 
@@ -199,9 +218,11 @@ commit, deployment ID and an `api_base_url` whose origin and full path match the
 `API_HEALTH_URL`, that every script/stylesheet/image referenced by the sign-in page returns its
 expected content type, and that the CSP and security headers from `vercel.json` are present. Both
 the API health fetch and the browser CORS probe use the health URL derived from the build's
-`api_base_url`, so a wrong API path fails even when the origin is correct. It then loads the real
-sign-in form in Chromium, fails on CSP console violations, and proves an API health request from
-the admin origin passes CORS. The authenticated browser smoke then signs in as the dedicated
+`api_base_url`, so a wrong API path fails even when the origin is correct. It sends an
+`OPTIONS /auth/login` preflight with the production console origin
+(`https://admin-gray-three-78.vercel.app`) and fails unless the response carries the matching
+`Access-Control-Allow-Origin`, then loads the real sign-in form in Chromium, fails on CSP console
+violations, and proves an API health request from the admin origin passes CORS. The authenticated browser smoke then signs in as the dedicated
 `ADMIN_TEST_EMAIL` account, verifies the tab-scoped `sessionStorage` session survives a reload,
 checks that no auth material was copied to `localStorage` or cookies, loads the protected
 `/operations` route, and signs out. It fails if any of those session or cookie properties regress.
@@ -217,7 +238,7 @@ failing a production deployment.
 
 Build with `VITE_API_BASE_URL=https://<api-origin>/api/v1 npm run build`, publish `dist/`, send
 every unknown non-`/api` path to `index.html`, copy the headers from `vercel.json`, and add the
-origin to `CORS_ORIGINS`.
+origin to `CORS_ORIGINS` (for the production console, `https://admin-gray-three-78.vercel.app`).
 
 The bundle contains only the public API origin. No database URL, service key or JWT secret is
 ever compiled into it.
