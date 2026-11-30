@@ -73,14 +73,17 @@ export class HealthService {
         return { installed: false, applied: 0, latest: null };
       }
       const rows = await this.database.pool.query<{ name: string }>(
-        `SELECT name FROM pgmigrations ORDER BY run_on ASC, id ASC`,
+        `SELECT name FROM pgmigrations`,
       );
       const names = rows.rows.map((row) => row.name);
-      return {
-        installed: true,
-        applied: names.length,
-        latest: names.length > 0 ? names[names.length - 1] : null,
-      };
+      // The ledger records when a migration ran, not its version order. A lower
+      // migration can be applied later, so pick the highest name, not the last row.
+      const latest = names.reduce<string | null>(
+        (highest, name) =>
+          highest === null || name > highest ? name : highest,
+        null,
+      );
+      return { installed: true, applied: names.length, latest };
     } catch {
       // Health stays a liveness answer even when the ledger is unreadable.
       return { installed: false, applied: 0, latest: null };

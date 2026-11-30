@@ -66,6 +66,27 @@ describe('HealthService', () => {
     expect(query).toHaveBeenCalledTimes(3);
   });
 
+  it('reports the newest applied migration even when the ledger ran out of order', async () => {
+    const { service } = databaseWith([
+      { rows: [{}] },
+      { rows: [{ installed: true }] },
+      {
+        rows: [
+          { name: '0018_audit_query_indexes' },
+          { name: '0017_ops_alerts' },
+        ],
+      },
+    ]);
+
+    await expect(service.check()).resolves.toMatchObject({
+      migrations: {
+        installed: true,
+        applied: 2,
+        latest: '0018_audit_query_indexes',
+      },
+    });
+  });
+
   it('reports an uninstalled ledger before the first migration', async () => {
     const { service } = databaseWith([
       { rows: [{}] },
