@@ -372,6 +372,55 @@ export function assertApiProvenance(payload, expectedMigration) {
   return `build ${sha}; ${migrations.applied} migrations applied, latest ${migrations.latest}`;
 }
 
+/**
+ * Admin routes the console calls that a stale build would answer with 404.
+ * `/docs-json` is the deployment's bundled contract, so it can list a route
+ * whose controller is missing from the running build; only a request proves it.
+ */
+export const ADMIN_ROUTE_PROBES = [
+  { label: 'alerts', method: 'GET', path: '/admin/operations/alerts' },
+  {
+    label: 'verdict',
+    method: 'POST',
+    path: '/admin/reports/00000000-0000-4000-8000-000000000000/verdict',
+  },
+  {
+    label: 'trust',
+    method: 'PATCH',
+    path: '/admin/users/00000000-0000-4000-8000-000000000000/trust',
+  },
+];
+
+/** A probe proves the route exists only when the API refuses it without credentials. */
+export function assertAdminRouteStatus({ method, path, status }) {
+  if (status === 404) {
+    throw new Error(
+      `${method} ${path} returned HTTP 404; the deployed API does not register this route even if /docs-json lists it.`,
+    );
+  }
+  if (status !== 401) {
+    throw new Error(
+      `${method} ${path} returned HTTP ${status}, expected 401 without credentials.`,
+    );
+  }
+}
+
+export async function probeAdminRoutes(apiBaseUrl, { fetchImpl = fetch } = {}) {
+  const base = normalizeApiBase(apiBaseUrl, 'API base');
+  const results = [];
+  for (const probe of ADMIN_ROUTE_PROBES) {
+    const response = await fetchImpl(`${base}${probe.path}`, {
+      method: probe.method,
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+      cache: 'no-store',
+    });
+    assertAdminRouteStatus({ ...probe, status: response.status });
+    results.push(`${probe.label} 401`);
+  }
+  return results.join('; ');
+}
+
 export function assertApiHealth(status, payload) {
   if (status !== 200) throw new Error(`API health returned HTTP ${status}.`);
   if (payload?.status !== 'ok') {

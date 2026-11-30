@@ -247,7 +247,11 @@ checks that no auth material was copied to `localStorage` or cookies, loads the 
 The check also requires `/health` to report a `build_sha` and a `migrations.latest` at least as new
 as the newest file in `picky-server/migrations`, and diffs the deployed `/docs-json` admin surface against
 `picky-server/docs/openapi/admin.yaml`, printing every missing admin route, query parameter and
-documented response field. Install the browser once locally with `npx playwright install chromium`.
+documented response field. It then calls `GET /admin/operations/alerts`,
+`POST /admin/reports/:id/verdict` and `PATCH /admin/users/:id/trust` without credentials and
+requires `401`; a `404` fails, because a route can be listed in the bundled `/docs-json` while the
+running build never registered it. Install the browser once locally with
+`npx playwright install chromium`.
 
 The check also executes the actual Vercel `ignoreCommand` with a missing previous SHA and expects
 exit `1` (build), then with an unchanged tree and expects exit `0` (skip). The same regression test

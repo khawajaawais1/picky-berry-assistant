@@ -9,8 +9,10 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cspViolations } from '../lib/browser.mjs';
 import {
+  ADMIN_ROUTE_PROBES,
   apiBaseUrlFromHealthUrl,
   apiHealthUrlFromBase,
+  assertAdminRouteStatus,
   assertApiHealth,
   assertApiProvenance,
   assertBuildApiBase,
@@ -25,6 +27,7 @@ import {
   expectedBuildSha,
   DEFAULT_ADMIN_DIR,
   latestMigrationFile,
+  probeAdminRoutes,
   probeLoginCors,
   PRODUCTION_CONSOLE_ORIGIN,
   readVercelIgnoreCommand,
@@ -411,6 +414,76 @@ test('the deploy probe sends OPTIONS /auth/login with the production console ori
     });
     assert.match(detail, /HTTP 204/);
     assert.match(detail, /admin-gray-three-78\.vercel\.app/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('unauthenticated admin route probes require 401 and reject a missing route', () => {
+  assert.doesNotThrow(() =>
+    assertAdminRouteStatus({
+      method: 'GET',
+      path: '/admin/operations/alerts',
+      status: 401,
+    }),
+  );
+  assert.throws(
+    () =>
+      assertAdminRouteStatus({
+        method: 'GET',
+        path: '/admin/operations/alerts',
+        status: 404,
+      }),
+    /does not register this route/,
+  );
+  assert.throws(
+    () =>
+      assertAdminRouteStatus({
+        method: 'GET',
+        path: '/admin/operations/alerts',
+        status: 200,
+      }),
+    /expected 401/,
+  );
+});
+
+test('the deploy probe requests every new admin route without credentials', async () => {
+  const seen = [];
+  let missing = null;
+  const server = createServer((request, response) => {
+    seen.push({
+      method: request.method,
+      url: request.url,
+      authorization: request.headers.authorization ?? null,
+    });
+    response.writeHead(request.url === missing ? 404 : 401, {
+      'content-type': 'application/json',
+    });
+    response.end('{}');
+  });
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address === 'object');
+    const apiBase = `http://127.0.0.1:${address.port}/api/v1`;
+
+    assert.equal(await probeAdminRoutes(apiBase), 'alerts 401; verdict 401; trust 401');
+    assert.deepEqual(
+      seen,
+      ADMIN_ROUTE_PROBES.map((probe) => ({
+        method: probe.method,
+        url: `/api/v1${probe.path}`,
+        authorization: null,
+      })),
+    );
+
+    missing = '/api/v1/admin/users/00000000-0000-4000-8000-000000000000/trust';
+    await assert.rejects(() => probeAdminRoutes(apiBase), /does not register this route/);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

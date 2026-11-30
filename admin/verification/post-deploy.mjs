@@ -18,6 +18,7 @@ import {
   expectedAssetType,
   expectedBuildSha,
   latestMigrationFile,
+  probeAdminRoutes,
   readVercelIgnoreCommand,
   resolveDeployConfig,
   signInUrl,
@@ -210,6 +211,13 @@ async function main() {
         apiBaseUrl: apiBase,
         contractPath,
       });
+    }),
+  );
+
+  results.push(
+    await verify('unauthenticated admin routes are served', async () => {
+      const apiBase = apiBaseUrlFromHealthUrl(requireBuiltApiHealthUrl());
+      return probeAdminRoutes(apiBase);
     }),
   );
 

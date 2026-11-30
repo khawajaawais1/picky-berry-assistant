@@ -260,8 +260,8 @@ PASS admin surface: 19 admin routes, 27 query params and 180 response fields mat
 Before this rollout the same command fails with three missing routes, three missing query params and
 three missing response fields — that is the drift this deployment closes.
 
-Also check route existence without credentials (a missing route returns `404`, a protected one
-`401`):
+The post-deploy smoke performs these probes automatically (section 4.1, check 10). To check by hand
+(a missing route returns `404`, a protected one `401`):
 
 ```bash
 curl -s -o /dev/null -w 'alerts  %{http_code}\n' "$API/admin/operations/alerts"
@@ -330,6 +330,8 @@ Every line must pass:
 7. authenticated admin login, session and logout
 8. **API health, build and migration provenance**
 9. **deployed admin surface matches admin.yaml**
+10. **unauthenticated admin routes are served** — `GET /admin/operations/alerts`,
+    `POST /admin/reports/:id/verdict` and `PATCH /admin/users/:id/trust` answer `401`, not `404`
 
 Confirm the GitHub status the workflow reports on `MAIN_SHA`:
 
@@ -372,7 +374,7 @@ psql "$PROD_DB_SESSION" -Atc "SELECT count(*) FROM pgmigrations;"
 
 `npm run verify:surface` must pass with
 `19 admin routes, 27 query params and 180 response fields match`, and the three unauthenticated route
-probes above must all be `401`.
+probes (automatic in `verify:deploy`, or the manual curls above) must all be `401`.
 
 ### 5.4 Console shows no skew
 
