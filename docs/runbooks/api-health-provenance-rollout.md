@@ -33,12 +33,13 @@ Pending migrations are exactly:
 | Migration | What it does | Rollback |
 |---|---|---|
 | `0017_ops_alerts` | Creates `ops_alert_state`, the per-check alert dedupe table used by the operations-alert cron. Enables RLS. | `DROP TABLE ops_alert_state` |
-| `0018_audit_query_indexes` | Adds `audit_log_target_ix`, `audit_log_action_ix`, `audit_log_request_ix`. | Drops the three indexes |
+| `0018_audit_query_indexes` | Adds `audit_log_target_ix`, `audit_log_action_ix`, `audit_log_request_ix` concurrently (no write-blocking lock). | Drops the three indexes concurrently |
 
 There is **no `0016`** in this repository; do not create or look for one. Both migrations are
-additive and safe to apply while the old API is still serving. `0018` builds indexes **without
-`CONCURRENTLY`**, inside the migration transaction, so it takes a write-blocking lock on `audit_log`
-for the duration — do it in a low-traffic window if the table is large.
+additive and safe to apply while the old API is still serving. `0018` is a JS migration that opts
+out of the runner's transaction (`pgm.noTransaction()`) and builds each index with
+`CREATE INDEX CONCURRENTLY`, so writes stay open. It still waits for older transactions; a failed
+build leaves an `INVALID` index that must be dropped concurrently before retrying.
 
 Preconditions:
 
@@ -82,7 +83,11 @@ Expected: `OPEN`, `MERGEABLE`, all checks `pass`. The head must include the newe
 ```bash
 cd "$(git rev-parse --show-toplevel)"
 
-for f in picky-server/migrations/*.sql; do basename "$f" .sql; done | sort > /tmp/repo-migrations.txt
+for f in picky-server/migrations/*.sql picky-server/migrations/*.js; do
+  [ -e "$f" ] || continue
+  name=$(basename "$f")
+  printf '%s\n' "${name%.*}"
+done | sort > /tmp/repo-migrations.txt
 psql "$PROD_DB_SESSION" -v ON_ERROR_STOP=1 -Atc \
   "SELECT name FROM pgmigrations ORDER BY name" | sort > /tmp/db-migrations.txt
 comm -23 /tmp/repo-migrations.txt /tmp/db-migrations.txt
@@ -120,8 +125,9 @@ psql "$PROD_DB_SESSION" -v ON_ERROR_STOP=1 -c "
   FROM audit_log;"
 ```
 
-If `audit_log` is large enough that a write-blocking `CREATE INDEX` matters, schedule the migration
-in a low-traffic window. There is no `CONCURRENTLY` variant in the migration.
+Concurrent builds do not block writes, but each one takes time and waits for older transactions to
+finish. Use the size to estimate the build and keep long-running transactions off `audit_log` during
+the rollout.
 
 ### 1.4 Take a backup
 
@@ -153,7 +159,9 @@ DATABASE_URL="$PROD_DB_SESSION" DB_SSL=require \
 production target. This is equivalent to `npm run db:migrate` without the local env file.
 
 Expected: `Migrating files: 0017_ops_alerts, 0018_audit_query_indexes` and a successful exit.
-`node-pg-migrate` runs the batch in a transaction, so a failure leaves neither migration applied.
+`node-pg-migrate` normally runs the batch in a transaction. `0018` opts out because
+`CREATE INDEX CONCURRENTLY` cannot run inside one: if it fails, `0017` may already be committed and
+an `INVALID` index can remain.
 
 If the runner reports the ledger order is broken and section 1.2 confirmed only `0017` is missing:
 
@@ -423,7 +431,8 @@ gh run list --workflow=admin.yml --branch main --limit 1
 
 | Symptom | Cause | Action |
 |---|---|---|
-| `db:migrate` fails | SQL error, lock timeout, wrong DB | Nothing is applied if the batch failed (single transaction). Fix the cause; do not retry blindly against a different URL. |
+| `db:migrate` fails | SQL error, lock timeout, wrong DB | `0018` is outside the batch transaction, so `0017` may already be applied. Fix the cause; do not retry blindly against a different URL. |
+| `0018` fails mid-build | A concurrent index build could not finish | `0017` may be applied. Find and `DROP INDEX CONCURRENTLY` any `INVALID` index (`SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid`), then rerun `db:migrate`. |
 | Health `migrations.installed: false` | API `DATABASE_URL` points at another database/schema | Fix the API env or migrate the correct database. Do not set the field by hand. |
 | Health `latest` behind `0018` | Ledger did not receive both rows, or API reads another DB | Compare `pgmigrations` in the API database; rerun `db:migrate` only if the rows are genuinely missing. |
 | Health `build_sha: null` | Vercel system vars unavailable | Set `BUILD_SHA=MAIN_SHA` in Production and redeploy, or enable system env vars. |

@@ -11,7 +11,7 @@ function normalizeSha(value: string | null | undefined): string | null {
 function normalizeMigration(
   value: string | null | undefined,
 ): string | null {
-  const trimmed = value?.trim().replace(/\.sql$/i, '');
+  const trimmed = value?.trim().replace(/\.(sql|js|ts)$/i, '');
   return trimmed ? trimmed : null;
 }
 

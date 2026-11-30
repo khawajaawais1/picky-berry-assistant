@@ -586,10 +586,10 @@ test('the expected migration is the newest file in the repository', () => {
     'migrations',
   );
   const newest = readdirSync(dir)
-    .filter((name) => name.endsWith('.sql'))
+    .filter((name) => /\.(sql|js|ts)$/i.test(name))
     .sort()
     .at(-1)
-    .replace(/\.sql$/i, '');
+    .replace(/\.(sql|js|ts)$/i, '');
   assert.equal(latestMigrationFile(), newest);
 });
 

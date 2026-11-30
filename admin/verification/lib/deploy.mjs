@@ -10,6 +10,8 @@ export const DEFAULT_ADMIN_DIR = path.resolve(
 export const SIGN_IN_PATH = '/sign-in';
 const MISSING_SHA = '0000000000000000000000000000000000000000';
 const BUILD_SHA_PATTERN = /^[0-9a-f]{7,40}$/i;
+/** node-pg-migrate loads .sql, .js and .ts migrations from the same directory. */
+const MIGRATION_FILE_PATTERN = /\.(sql|js|ts)$/i;
 const ASSET_TAG_PATTERN =
   /<(?:script|link|img|source)\b[^>]*\b(?:src|href)\s*=\s*["']([^"']+)["'][^>]*>/gi;
 const DEFAULT_API_HEALTH_URL =
@@ -314,17 +316,19 @@ export function latestMigrationFile({ cwd = DEFAULT_ADMIN_DIR } = {}) {
   let files;
   try {
     files = readdirSync(dir)
-      .filter((name) => name.endsWith('.sql'))
+      .filter((name) => MIGRATION_FILE_PATTERN.test(name))
       .sort();
   } catch {
     throw new Error(`Cannot read the migrations directory at ${dir}.`);
   }
   if (files.length === 0) throw new Error(`No migrations found in ${dir}.`);
-  return files[files.length - 1].replace(/\.sql$/i, '');
+  return files[files.length - 1].replace(MIGRATION_FILE_PATTERN, '');
 }
 
 function normalizeMigrationName(value) {
-  return typeof value === 'string' ? value.trim().replace(/\.sql$/i, '') : '';
+  return typeof value === 'string'
+    ? value.trim().replace(MIGRATION_FILE_PATTERN, '')
+    : '';
 }
 
 function migrationNumber(name) {

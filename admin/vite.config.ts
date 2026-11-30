@@ -77,9 +77,9 @@ function resolveDeploymentId(env: Record<string, string>): string {
  */
 function resolveExpectedMigration(): string {
   const files = readdirSync(new URL('../picky-server/migrations/', import.meta.url))
-    .filter((name) => name.endsWith('.sql'))
+    .filter((name) => /\.(sql|js|ts)$/i.test(name))
     .sort();
-  return files[files.length - 1] ?? '';
+  return files[files.length - 1]?.replace(/\.(sql|js|ts)$/i, '') ?? '';
 }
 
 function buildVersionPlugin(
