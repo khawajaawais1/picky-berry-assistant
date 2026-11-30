@@ -48,7 +48,7 @@ them with the feature's owner.
 | 2 | A picker token gets `403` on every `/admin/*` route; no token gets `401` *(E5.1, E5.2)* | `admin` smoke authorization matrix | Pass (2026-11-29, deployed API): picker token `403`, no token `401` on the admin routes tried. The full `verify:smoke` matrix was not run. |
 | 3 | Refresh rotates the token; sign-out revokes it | `POST /auth/refresh`, `/auth/logout`, reuse the old token | Partly (2026-11-29, deployed API): refresh rotates and the old refresh token answers `401` on reuse. Sign-out revocation was not checked separately. |
 | 4 | Forgot password delivers a mail and the link sets a new password; old sessions are revoked | Needs mail configured (see §0) | Blocked: needs mail configured and a deployment that serves `/reset-password` (the deployed build answered `404` on 2026-11-30). |
-| 5 | Sign-in is throttled after 5 attempts a minute | Repeat a wrong password | Pass (2026-11-29, deployed API): the sixth wrong password answered `429`. |
+| 5 | Sign-in is throttled after 5 attempts a minute | Repeat a wrong password | Pass (2026-11-29, deployed API): `429` after 5 wrong passwords. |
 
 ### 6.2 Live site map *(deep dive: [6.2-live-site-map.md](features/6.2-live-site-map.md))*
 
