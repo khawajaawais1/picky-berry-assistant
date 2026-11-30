@@ -201,6 +201,10 @@ One-time project setup:
 4. **First admin:** `seed:users` refuses to run in production. Register an account, then
    `DATABASE_URL=<production url> DB_SSL=require npm run make-admin -- <email>`.
 
+The full production sequence for a deploy that includes pending migrations — preflight, backup,
+`db:migrate`, merge, provenance and surface checks, rollback — is
+[the API rollout runbook](../docs/runbooks/api-health-provenance-rollout.md).
+
 After a deploy: `GET /api/v1/health` answers `200`, `/docs` shows the contract, and an unauthenticated
 `GET /api/v1/admin/overview` answers `401` (a `404` means an old build without the admin API).
 Then set the console's API origin (`admin/.env.production` or `VITE_API_BASE_URL` in the console
