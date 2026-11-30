@@ -6,7 +6,7 @@ import {
   readingsOffTheirPrototype,
   undescribedReadings,
 } from './prototype-readings';
-import { fakeAccountService } from './fake-api';
+import { FAKE_API_ORIGIN, fakeAccountService } from './fake-api';
 
 /**
  * The states of the two consent controls, checked in the **built** web export rather than in
@@ -94,6 +94,60 @@ test.describe('the consent controls in the built web app', () => {
       'false',
     );
     await expect(page.getByRole('button', { name: 'Continue to the map' })).toBeDisabled();
+  });
+});
+
+/**
+ * The launch gate's failure state, in the built web app.
+ *
+ * A configured update page that the platform refuses to open must not leave the tester with a
+ * dead action. On the web target `Linking.openURL` reaches the browser's `window.open`, so making
+ * that throw is the browser's own refusal rather than a test hook in the app. The recovery line is
+ * read as the live region a screen reader receives, and both actions are exercised by role: retry
+ * is present, and continue releases the gate so the app underneath is usable again.
+ */
+test.describe('the launch gate in the built web app', () => {
+  const OPEN_FAILED = 'The update page didn’t open. Try again, or continue with this version.';
+
+  test('offers retry and continue when the update page cannot be opened', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'open', {
+        configurable: true,
+        value: () => {
+          throw new Error('The browser refused the update page.');
+        },
+      });
+    });
+
+    // The deployment no longer serves this build, and names a page the browser above refuses.
+    await page.route(`${FAKE_API_ORIGIN}/**`, (route) => {
+      if (new URL(route.request().url()).pathname !== '/api/v1/app/config') {
+        return route.abort('namenotresolved');
+      }
+
+      return route.fulfill({
+        status: 200,
+        headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          min_supported_version: '9.0.0',
+          update_url: 'https://apps.example.test/picky',
+        }),
+      });
+    });
+
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Update Picky' }).click();
+
+    await expect(page.getByRole('dialog', { name: 'Update Picky to keep picking' })).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText(OPEN_FAILED);
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    const continueWithout = page.getByRole('button', { name: 'Continue without updating' });
+    await expect(continueWithout).toBeVisible();
+
+    await continueWithout.click();
+
+    await expect(page.getByText('Update Picky to keep picking')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
   });
 });
 

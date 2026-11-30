@@ -27,6 +27,10 @@ export const fi: Record<TranslationKey, string> = {
     'Tämä versio ei enää tavoita vyöhykepalvelua. Tallennetut paikkasi ja raporttisi pysyvät tällä puhelimella.',
   'appUpdate.action': 'Päivitä Picky',
   'appUpdate.manual': 'Avaa sovelluskauppa ja päivitä Picky jatkaaksesi.',
+  'appUpdate.openFailed':
+    'Päivityssivua ei voitu avata. Yritä uudelleen tai jatka tällä versiolla.',
+  'appUpdate.retry': 'Yritä uudelleen',
+  'appUpdate.continue': 'Jatka päivittämättä',
 
   // The core navigation's four destinations. “Löydä” is the word screen 06's title already uses
   // (“Löydä lähialueet”), “Käynnit” is what the visit history calls a visit, and “Hälytykset” is

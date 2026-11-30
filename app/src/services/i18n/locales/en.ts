@@ -40,6 +40,9 @@ export const en = {
     'This version can no longer reach the zone service. Your saved spots and reports stay on this phone.',
   'appUpdate.action': 'Update Picky',
   'appUpdate.manual': 'Open your app store and update Picky to keep using it.',
+  'appUpdate.openFailed': 'The update page didn’t open. Try again, or continue with this version.',
+  'appUpdate.retry': 'Try again',
+  'appUpdate.continue': 'Continue without updating',
 
   // The core navigation the design draws on frames 06–14. The frame names its four destinations
   // in English only, and the bar itself has no label at all — a screen reader needs one to say

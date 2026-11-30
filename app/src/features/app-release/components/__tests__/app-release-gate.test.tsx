@@ -1,5 +1,5 @@
-import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Linking, Text } from 'react-native';
 
 import { createApiClient, type ApiClient, type ApiFetch } from '@/services/api';
 
@@ -36,6 +36,10 @@ const CONFIG = {
   min_supported_version: '0.6.0',
   update_url: 'https://apps.example.test/picky',
 };
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 describe('AppReleaseGate', () => {
   it('leaves a supported build alone', async () => {
@@ -83,6 +87,30 @@ describe('AppReleaseGate', () => {
 
     expect(screen.getByText('app')).toBeOnTheScreen();
     expect(screen.queryByText('Update Picky to keep picking')).not.toBeOnTheScreen();
+  });
+
+  it('lets the tester continue after the update page fails to open', async () => {
+    jest.spyOn(Linking, 'openURL').mockRejectedValueOnce(new Error('store page unavailable'));
+    const { client } = clientServing(CONFIG);
+
+    await render(
+      <AppReleaseGate client={client} currentVersion="0.5.2">
+        <Text>app</Text>
+      </AppReleaseGate>,
+    );
+
+    await waitFor(() => expect(screen.getByText('Update Picky to keep picking')).toBeOnTheScreen());
+    await fireEvent.press(screen.getByRole('button', { name: 'Update Picky' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Continue without updating' })).toBeOnTheScreen(),
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue without updating' }));
+
+    await waitFor(() =>
+      expect(screen.queryByText('Update Picky to keep picking')).not.toBeOnTheScreen(),
+    );
+    expect(screen.getByText('app')).toBeOnTheScreen();
   });
 
   it('stays usable when the check cannot reach the server', async () => {
