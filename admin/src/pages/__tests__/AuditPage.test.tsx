@@ -206,4 +206,30 @@ describe('AuditPage operations target filter', () => {
       screen.getByText(/older matching entries may not appear/i),
     ).toBeInTheDocument();
   });
+
+  it('shows a target_id validation error instead of falling back when the property is known', async () => {
+    vi.mocked(useApi).mockImplementation((path) => ({
+      data: path?.includes('target_id=') ? null : auditResponse,
+      error: path?.includes('target_id=')
+        ? new ApiError(422, 'VALIDATION_ERROR', 'target_id must be a UUID')
+        : null,
+      loading: false,
+      reload: vi.fn(),
+    }));
+
+    renderPage([
+      `/audit?target_type=report&target_id=${reportVisibility.target_id}`,
+    ]);
+
+    expect(
+      await screen.findByText('target_id must be a UUID'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/cannot filter by target id/i),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/older matching entries may not appear/i),
+    ).not.toBeInTheDocument();
+    expect(lastPath()).toContain(`target_id=${reportVisibility.target_id}`);
+  });
 });
