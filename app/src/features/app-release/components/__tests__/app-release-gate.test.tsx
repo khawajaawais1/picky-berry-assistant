@@ -66,6 +66,25 @@ describe('AppReleaseGate', () => {
     await waitFor(() => expect(screen.getByText('Update Picky to keep picking')).toBeOnTheScreen());
   });
 
+  it('does not block when a newer floor has no update page', async () => {
+    const { client, fetchImpl } = clientServing({
+      min_supported_version: '0.6.0',
+      update_url: null,
+    });
+
+    await render(
+      <AppReleaseGate client={client} currentVersion="0.5.2">
+        <Text>app</Text>
+      </AppReleaseGate>,
+    );
+
+    await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+    await act(async () => undefined);
+
+    expect(screen.getByText('app')).toBeOnTheScreen();
+    expect(screen.queryByText('Update Picky to keep picking')).not.toBeOnTheScreen();
+  });
+
   it('stays usable when the check cannot reach the server', async () => {
     await render(
       <AppReleaseGate client={offlineClient()} currentVersion="0.5.2">

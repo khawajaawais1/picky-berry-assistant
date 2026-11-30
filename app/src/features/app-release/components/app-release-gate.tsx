@@ -23,7 +23,9 @@ export type AppReleaseGateProps = {
  * check runs beside it; a picker who opens the app offline stays in the app. The same rule
  * applies to every failure: no signal, a refused request, a body the app cannot read, or a
  * build whose own version is unknown all leave the app usable. Only a valid answer that names
- * a newer minimum covers it (the reasoning is in `version.ts` and `app-release-api.ts`).
+ * a newer minimum covers it (the reasoning is in `version.ts` and `app-release-api.ts`). A
+ * minimum with no update URL is one of those failures: it cannot send a picker anywhere, so it
+ * never covers the app.
  *
  * The upgrade screen is a `Modal`, not a replacement for the tree: the router's root navigator
  * must stay mounted, and a screen rendered in its place would unmount the navigation state it
@@ -38,9 +40,15 @@ export function AppReleaseGate({ client, currentVersion, children }: AppReleaseG
     let active = true;
     void fetchAppReleaseConfig(client).then((config) => {
       if (!active || config === null) return;
-      if (isVersionBelow(currentVersion, config.minSupportedVersion)) {
-        setRequired(config);
-      }
+      if (!isVersionBelow(currentVersion, config.minSupportedVersion)) return;
+
+      // A floor without an update page has no way out: blocking would strand testers on a
+      // screen whose only instruction cannot install anything. An unactionable floor is
+      // therefore treated like every other incomplete answer: availability wins and the app
+      // stays usable.
+      if (config.updateUrl === null) return;
+
+      setRequired(config);
     });
 
     return () => {

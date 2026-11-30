@@ -916,23 +916,6 @@ const SCREENS: readonly Screen[] = [
       { what: 'the store action', key: 'appUpdate.action' },
     ],
   },
-  {
-    // The same screen when the deployment configured no store page: the action is replaced by
-    // the instruction, so the screen never offers a press that goes nowhere.
-    name: 'App update · no store page',
-    path: '/',
-    anchor: 'appUpdate.title',
-    appConfig: {
-      minSupportedVersion: '9.0.0',
-      updateUrl: null,
-    },
-    copy: [
-      { what: 'the update eyebrow', key: 'appUpdate.eyebrow' },
-      { what: 'the update title', key: 'appUpdate.title', maxLines: 2 },
-      { what: 'the update body', key: 'appUpdate.body', maxLines: 4 },
-      { what: 'the update instruction', key: 'appUpdate.manual', maxLines: 3 },
-    ],
-  },
 ];
 
 /** Each screen is opened in its own context: language, viewport and colour scheme are

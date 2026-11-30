@@ -50,9 +50,9 @@ function RootShell() {
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         {
           // The launch check runs beside the app and never holds it up: an offline launch, an
-          // unreadable answer or an unknown build version all leave the app usable. Only a
-          // valid answer naming a newer minimum covers it with the upgrade screen
-          // (`features/app-release`).
+          // unreadable answer, an unknown build version or a floor with no update page all
+          // leave the app usable. Only a valid answer naming a newer minimum and a page to
+          // update from covers it with the upgrade screen (`features/app-release`).
         }
         <AppReleaseGate client={apiClient} currentVersion={Constants.expoConfig?.version ?? null}>
           <Stack
