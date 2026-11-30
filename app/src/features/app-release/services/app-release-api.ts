@@ -21,7 +21,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * not a configuration it can act on, so the whole answer is refused; an update URL that is
  * not https is dropped, because the screen would otherwise hand it to the OS to open.
  */
-export function parseAppReleaseConfig(body: unknown): AppReleaseConfig | null {
+function parseAppReleaseConfig(body: unknown): AppReleaseConfig | null {
   if (!isRecord(body)) return null;
 
   const minimum = body.min_supported_version;

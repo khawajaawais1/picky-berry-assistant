@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 /** The oldest mobile build this API serves when the deployment names none. */
-export const INERT_MIN_SUPPORTED_VERSION = '0.0.0';
+const INERT_MIN_SUPPORTED_VERSION = '0.0.0';
 
 const VERSION = /^\d+\.\d+\.\d+$/;
 const HTTPS_URL = /^https:\/\/[^\s/?#]+(?:[/?#]\S*)?$/i;
