@@ -14,7 +14,7 @@
  */
 import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import pg from 'pg';
 
 const EXPECTED = ['0017_ops_alerts', '0018_audit_query_indexes'];
@@ -64,10 +64,12 @@ function describeError(error) {
   return [error.code, error.message].filter(Boolean).join(': ');
 }
 
-function report({ database, ledger, objects, invalid }) {
+export function report(
+  { database, ledger, objects, invalid, repo = repoMigrations() },
+  io = console,
+) {
   const present = new Map(objects.map(({ name, present }) => [name, present]));
   const ledgerSet = new Set(ledger);
-  const repo = repoMigrations();
   const pending = repo.filter((name) => !ledgerSet.has(name));
   const unknown = ledger.filter((name) => !repo.includes(name));
   const stops = [];
@@ -81,7 +83,7 @@ function report({ database, ledger, objects, invalid }) {
   ];
   const width = Math.max(...rows.map(([label]) => label.length));
   for (const [label, value] of rows) {
-    console.log(`${label.padEnd(width)} | ${value}`);
+    io.log(`${label.padEnd(width)} | ${value}`);
   }
 
   if (!present.get('audit_log')) {
@@ -134,15 +136,15 @@ function report({ database, ledger, objects, invalid }) {
   }
 
   if (stops.length) {
-    console.error('\nSTOP:');
-    for (const stop of stops) console.error(`- ${stop}`);
+    io.error('\nSTOP:');
+    for (const stop of stops) io.error(`- ${stop}`);
     return 1;
   }
   if (pending.length === 0) {
-    console.log('\nALREADY APPLIED: 0017 and 0018 are in the ledger.');
+    io.log('\nALREADY APPLIED: 0017 and 0018 are in the ledger.');
     return 0;
   }
-  console.log(
+  io.log(
     '\nREADY: 0017_ops_alerts and 0018_audit_query_indexes are pending; nothing has been applied.',
   );
   return 0;
@@ -214,15 +216,21 @@ async function preflight(connectionString, redact) {
   }
 }
 
-const connectionString = process.env.PROD_DB_SESSION?.trim();
-if (!connectionString) {
-  console.error(
-    'PROD_DB_SESSION is not set. Use the API production connection string (direct or session, not the :6543 pooler).',
-  );
-  process.exitCode = 2;
-} else {
-  process.exitCode = await preflight(
-    connectionString,
-    makeRedactor(connectionString),
-  );
+const isMain =
+  typeof process.argv[1] === 'string' &&
+  import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isMain) {
+  const connectionString = process.env.PROD_DB_SESSION?.trim();
+  if (!connectionString) {
+    console.error(
+      'PROD_DB_SESSION is not set. Use the API production connection string (direct or session, not the :6543 pooler).',
+    );
+    process.exitCode = 2;
+  } else {
+    process.exitCode = await preflight(
+      connectionString,
+      makeRedactor(connectionString),
+    );
+  }
 }
