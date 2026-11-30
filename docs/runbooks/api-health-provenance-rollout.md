@@ -257,16 +257,24 @@ else.
 ```bash
 cd admin
 API_BASE_URL="$API" npm run verify:surface
+API_BASE_URL="$API" npm run verify:routes
 ```
 
 Expected:
 
 ```text
 PASS admin surface: 19 admin routes, 27 query params and 180 response fields match
+PASS admin routes: alerts 401; verdict 401; trust 401
 ```
 
-Before this rollout the same command fails with three missing routes, three missing query params and
+Before this rollout the same commands fail with three missing routes, three missing query params and
 three missing response fields — that is the drift this deployment closes.
+
+`/docs-json` is assembled from `admin.yaml`, so the surface diff cannot prove the controllers are
+registered. The route probes request each new route without credentials and require `401`. The
+pre-merge `server` workflow runs both commands against a locally built API, and applies `0017` and
+`0018` through `node-pg-migrate` to a disposable database, so a missing controller or a broken
+no-transaction index build fails CI before merge.
 
 The post-deploy smoke performs these probes automatically (section 4.1, check 10). To check by hand
 (a missing route returns `404`, a protected one `401`):
@@ -381,8 +389,8 @@ psql "$PROD_DB_SESSION" -Atc "SELECT count(*) FROM pgmigrations;"
 ### 5.3 Surface and routes
 
 `npm run verify:surface` must pass with
-`19 admin routes, 27 query params and 180 response fields match`, and the three unauthenticated route
-probes (automatic in `verify:deploy`, or the manual curls above) must all be `401`.
+`19 admin routes, 27 query params and 180 response fields match`, `npm run verify:routes` must report
+`alerts 401; verdict 401; trust 401`, and the manual curls above must all be `401`.
 
 ### 5.4 Console shows no skew
 

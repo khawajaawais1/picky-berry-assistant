@@ -5,20 +5,9 @@ import {
   assertAdminSurfaceMatchesContract,
   docsUrlForApiBase,
 } from './lib/api-surface.mjs';
+import { apiBaseFromEnvironment } from './lib/api-url.mjs';
 
 const ADMIN_DIR = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-
-function apiBaseFromEnvironment(env = process.env) {
-  const explicit = env.API_BASE_URL?.trim() || env.VERIFY_API_URL?.trim();
-  if (explicit) return explicit.replace(/\/+$/, '');
-  const health = env.API_HEALTH_URL?.trim();
-  if (health) {
-    const url = new URL(health);
-    url.pathname = url.pathname.replace(/\/health$/, '');
-    return url.href.replace(/\/+$/, '');
-  }
-  return 'http://localhost:3000/api/v1';
-}
 
 function contractPathFromEnvironment(env = process.env) {
   const explicit = env.ADMIN_CONTRACT?.trim();

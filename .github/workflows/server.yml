@@ -60,7 +60,7 @@ jobs:
       - name: OpenAPI documents
         run: npm run openapi:lint
 
-      - name: Admin surface matches admin.yaml (built API)
+      - name: Admin surface and routes match admin.yaml (built API)
         run: |
           set -euo pipefail
           NODE_ENV=test PORT=3100 \
@@ -85,3 +85,4 @@ jobs:
           done
           cd ../admin
           API_BASE_URL=http://127.0.0.1:3100/api/v1 npm run verify:surface
+          API_BASE_URL=http://127.0.0.1:3100/api/v1 npm run verify:routes

@@ -9,6 +9,7 @@ import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cspViolations } from '../lib/browser.mjs';
 import { loadContract } from '../lib/api-surface.mjs';
+import { apiBaseFromEnvironment } from '../lib/api-url.mjs';
 import {
   ADMIN_ROUTE_PROBES,
   apiBaseUrlFromHealthUrl,
@@ -257,6 +258,22 @@ test('the API health probe is derived from the built API base path', () => {
     () => apiBaseUrlFromHealthUrl('https://api.example.com/api/v1/health?tenant=other'),
     /query or fragment/,
   );
+});
+
+test('the standalone checks resolve the API base from the environment', () => {
+  assert.equal(
+    apiBaseFromEnvironment({ API_BASE_URL: 'https://api.example.com/api/v1/' }),
+    'https://api.example.com/api/v1',
+  );
+  assert.equal(
+    apiBaseFromEnvironment({ VERIFY_API_URL: 'http://127.0.0.1:3100/api/v1' }),
+    'http://127.0.0.1:3100/api/v1',
+  );
+  assert.equal(
+    apiBaseFromEnvironment({ API_HEALTH_URL: 'https://api.example.com/api/v1/health' }),
+    'https://api.example.com/api/v1',
+  );
+  assert.equal(apiBaseFromEnvironment({}), 'http://localhost:3000/api/v1');
 });
 
 test('the expected API base comes from the configured health endpoint', () => {

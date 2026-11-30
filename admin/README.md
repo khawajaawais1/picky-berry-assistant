@@ -248,7 +248,8 @@ The check also requires `/health` to report a `build_sha` and a `migrations.late
 as the newest file in `picky-server/migrations`, and diffs the deployed `/docs-json` admin surface against
 `picky-server/docs/openapi/admin.yaml`, printing every missing admin route, query parameter and
 documented response field. The `server` workflow runs the same diff before merge against a locally
-built API. It then calls `GET /admin/operations/alerts`,
+built API, then probes the three new admin routes without credentials. It then calls
+`GET /admin/operations/alerts`,
 `POST /admin/reports/:id/verdict` and `PATCH /admin/users/:id/trust` without credentials and
 requires `401`; a `404` fails, because a route can be listed in the bundled `/docs-json` while the
 running build never registered it. Install the browser once locally with
