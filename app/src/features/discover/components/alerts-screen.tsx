@@ -32,6 +32,13 @@ export type AlertsScreenProps = {
   onOpenPreferences?: () => void;
   /** Opens an alert's zone on the zone screen, for the berry the alert is about. */
   onOpenZone?: (zoneId: string, species: Species) => void;
+  /**
+   * The zones this phone can open. The service scores every zone it knows, and the best scores
+   * can all be outside the pilot area the phone reads, so each of those cards opened a page that
+   * said the zone is unknown. When given, alerts for other zones are left out before the best
+   * twenty are taken; when absent (the zones have not loaded) nothing is filtered.
+   */
+  readableZoneIds?: ReadonlySet<string>;
 };
 
 /** The service answers every zone it scored; the inbox draws the best of them. */
@@ -52,16 +59,20 @@ export function AlertsScreen({
   onOpenPreferences,
   onOpenZone,
   push = appPushPort,
+  readableZoneIds,
   register,
 }: AlertsScreenProps) {
   const { t } = useTranslation();
   const feed = useQuery({
     queryKey: ['reasoning-alerts'],
-    queryFn: async () =>
-      [...(await alertsSource!.list())].sort((a, b) => b.score - a.score).slice(0, ALERTS_SHOWN),
+    queryFn: async () => [...(await alertsSource!.list())].sort((a, b) => b.score - a.score),
     enabled: alertsSource !== undefined,
     retry: false,
   });
+
+  const shown = feed.data
+    ?.filter((alert) => readableZoneIds === undefined || readableZoneIds.has(alert.zoneId))
+    .slice(0, ALERTS_SHOWN);
 
   return (
     <Screen
@@ -71,13 +82,13 @@ export function AlertsScreen({
       title={t('discover.alert.title')}
     >
       <View className="w-full gap-section">
-        {alertsSource === undefined ? null : feed.data ? (
-          feed.data.length === 0 ? (
+        {alertsSource === undefined ? null : shown ? (
+          shown.length === 0 ? (
             <StatusMessage testID="alerts-empty" tone="muted" variant="bodySmall">
               {t('discover.alert.empty')}
             </StatusMessage>
           ) : (
-            feed.data.map((alert) => (
+            shown.map((alert) => (
               <AlertCard
                 alert={alert}
                 key={`${alert.ruleId}:${alertKey(alert)}`}
