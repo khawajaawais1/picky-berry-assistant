@@ -272,7 +272,15 @@ export async function findPageOverflow(page: Page): Promise<PageOverflow> {
 
       for (const child of Array.from(element.children)) {
         const childStyle = getComputedStyle(child);
-        if (childStyle.display === 'none' || childStyle.position === 'absolute') continue;
+        // Out-of-flow children are not clipped by this box. RN-web's modal content is fixed
+        // inside a zero-height wrapper, which is a portal, not a layout defect.
+        if (
+          childStyle.display === 'none' ||
+          childStyle.position === 'absolute' ||
+          childStyle.position === 'fixed'
+        ) {
+          continue;
+        }
 
         const childBox = child.getBoundingClientRect();
         if (childBox.width === 0 && childBox.height === 0) continue;

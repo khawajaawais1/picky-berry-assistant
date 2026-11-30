@@ -21,6 +21,13 @@ export const fi: Record<TranslationKey, string> = {
   'common.hidePassword': 'Piilota salasana',
   'common.showPassword': 'Näytä salasana',
 
+  'appUpdate.eyebrow': 'PICKY · PÄIVITYS VAADITAAN',
+  'appUpdate.title': 'Päivitä Picky jatkaaksesi poimintaa',
+  'appUpdate.body':
+    'Tämä versio ei enää tavoita vyöhykepalvelua. Tallennetut paikkasi ja raporttisi pysyvät tällä puhelimella.',
+  'appUpdate.action': 'Päivitä Picky',
+  'appUpdate.manual': 'Avaa sovelluskauppa ja päivitä Picky jatkaaksesi.',
+
   // The core navigation's four destinations. “Löydä” is the word screen 06's title already uses
   // (“Löydä lähialueet”), “Käynnit” is what the visit history calls a visit, and “Hälytykset” is
   // the word screen 12's own question uses (“Miksi tämä hälytys?”).

@@ -31,6 +31,16 @@ export const en = {
   'common.hidePassword': 'Hide password',
   'common.showPassword': 'Show password',
 
+  // The launch gate's upgrade screen (`features/app-release`), shown when the API's minimum
+  // supported version is newer than this build. The body says what is not lost: a picker may
+  // read this screen in a forest with unsent reports on the phone.
+  'appUpdate.eyebrow': 'PICKY · UPDATE REQUIRED',
+  'appUpdate.title': 'Update Picky to keep picking',
+  'appUpdate.body':
+    'This version can no longer reach the zone service. Your saved spots and reports stay on this phone.',
+  'appUpdate.action': 'Update Picky',
+  'appUpdate.manual': 'Open your app store and update Picky to keep using it.',
+
   // The core navigation the design draws on frames 06–14. The frame names its four destinations
   // in English only, and the bar itself has no label at all — a screen reader needs one to say
   // what the four tabs are a set of, so it is written here rather than extracted.
