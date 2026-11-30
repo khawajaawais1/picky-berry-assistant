@@ -22,6 +22,13 @@ const schema = Joi.object({
   RESEND_API_KEY: Joi.string().allow('').default(''),
   MAIL_FROM: Joi.string().allow('').default(''),
   APP_PUBLIC_URL: Joi.string().uri().default('http://localhost:3000'),
+  APP_MIN_SUPPORTED_VERSION: Joi.string()
+    .pattern(/^\d+\.\d+\.\d+$/)
+    .default('0.0.0'),
+  APP_UPDATE_URL: Joi.string()
+    .uri({ scheme: ['https'] })
+    .allow('')
+    .default(''),
   CORS_ORIGINS: Joi.string().default(DEFAULT_CORS_ORIGINS.join(',')),
   DEV_AUTH_BYPASS: Joi.boolean().truthy('true').falsy('false').default(false),
   THROTTLE_LIMIT: Joi.number().integer().min(1).default(300),

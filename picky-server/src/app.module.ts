@@ -5,6 +5,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { randomUUID } from 'node:crypto';
 import { AppController } from './app.controller';
+import { AppConfigModule } from './app-config/app-config.module';
 import { AuthModule } from './auth/auth.module';
 import { validateEnvironment } from './config/environment';
 import { DbModule } from './db/db.module';
@@ -90,6 +91,7 @@ function requestPath(url: string | undefined): string {
         ],
       }),
     }),
+    AppConfigModule,
     DbModule,
     AuthModule,
     SpeciesModule,

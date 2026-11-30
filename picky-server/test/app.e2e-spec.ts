@@ -30,6 +30,8 @@ describe('AppController (e2e)', () => {
     process.env.JWT_SECRET = 'test-secret-with-at-least-thirty-two-characters';
     process.env.DEV_AUTH_BYPASS = 'false';
     process.env.THROTTLE_DISABLED = 'true';
+    delete process.env.APP_MIN_SUPPORTED_VERSION;
+    delete process.env.APP_UPDATE_URL;
     process.env.CORS_ORIGINS =
       'http://localhost:5173,http://127.0.0.1:5173,http://localhost:8081';
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -66,6 +68,16 @@ describe('AppController (e2e)', () => {
       .expect((response) =>
         expectHealthBody(response.body as Record<string, unknown>),
       );
+  });
+
+  it('/api/v1/app/config (GET) serves the launch configuration publicly', () => {
+    return request(app.getHttpServer())
+      .get('/api/v1/app/config')
+      .expect(200)
+      .expect({
+        min_supported_version: '0.0.0',
+        update_url: null,
+      });
   });
 
   describe('/reset-password (GET), the page an emailed link opens', () => {

@@ -1,0 +1,50 @@
+openapi: 3.1.0
+info:
+  title: Berry Picker App Configuration API
+  version: 1.0.0
+  license:
+    name: UNLICENSED
+    identifier: LicenseRef-UNLICENSED
+  description: "Launch configuration the mobile app reads without an account."
+servers:
+  - url: /api/v1
+paths:
+  /app/config:
+    get:
+      operationId: getAppConfig
+      tags: [app]
+      summary: Read the mobile app's launch configuration
+      description: >-
+        Public. `min_supported_version` is the oldest app build this API serves; a build
+        below it shows an upgrade screen instead of reading the API. `update_url` is where
+        that screen sends the picker, or null when no store page is configured.
+      security: []
+      responses:
+        '200':
+          description: The app's launch configuration.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: 'public, max-age=60' }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [min_supported_version, update_url]
+                properties:
+                  min_supported_version:
+                    type: string
+                    pattern: '^\d+\.\d+\.\d+$'
+                    example: '0.5.0'
+                  update_url:
+                    type: [string, 'null']
+                    format: uri
+                    example: 'https://apps.apple.com/app/id000000000'
+        '429':
+          description: Too many requests.
+          content:
+            application/json:
+              schema: { type: object }
+tags:
+  - name: app
+    description: Launch configuration for the mobile app.

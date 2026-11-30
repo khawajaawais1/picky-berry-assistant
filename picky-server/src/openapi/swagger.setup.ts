@@ -58,6 +58,7 @@ export function setupSwagger(
   let visits: OpenAPIObject;
   let admin: OpenAPIObject;
   let analytics: OpenAPIObject;
+  let appConfig: OpenAPIObject;
   let feeds: OpenAPIObject | undefined;
   let feedback: OpenAPIObject;
   try {
@@ -68,6 +69,7 @@ export function setupSwagger(
     visits = read('visits.yaml');
     admin = read('admin.yaml');
     analytics = read('analytics.yaml');
+    appConfig = read('app.yaml');
     feedback = read('feedback.yaml');
     try {
       feeds = read('feeds.yaml');
@@ -91,6 +93,7 @@ export function setupSwagger(
       ...visits.paths,
       ...admin.paths,
       ...analytics.paths,
+      ...appConfig.paths,
       ...feeds?.paths,
       ...feedback.paths,
     },
@@ -104,6 +107,7 @@ export function setupSwagger(
         ...visits.components?.securitySchemes,
         ...admin.components?.securitySchemes,
         ...analytics.components?.securitySchemes,
+        ...appConfig.components?.securitySchemes,
         ...feeds?.components?.securitySchemes,
         ...feedback.components?.securitySchemes,
       },
@@ -113,6 +117,7 @@ export function setupSwagger(
         ...visits.components?.parameters,
         ...admin.components?.parameters,
         ...analytics.components?.parameters,
+        ...appConfig.components?.parameters,
         ...feeds?.components?.parameters,
         ...feedback.components?.parameters,
       },
@@ -122,6 +127,7 @@ export function setupSwagger(
         ...visits.components?.responses,
         ...admin.components?.responses,
         ...analytics.components?.responses,
+        ...appConfig.components?.responses,
         ...feeds?.components?.responses,
         ...feedback.components?.responses,
       },
@@ -131,6 +137,7 @@ export function setupSwagger(
         ...visits.components?.schemas,
         ...admin.components?.schemas,
         ...analytics.components?.schemas,
+        ...appConfig.components?.schemas,
         ...feeds?.components?.schemas,
         ...feedback.components?.schemas,
       },
