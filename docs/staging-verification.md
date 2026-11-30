@@ -71,7 +71,7 @@ them with the feature's owner.
 | 2 | Retrying the same visit does not duplicate it | Resend with the same `Idempotency-Key` | Passed against the deployed API on 2026-11-29 (same key, one visit). |
 | 3 | Visits are **foreground only** (no background tracking, ADR-056): confirm the app says so | Privacy settings text | |
 | 4 | An unsent visit survives an app restart and sends when online | Airplane mode, finish a visit, restart, reconnect | |
-| 5 | The quick report opens when a tracked visit ends | Finish a visit on the Active visit screen, and again while on another screen | Opens only from the Active visit screen (`app/(app)/active-visit.tsx`). A visit detected while the picker is on another screen is sent, but no report prompt appears, and the finalized visit is kept in memory only, so it is gone after a restart (checked 2026-11-30). Needs a product decision. |
+| 5 | The quick report opens when a tracked visit ends | Finish a visit on the Active visit screen, and again while on another screen | Passed in the iOS Simulator on 2026-11-30. On the Active visit screen the report opens by itself; on any other screen a “How was {zone}?” prompt appears above the tab bar, “Add a report” opens the report for that visit (zone and times correct) and “Not now” clears it. Known limit: the finished visit is held in memory, so the prompt is gone if the app is closed before it is answered. The visit itself is already sent. |
 
 ### 6.4 Feedback (rating, amount, photo)
 

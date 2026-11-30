@@ -612,6 +612,11 @@ export const fi: Record<TranslationKey, string> = {
   'privacy.nickname.saved': 'Nimi tallennettu.',
   'privacy.nickname.invalid': 'Nimessä on 1–30 merkkiä.',
   'privacy.nickname.saveFailed': 'Nimeä ei voitu tallentaa. Yritä uudelleen.',
+  'visits.reportPrompt.title': 'Miten meni: {zone}?',
+  'visits.reportPrompt.body':
+    'Käyntisi on päättynyt. Lyhyt raportti auttaa vyöhykkeiden pisteytyksessä.',
+  'visits.reportPrompt.open': 'Lisää raportti',
+  'visits.reportPrompt.dismiss': 'Ei nyt',
   'privacy.signOut': 'Kirjaudu ulos',
   // Poisto ei ole täällä peruutettavissa, joten se nimetään ennen kuin se tapahtuu.
   'privacy.signOut.confirm.title': 'Kirjaudu ulos tältä laitteelta?',

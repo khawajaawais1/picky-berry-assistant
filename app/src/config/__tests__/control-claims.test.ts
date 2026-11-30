@@ -223,6 +223,11 @@ const LEDGER: readonly LedgerEntry[] = [
     why: 'Each alert card opens its zone on the zone screen, for the berry the alert is about; it is a control only when the route supplies that destination. Try again shows only after a failed read (the reasoning service may have been asleep) and refetches the same query.',
   },
   {
+    file: 'src/features/visits/components/report-prompt.tsx',
+    offers: { button: 1, textAction: 1 },
+    why: 'The way back to the quick report after a visit ended while the picker was on another screen: “Add a report” opens it for that visit, “Not now” clears it for good, and it is not drawn on the two screens that already handle the report (visit-detection check, 2026-11-30).',
+  },
+  {
     file: 'src/features/discover/components/zone-map-svg.tsx',
     offers: { role: 1 },
     why: 'The SVG drawing of the zone rings (web, and Expo Go without MapLibre) claims `image`: it is the text alternative for the zones, and no part of it is a control.',
