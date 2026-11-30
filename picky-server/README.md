@@ -189,6 +189,8 @@ One-time project setup:
    | `OPS_ALERTS_WEBHOOK_FORMAT` | `slack` or `json` (default `json`) |
    | `OPS_ALERTS_MIN_STATUS` | `warn` (default) or `fail` |
    | `OPS_ALERTS_PANEL_URL` | console origin used in the “Open Operations” link |
+   | `APP_MIN_SUPPORTED_VERSION` | oldest mobile build the API serves (semver; default `0.0.0`, which blocks nobody) |
+   | `APP_UPDATE_URL` | https store page the app's upgrade screen opens |
 
    `DEV_AUTH_BYPASS` must be unset or `false`; the API refuses to start in production with it
    on. Without `CORS_ORIGINS` the API allows only the localhost development origins, so the

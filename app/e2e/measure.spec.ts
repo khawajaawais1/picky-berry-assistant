@@ -121,6 +121,22 @@ test.describe('the measurement probes', () => {
     expect(overflow.scrollsHorizontally).toBe(true);
   });
 
+  test('does not blame a zero-height wrapper for a fixed-position modal', async ({ page }) => {
+    // React Native Web's `Modal` renders its content in a fixed box inside a zero-height
+    // wrapper. The wrapper hides nothing: the content is out of flow, positioned against the
+    // viewport, which is the same reason an absolutely positioned child is exempt.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setContent(
+      '<div style="position:relative;height:0">' +
+        '<div style="position:fixed;inset:0;font:16px/20px sans-serif">modal copy</div>' +
+        '</div>',
+    );
+
+    const overflow = await findPageOverflow(page);
+
+    expect(overflow.clipped).toEqual([]);
+  });
+
   test('reports a clean page as clean', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.setContent(

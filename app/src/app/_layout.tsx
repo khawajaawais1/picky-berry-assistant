@@ -1,14 +1,17 @@
 import '../../global.css';
 
+import Constants from 'expo-constants';
 import { Stack, router, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 
 import { AppThemeProvider } from '@/components/theme-provider';
 import { ErrorScreen } from '@/components/templates';
+import { AppReleaseGate } from '@/features/app-release';
 import { zonesQueryCachePersistence } from '@/features/discover';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useDocumentLanguage } from '@/hooks/use-document-language';
+import { apiClient } from '@/services/api';
 import { QueryProvider } from '@/services/query-client';
 import { useTranslation } from '@/services/i18n';
 
@@ -45,12 +48,20 @@ function RootShell() {
     // (`features/discover/services/zone-cache.ts`).
     <QueryProvider persistOptions={zonesQueryCachePersistence}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: theme.colors.background },
-          }}
-        />
+        {
+          // The launch check runs beside the app and never holds it up: an offline launch, an
+          // unreadable answer or an unknown build version all leave the app usable. Only a
+          // valid answer naming a newer minimum covers it with the upgrade screen
+          // (`features/app-release`).
+        }
+        <AppReleaseGate client={apiClient} currentVersion={Constants.expoConfig?.version ?? null}>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: theme.colors.background },
+            }}
+          />
+        </AppReleaseGate>
         <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
       </SafeAreaProvider>
     </QueryProvider>

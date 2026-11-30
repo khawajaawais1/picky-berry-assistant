@@ -73,6 +73,11 @@ type LedgerEntry = {
  */
 const LEDGER: readonly LedgerEntry[] = [
   {
+    file: 'src/features/app-release/components/app-update-screen.tsx',
+    offers: { button: 1 },
+    why: 'The upgrade screen’s one action opens the store page the API named, and is drawn only when the deployment configured one; with none, the screen says how to update instead of offering a press that goes nowhere (the `AppButton` no-handler rule).',
+  },
+  {
     file: 'src/components/atoms/app-button.tsx',
     offers: { pressable: 2 },
     why: 'The design’s primary action: `button` role, an accessible name and its disabled/busy state while it has a handler (the `role` count is zero because the role is conditional, not literal) — with no handler it is the frame’s drawing of an action and claims none of the three (known issue 34, corrected).',

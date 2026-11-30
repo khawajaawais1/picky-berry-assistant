@@ -296,7 +296,9 @@ one part of the interface whose behaviour at a large text size cannot be measure
 target, since the props that control it are exactly the ones `react-native-web` ignores — and
 a check that cannot be verified must not demand a fix. Absolutely positioned descendants are
 excluded too: RN-web stretches one to its container's width where native sizes it to its
-content, which is a wide empty box rather than copy being cut off.
+content, which is a wide empty box rather than copy being cut off. Fixed descendants are
+excluded for the same out-of-flow reason, and because RN-web renders a modal's content in a
+fixed box inside a zero-height portal wrapper that hides nothing.
 - **`e2e/measure.spec.ts` tests the probes** against synthetic pages that must be
 reported (a wrapped line, a clipped one, a scaled page, an icon glyph that must be left
 alone, a container that must not be mistaken for its label) and a clean page that must not.

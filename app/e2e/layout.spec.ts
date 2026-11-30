@@ -95,6 +95,11 @@ type Screen = {
    * test covers that one).
    */
   seed?: Record<string, string>;
+  /**
+   * A launch config the harness will serve for `GET /app/config`, for a screen the app draws
+   * without a route of its own. The gate reads it the way it reads a deployment's answer.
+   */
+  appConfig?: { minSupportedVersion: string; updateUrl: string | null };
 };
 
 /**
@@ -119,6 +124,9 @@ const RENDER_TIMEOUT_MS = 15_000;
 
 /** The reasoning backend's origin in the harness build (`playwright.config.ts`). */
 const REASONING_ORIGIN = 'https://picky-reasoning.invalid';
+
+/** The team API's origin in the harness build (`playwright.config.ts`). */
+const API_ORIGIN = 'https://picky-api.invalid';
 
 const LOCALES: readonly Locale[] = [
   { code: 'en', name: 'English', tag: 'en-US', catalogue: en },
@@ -889,6 +897,42 @@ const SCREENS: readonly Screen[] = [
       { what: 'the action', key: 'app.notFound.action' },
     ],
   },
+  {
+    // The launch gate's upgrade screen (`features/app-release`). No route mounts it: the API's
+    // minimum supported version decides, so the harness answers the config request as a
+    // deployment that no longer serves this build. The welcome screen stays underneath the
+    // modal, which is the composition the gate really draws.
+    name: 'App update · required build',
+    path: '/',
+    anchor: 'appUpdate.title',
+    appConfig: {
+      minSupportedVersion: '9.0.0',
+      updateUrl: 'https://apps.example.test/picky',
+    },
+    copy: [
+      { what: 'the update eyebrow', key: 'appUpdate.eyebrow' },
+      { what: 'the update title', key: 'appUpdate.title', maxLines: 2 },
+      { what: 'the update body', key: 'appUpdate.body', maxLines: 4 },
+      { what: 'the store action', key: 'appUpdate.action' },
+    ],
+  },
+  {
+    // The same screen when the deployment configured no store page: the action is replaced by
+    // the instruction, so the screen never offers a press that goes nowhere.
+    name: 'App update · no store page',
+    path: '/',
+    anchor: 'appUpdate.title',
+    appConfig: {
+      minSupportedVersion: '9.0.0',
+      updateUrl: null,
+    },
+    copy: [
+      { what: 'the update eyebrow', key: 'appUpdate.eyebrow' },
+      { what: 'the update title', key: 'appUpdate.title', maxLines: 2 },
+      { what: 'the update body', key: 'appUpdate.body', maxLines: 4 },
+      { what: 'the update instruction', key: 'appUpdate.manual', maxLines: 3 },
+    ],
+  },
 ];
 
 /** Each screen is opened in its own context: language, viewport and colour scheme are
@@ -911,6 +955,29 @@ async function openScreen(browser: Browser, screen: Screen, locale: Locale) {
   // `.invalid` host never resolves; refusing it here makes the failure arrive at once rather than
   // after the platform's own DNS timeout.
   await page.route(`${REASONING_ORIGIN}/**`, (route) => route.abort('namenotresolved'));
+
+  if (screen.appConfig) {
+    const config = screen.appConfig;
+
+    // The launch gate asks the API which builds it serves at every launch. Answering that one
+    // request is how the harness reaches the upgrade screen, which no route mounts; every other
+    // API call is refused as the `.invalid` host would be.
+    await page.route(`${API_ORIGIN}/**`, (route) => {
+      if (new URL(route.request().url()).pathname === '/api/v1/app/config') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            min_supported_version: config.minSupportedVersion,
+            update_url: config.updateUrl,
+          }),
+        });
+      }
+
+      return route.abort('namenotresolved');
+    });
+  }
+
   await page.goto(screen.path);
 
   return { context, page };
