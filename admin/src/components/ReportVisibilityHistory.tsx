@@ -129,9 +129,11 @@ export function ReportVisibilityEntry({ entry }: { entry: AuditEntry }) {
 
 /** Fetch and render one report's visibility audit trail, newest first. */
 export function ReportVisibilityHistory({ reportId }: { reportId: string }) {
+  // The deployed API predates the exact-target filter: it rejects `target_id`
+  // with a 422. Fetch the report visibility trail and filter by target here so
+  // the drawer works against both API versions.
   const params = new URLSearchParams({
     target_type: 'report',
-    target_id: reportId,
     action: 'report.visibility',
     page: '1',
     page_size: '50',
@@ -139,6 +141,8 @@ export function ReportVisibilityHistory({ reportId }: { reportId: string }) {
   const { data, error, loading, reload } = useApi<AuditResponse>(
     `/admin/audit?${params.toString()}`,
   );
+  const entries =
+    data?.entries.filter((entry) => entry.target_id === reportId) ?? [];
 
   return (
     <Card
@@ -157,21 +161,15 @@ export function ReportVisibilityHistory({ reportId }: { reportId: string }) {
         <ErrorState error={error} onRetry={reload} />
       ) : loading && !data ? (
         <Loading label="Reading visibility history…" />
-      ) : !data ? null : data.entries.length === 0 ? (
+      ) : !data ? null : entries.length === 0 ? (
         <p className="muted small">
           No visibility changes recorded for this report yet.
         </p>
       ) : (
         <div className="visibility-history" aria-label="Report visibility history">
-          {data.entries.map((entry) => (
+          {entries.map((entry) => (
             <ReportVisibilityEntry key={entry.id} entry={entry} />
           ))}
-          {data.total > data.entries.length ? (
-            <p className="muted small">
-              Showing {data.entries.length} of {data.total} entries; open the
-              audit log for the complete trail.
-            </p>
-          ) : null}
         </div>
       )}
     </Card>

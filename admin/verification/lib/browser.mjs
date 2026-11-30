@@ -129,7 +129,7 @@ export async function assertBrowserSignIn({ adminUrl, apiHealthUrl, bypassSecret
     await page.locator('#email').waitFor({ state: 'visible', timeout: 5_000 });
     await page.locator('#password').waitFor({ state: 'visible', timeout: 5_000 });
 
-    const cors = await page.evaluate(async (url) => {
+    const health = await page.evaluate(async (url) => {
       try {
         const response = await fetch(url, { headers: { Accept: 'application/json' } });
         return { ok: response.ok, status: response.status, type: response.type };
@@ -145,17 +145,17 @@ export async function assertBrowserSignIn({ adminUrl, apiHealthUrl, bypassSecret
     if (pageErrors.length > 0) {
       throw new Error(`Page error on the sign-in page: ${pageErrors[0]}`);
     }
-    if (cors.error) {
-      throw new Error(`CORS request from the admin origin failed: ${cors.error}`);
+    if (health.error) {
+      throw new Error(`API health request from the admin page failed: ${health.error}`);
     }
-    if (!cors.ok || cors.status !== 200) {
-      throw new Error(`CORS request from the admin origin returned HTTP ${cors.status}.`);
+    if (!health.ok || health.status !== 200) {
+      throw new Error(`API health request from the admin page returned HTTP ${health.status}.`);
     }
-    if (cors.type === 'opaque') {
-      throw new Error('The API answer was opaque, so CORS did not accept the admin origin.');
+    if (health.type === 'opaque') {
+      throw new Error('The API health answer was opaque, so the console origin was not accepted.');
     }
 
-    return `sign-in form rendered; CORS ${cors.status}; no CSP violations`;
+    return `sign-in form rendered; API health ${health.status}; no CSP violations`;
   } finally {
     await browser.close();
   }

@@ -215,4 +215,29 @@ describe('OperationsPage alert deliveries', () => {
     expect(screen.getByText('Queue leases')).toBeInTheDocument();
     expect(screen.getByText('Health checks')).toBeInTheDocument();
   });
+
+  it('keeps health checks and the runbook when the overview fails', () => {
+    vi.mocked(useApi).mockImplementation((path) => {
+      if (path === '/admin/overview') {
+        return {
+          data: null,
+          error: new ApiError(500, 'INTERNAL', 'The pipeline overview is unavailable.'),
+          loading: false,
+          reload: vi.fn(),
+        };
+      }
+      if (path === '/admin/operations/health') return state(health);
+      if (path === '/admin/operations/alerts?limit=10') return state(alerts);
+      if (path?.startsWith('/admin/jobs')) return state(running);
+      return state(null);
+    });
+    renderPage();
+
+    expect(
+      screen.getByText('The pipeline overview is unavailable.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Health checks')).toBeInTheDocument();
+    expect(screen.getByText('Operator runbook')).toBeInTheDocument();
+    expect(screen.getByText('Score coverage')).toBeInTheDocument();
+  });
 });

@@ -143,10 +143,10 @@ async function main() {
   );
 
   results.push(
-    await verify('browser sign-in, CSP and admin-origin CORS', () =>
+    await verify('browser sign-in, CSP and same-origin API health', () =>
       assertBrowserSignIn({
         adminUrl: config.adminUrl,
-        apiHealthUrl: requireBuiltApiHealthUrl(),
+        apiHealthUrl: `${config.adminUrl}/api/v1/health`,
         bypassSecret: config.bypassSecret,
       }),
     ),

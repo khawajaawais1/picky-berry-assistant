@@ -154,6 +154,9 @@ describe('AuditPage operations target filter', () => {
     ]);
 
     expect(lastPath()).toContain('target_type=report');
-    expect(lastPath()).toContain(`target_id=${reportVisibility.target_id}`);
+    // The older live API rejects target_id; it is filtered from the response.
+    expect(lastPath()).not.toContain('target_id');
+    expect(screen.getByText('admin@picky.fi')).toBeInTheDocument();
+    expect(screen.queryByText('coverage')).not.toBeInTheDocument();
   });
 });

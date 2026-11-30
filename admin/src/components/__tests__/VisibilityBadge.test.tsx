@@ -17,4 +17,9 @@ describe('VisibilityBadge', () => {
     render(<VisibilityBadge flags={[]} />);
     expect(screen.getByText('Visible')).toBeInTheDocument();
   });
+
+  it('treats a missing flags field from an older API as visible', () => {
+    render(<VisibilityBadge flags={undefined} />);
+    expect(screen.getByText('Visible')).toBeInTheDocument();
+  });
 });

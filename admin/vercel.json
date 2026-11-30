@@ -7,6 +7,10 @@
   "ignoreCommand": "base=\"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\"; git cat-file -e \"$base^{commit}\" 2>/dev/null || exit 1; git diff --quiet \"$base\" HEAD -- .",
   "rewrites": [
     {
+      "source": "/api/v1/:path*",
+      "destination": "https://picky-berry-assistant.vercel.app/api/v1/:path*"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

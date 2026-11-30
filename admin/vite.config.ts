@@ -4,12 +4,19 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 /**
- * On Vercel the console is served from its own domain, so `/api/v1` would hit the
- * static host instead of the API. Refuse to build until the API origin is set.
+ * The public API target recorded in version.json and used by local preview builds.
+ * On Vercel the browser uses SAME_ORIGIN_API_BASE instead; vercel.json proxies it
+ * to this target so the console never makes a cross-origin request.
  */
 function resolveApiBase(env: Record<string, string>): string {
-  return (env.VITE_API_BASE_URL?.trim() || '/api/v1').replace(/\/+$/, '');
+  const raw = (env.VITE_API_BASE_URL?.trim() || '/api/v1').replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(raw)) return raw;
+  const url = new URL(raw);
+  if (!url.pathname || url.pathname === '/') url.pathname = '/api/v1';
+  return url.href.replace(/\/+$/, '');
 }
+
+const SAME_ORIGIN_API_BASE = '/api/v1';
 
 function assertDeployableApiBase(env: Record<string, string>): void {
   if (!env.VERCEL) return;
@@ -96,7 +103,10 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', ['VITE_', 'VERCEL']);
   assertDeployableApiBase(env);
   const buildSha = resolveBuildSha(env);
-  const apiBaseUrl = resolveApiBase(env);
+  const publicApiBaseUrl = resolveApiBase(env);
+  const browserApiBaseUrl = env.VERCEL
+    ? SAME_ORIGIN_API_BASE
+    : publicApiBaseUrl;
   const deploymentId = resolveDeploymentId(env);
   const packageVersion = JSON.parse(
     readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
@@ -104,11 +114,16 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
-      buildVersionPlugin(buildSha, packageVersion, apiBaseUrl, deploymentId),
+      buildVersionPlugin(
+        buildSha,
+        packageVersion,
+        publicApiBaseUrl,
+        deploymentId,
+      ),
     ],
     define: {
       __ADMIN_BUILD_SHA__: JSON.stringify(buildSha),
-      __ADMIN_API_BASE__: JSON.stringify(apiBaseUrl),
+      __ADMIN_API_BASE__: JSON.stringify(browserApiBaseUrl),
     },
     server: {
       port: 5173,

@@ -207,17 +207,22 @@ export function AuditPage() {
 
   const params = new URLSearchParams({
     page: String(page),
-    page_size: String(PAGE_SIZE),
+    page_size: String(targetId ? 100 : PAGE_SIZE),
   });
   if (q.trim()) params.set("q", q.trim());
   if (targetType) params.set("target_type", targetType);
-  if (targetId) params.set("target_id", targetId);
+  // The deployed API predates the exact-target filter and rejects `target_id`
+  // with a 422. Filter the fetched page by target here instead.
   if (days) params.set("days", days);
   if (outcome) params.set("outcome", outcome);
 
   const { data, error, loading, reload } = useApi<AuditResponse>(
     `/admin/audit?${params.toString()}`,
   );
+  const entries = targetId
+    ? (data?.entries.filter((entry) => entry.target_id === targetId) ?? [])
+    : (data?.entries ?? []);
+  const total = targetId ? entries.length : (data?.total ?? 0);
 
   const activeFilters = [q.trim(), targetType, targetId, days, outcome].filter(
     Boolean,
@@ -319,15 +324,19 @@ export function AuditPage() {
         <ErrorState error={error} onRetry={reload} />
       ) : loading && !data ? (
         <Loading label="Reading the audit log…" />
-      ) : !data ? null : data.entries.length === 0 ? (
+      ) : !data ? null : entries.length === 0 ? (
         <EmptyState title="No audit entries match">
           Widen the search or target filter. Privileged actions write the first
           row.
         </EmptyState>
       ) : (
         <Card
-          title={`${formatNumber(data.total)} ${data.total === 1 ? "entry" : "entries"}`}
-          subtitle="Newest first. The actor's email is joined on read; detail keeps its recorded shape."
+          title={`${formatNumber(total)} ${total === 1 ? "entry" : "entries"}`}
+          subtitle={
+            targetId
+              ? "Filtered to the exact target from the deep link."
+              : "Newest first. The actor's email is joined on read; detail keeps its recorded shape."
+          }
         >
           <div
             className="table-wrap"
@@ -352,7 +361,7 @@ export function AuditPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.entries.map((entry) => {
+                {entries.map((entry) => {
                   const target = targetOf(entry);
                   return (
                     <tr
@@ -437,12 +446,14 @@ export function AuditPage() {
               </tbody>
             </table>
           </div>
-          <Pagination
-            page={data.page}
-            pageSize={data.page_size}
-            total={data.total}
-            onPage={setPage}
-          />
+          {targetId ? null : (
+            <Pagination
+              page={data.page}
+              pageSize={data.page_size}
+              total={data.total}
+              onPage={setPage}
+            />
+          )}
         </Card>
       )}
 

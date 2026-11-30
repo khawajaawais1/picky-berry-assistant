@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import type {
   EnqueueResult,
   JobsResponse,
@@ -119,12 +119,22 @@ function CheckRow({ check }: { check: OperationsCheck }) {
 
 export function OperationsPage() {
   const overview = useApi<Overview>('/admin/overview');
-  const health = useApi<OperationsHealth>('/admin/operations/health');
-  const running = useApi<JobsResponse>(
-    '/admin/jobs?status=running&page_size=100',
+  // The API runs a small database pool; firing all four reads together can
+  // exhaust it and turn Overview into a 500. Load the overview first, then the
+  // lighter checks, queue and alert reads.
+  const overviewSettled = overview.data !== null || overview.error !== null;
+  const health = useApi<OperationsHealth>(
+    overviewSettled ? '/admin/operations/health' : null,
   );
+  const healthSettled =
+    overviewSettled && (health.data !== null || health.error !== null);
+  const running = useApi<JobsResponse>(
+    healthSettled ? '/admin/jobs?status=running&page_size=100' : null,
+  );
+  const runningSettled =
+    healthSettled && (running.data !== null || running.error !== null);
   const alertHistory = useApi<OperationsAlertsResponse>(
-    '/admin/operations/alerts?limit=10',
+    runningSettled ? '/admin/operations/alerts?limit=10' : null,
   );
   const toast = useToast();
   const [recomputing, setRecomputing] = useState(false);
@@ -167,15 +177,14 @@ export function OperationsPage() {
 
   const loading = overview.loading || health.loading || running.loading;
 
-  if (overview.error && !overview.data) {
-    return <ErrorState error={overview.error} onRetry={overview.reload} />;
-  }
   if (overview.loading && !overview.data) {
     return <Loading label="Reading the pipeline…" />;
   }
-  if (!overview.data) return null;
 
   const data = overview.data;
+  const overviewError =
+    overview.error ??
+    new ApiError(500, 'INTERNAL', 'The pipeline overview is unavailable.');
   const runningJobs = running.data?.jobs ?? [];
   const alerts = alertHistory.data?.alerts ?? [];
 
@@ -234,44 +243,48 @@ export function OperationsPage() {
         </div>
       </section>
 
-      <div className="stats-grid">
-        <StatCard
-          label="Coverage"
-          value={`${data.zones.coverage_pct}%`}
-          hint={`${formatNumber(data.zones.scored)} of ${formatNumber(data.zones.total)} zones`}
-          tone={
-            data.zones.coverage_pct >= 95
-              ? 'good'
-              : data.zones.coverage_pct >= 80
-                ? 'warn'
-                : 'bad'
-          }
-        />
-        <StatCard
-          label="Freshness"
-          value={<RelativeTime value={data.zones.latest_score_at} />}
-          hint={`${formatNumber(data.zones.stale_scores)} stale score rows`}
-          tone={data.zones.stale_scores === 0 ? 'good' : 'warn'}
-        />
-        <StatCard
-          label="Queue depth"
-          value={formatNumber(data.jobs.queued)}
-          hint={`${formatNumber(data.jobs.running)} running · ${formatNumber(data.jobs.stuck)} stuck · ${formatNumber(data.jobs.overdue)} overdue`}
-          tone={
-            data.jobs.stuck > 0
-              ? 'bad'
-              : data.jobs.overdue > 0
-                ? 'warn'
-                : 'good'
-          }
-        />
-        <StatCard
-          label="Failures · 7 d"
-          value={formatNumber(data.jobs.failed_7d)}
-          hint={`${formatNumber(data.jobs.done_7d)} finished in the same window`}
-          tone={data.jobs.failed_7d > 0 ? 'bad' : 'good'}
-        />
-      </div>
+      {!data ? (
+        <ErrorState error={overviewError} onRetry={overview.reload} />
+      ) : (
+        <div className="stats-grid">
+          <StatCard
+            label="Coverage"
+            value={`${data.zones.coverage_pct}%`}
+            hint={`${formatNumber(data.zones.scored)} of ${formatNumber(data.zones.total)} zones`}
+            tone={
+              data.zones.coverage_pct >= 95
+                ? 'good'
+                : data.zones.coverage_pct >= 80
+                  ? 'warn'
+                  : 'bad'
+            }
+          />
+          <StatCard
+            label="Freshness"
+            value={<RelativeTime value={data.zones.latest_score_at} />}
+            hint={`${formatNumber(data.zones.stale_scores)} stale score rows`}
+            tone={data.zones.stale_scores === 0 ? 'good' : 'warn'}
+          />
+          <StatCard
+            label="Queue depth"
+            value={formatNumber(data.jobs.queued)}
+            hint={`${formatNumber(data.jobs.running)} running · ${formatNumber(data.jobs.stuck)} stuck · ${formatNumber(data.jobs.overdue)} overdue`}
+            tone={
+              data.jobs.stuck > 0
+                ? 'bad'
+                : data.jobs.overdue > 0
+                  ? 'warn'
+                  : 'good'
+            }
+          />
+          <StatCard
+            label="Failures · 7 d"
+            value={formatNumber(data.jobs.failed_7d)}
+            hint={`${formatNumber(data.jobs.done_7d)} finished in the same window`}
+            tone={data.jobs.failed_7d > 0 ? 'bad' : 'good'}
+          />
+        </div>
+      )}
 
       <Card
         title="Health checks"
@@ -279,7 +292,7 @@ export function OperationsPage() {
       >
         {health.error ? (
           <ErrorState error={health.error} onRetry={health.reload} />
-        ) : health.loading && !health.data ? (
+        ) : !health.data ? (
           <Loading label="Checking the pipeline…" />
         ) : checks.length === 0 ? (
           <EmptyState title="No checks returned">
@@ -317,7 +330,7 @@ export function OperationsPage() {
       >
         {alertHistory.error ? (
           <ErrorState error={alertHistory.error} onRetry={alertHistory.reload} />
-        ) : alertHistory.loading && !alertHistory.data ? (
+        ) : !alertHistory.data ? (
           <Loading label="Reading alert deliveries…" />
         ) : alerts.length === 0 ? (
           <EmptyState title="No alert deliveries yet">
@@ -413,6 +426,8 @@ export function OperationsPage() {
         >
           {running.error ? (
             <ErrorState error={running.error} onRetry={running.reload} />
+          ) : !running.data ? (
+            <Loading label="Reading running jobs…" />
           ) : runningJobs.length === 0 ? (
             <EmptyState title="No job is running">
               The worker is idle. Queued work will appear in the queue.
