@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { API_BASE } from '../api/client';
 import type { HealthResponse } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { describeApiSkew } from '../lib/apiSkew';
 import { useApi } from '../lib/useApi';
 import {
   API_ORIGIN,
@@ -219,6 +220,7 @@ export function pageMeta(pathname: string): { title: string; description: string
 export function AppShell() {
   const { session, signOut } = useAuth();
   const health = useApi<HealthResponse>('/health');
+  const skew = describeApiSkew(health.data);
   const location = useLocation();
   const meta = pageMeta(location.pathname);
   const mainRef = useRef<HTMLElement>(null);
@@ -297,6 +299,7 @@ export function AppShell() {
               apiOrigin={API_ORIGIN}
               buildSha={CONSOLE_BUILD_SHA}
               apiVersion={health.data?.version ?? null}
+              apiBuildSha={health.data?.build_sha ?? null}
               apiLoading={health.loading}
               apiAvailable={!health.error}
             />
@@ -316,6 +319,12 @@ export function AppShell() {
         </header>
 
         <main id="main" className="page" ref={mainRef} tabIndex={-1}>
+          {skew.skewed ? (
+            <div className="skew-warning" role="status">
+              <strong>API skew</strong>
+              <span>{skew.messages.join(' ')}</span>
+            </div>
+          ) : null}
           <Outlet />
         </main>
       </div>

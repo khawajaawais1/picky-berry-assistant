@@ -268,6 +268,28 @@ button {
   color: var(--muted);
 }
 
+.skew-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 196, 107, 0.45);
+  border-radius: 10px;
+  background: rgba(255, 196, 107, 0.1);
+  color: var(--text-soft);
+  font-size: 0.82rem;
+}
+
+.skew-warning strong {
+  color: var(--warn);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
 .environment-pill {
   display: inline-flex;
   align-items: center;

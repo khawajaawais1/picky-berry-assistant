@@ -4,6 +4,7 @@ import {
 } from '@testcontainers/postgresql';
 import { Pool } from 'pg';
 import { readFile, readdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 export const ADMIN_ID = '00000000-0000-4000-8000-0000000000a1';
@@ -33,6 +34,15 @@ export interface AdminIntegrationDatabase {
   pool: Pool;
   connectionString: string;
 }
+
+interface JsMigration {
+  up?: (pgm: {
+    noTransaction: () => void;
+    sql: (statement: string) => void;
+  }) => void;
+}
+
+const loadMigration = createRequire(__filename);
 
 /**
  * The official PostGIS image is amd64-only for 17-3.5. Apple Silicon needs the
@@ -70,12 +80,30 @@ export async function startAdminIntegrationDatabase(): Promise<AdminIntegrationD
 
     const migrationsDirectory = path.resolve(__dirname, '../../migrations');
     const migrationFiles = (await readdir(migrationsDirectory))
-      .filter((file) => file.endsWith('.sql'))
+      .filter((file) => file.endsWith('.sql') || file.endsWith('.js'))
       .sort();
     for (const file of migrationFiles) {
-      const sql = await readFile(path.join(migrationsDirectory, file), 'utf8');
-      const up = sql.split('-- Down Migration')[0];
-      await pool.query(up);
+      const fullPath = path.join(migrationsDirectory, file);
+      if (file.endsWith('.sql')) {
+        const sql = await readFile(fullPath, 'utf8');
+        const up = sql.split('-- Down Migration')[0];
+        await pool.query(up);
+        continue;
+      }
+      // JS migrations opt out of the runner's transaction; run their statements
+      // one at a time, as node-pg-migrate does after pgm.noTransaction().
+      const migration = loadMigration(fullPath) as JsMigration;
+      if (!migration.up) {
+        throw new Error(`Migration ${file} has no up function.`);
+      }
+      const statements: string[] = [];
+      migration.up({
+        noTransaction: () => undefined,
+        sql: (statement) => statements.push(statement),
+      });
+      for (const statement of statements) {
+        await pool.query(statement);
+      }
     }
 
     return { container, pool, connectionString };

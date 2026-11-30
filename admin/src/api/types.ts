@@ -7,6 +7,14 @@ export interface HealthResponse {
   status: 'ok';
   db: 'ok';
   version?: string;
+  /** Commit the API was built from; absent on APIs before build provenance. */
+  build_sha?: string | null;
+  /** node-pg-migrate's ledger; absent on APIs before migration reporting. */
+  migrations?: {
+    installed?: boolean;
+    applied?: number;
+    latest?: string | null;
+  };
 }
 
 export type HealthStatus = components['schemas']['OperationsHealthCheck']['status'];

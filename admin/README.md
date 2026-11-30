@@ -58,6 +58,7 @@ npm run lint
 npm test
 npm run openapi:check
 npm run build
+npm run verify:surface     # needs a running API
 ```
 
 `npm test` runs the Vitest/Testing Library harness. `npm run verify:test` runs the node:test
@@ -70,6 +71,13 @@ changes. `npm run build` writes a static bundle to `dist/`. `vercel.json` rewrit
 to `index.html`, so the client-side routes work on a static host. `npm run verify:deploy` is the
 post-deploy check with the environment shown below.
 
+`npm run verify:surface` fetches the deployed API's `/docs-json` and diffs its admin routes,
+query parameters and documented response fields against
+[`picky-server/docs/openapi/admin.yaml`](../picky-server/docs/openapi/admin.yaml). It exits non-zero
+and prints every gap when the API is behind the contract, so an older deployment cannot pass as
+current. Set `API_BASE_URL` (default `http://localhost:3000/api/v1`); `/docs-json` is read from
+the same origin. The post-deploy smoke runs the same check automatically.
+
 ## Target environment and deploy provenance
 
 The shell shows the target environment next to the console build SHA and the API version returned
@@ -80,6 +88,16 @@ SHA, then local git HEAD, injected by `vite.config.ts`. Vercel supplies its comm
 The same build emits `version.json` with `build_sha`, `version`, `api_base_url` and, when Vercel
 exposes system environment variables, `deployment_id`. The API base is the exact `__ADMIN_API_BASE__`
 value the client uses, not a separately maintained copy.
+
+`GET /health` also returns `build_sha` (from `BUILD_SHA`, `VERCEL_GIT_COMMIT_SHA`,
+`GIT_COMMIT_SHA` or `SOURCE_VERSION`) and the applied migration ledger read from
+`node-pg-migrate`'s `pgmigrations` table (`installed`, `applied`, `latest`). The shell compares
+that with its own build and with the newest migration in `picky-server/migrations` (injected at
+build time) and shows an **API skew** notice above the page only when the API cannot prove it is
+current: it reports no build SHA, has no migration ledger, or its database is behind this console's
+newest migration. A different build SHA and a database ahead of the console are not skew, because
+the console and API deploy separately. Local development never warns, because `npm run dev` has no
+deployment to skew.
 
 Privileged mutations (report hide, role change, session revoke, job retry, analytics refresh,
 score recompute and mutating Feature lab requests) require typing `production` when the target is
@@ -226,7 +244,16 @@ violations, and proves an API health request from the admin origin passes CORS. 
 `ADMIN_TEST_EMAIL` account, verifies the tab-scoped `sessionStorage` session survives a reload,
 checks that no auth material was copied to `localStorage` or cookies, loads the protected
 `/operations` route, and signs out. It fails if any of those session or cookie properties regress.
-Install the browser once locally with `npx playwright install chromium`.
+The check also requires `/health` to report a `build_sha` and a `migrations.latest` at least as new
+as the newest file in `picky-server/migrations`, and diffs the deployed `/docs-json` admin surface against
+`picky-server/docs/openapi/admin.yaml`, printing every missing admin route, query parameter and
+documented response field. The `server` workflow runs the same diff before merge against a locally
+built API, then probes the three new admin routes without credentials. It then calls
+`GET /admin/operations/alerts`,
+`POST /admin/reports/:id/verdict` and `PATCH /admin/users/:id/trust` without credentials and
+requires `401`; a `404` fails, because a route can be listed in the bundled `/docs-json` while the
+running build never registered it. Install the browser once locally with
+`npx playwright install chromium`.
 
 The check also executes the actual Vercel `ignoreCommand` with a missing previous SHA and expects
 exit `1` (build), then with an unchanged tree and expects exit `0` (skip). The same regression test

@@ -8,6 +8,17 @@ import { Pool } from 'pg';
 import { JwtService } from '@nestjs/jwt';
 import { configureApp } from '../src/configure-app';
 
+function expectHealthBody(body: Record<string, unknown>) {
+  expect(body).toMatchObject({
+    status: 'ok',
+    db: 'ok',
+    version: '1.0.0',
+    // The DB is mocked in this suite, so the ledger reports as uninstalled.
+    migrations: { installed: false, applied: 0, latest: null },
+  });
+  expect(body).toHaveProperty('build_sha');
+}
+
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
 
@@ -42,7 +53,9 @@ describe('AppController (e2e)', () => {
       .get('/health')
       .set('x-request-id', 'e2e-health-check')
       .expect(200)
-      .expect({ status: 'ok', db: 'ok', version: '1.0.0' })
+      .expect((response) =>
+        expectHealthBody(response.body as Record<string, unknown>),
+      )
       .expect('x-request-id', 'e2e-health-check');
   });
 
@@ -50,7 +63,9 @@ describe('AppController (e2e)', () => {
     return request(app.getHttpServer())
       .get('/api/v1/health')
       .expect(200)
-      .expect({ status: 'ok', db: 'ok', version: '1.0.0' });
+      .expect((response) =>
+        expectHealthBody(response.body as Record<string, unknown>),
+      );
   });
 
   describe('/reset-password (GET), the page an emailed link opens', () => {

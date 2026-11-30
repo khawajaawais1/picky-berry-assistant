@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +10,8 @@ export const DEFAULT_ADMIN_DIR = path.resolve(
 export const SIGN_IN_PATH = '/sign-in';
 const MISSING_SHA = '0000000000000000000000000000000000000000';
 const BUILD_SHA_PATTERN = /^[0-9a-f]{7,40}$/i;
+/** node-pg-migrate loads .sql, .js and .ts migrations from the same directory. */
+const MIGRATION_FILE_PATTERN = /\.(sql|js|ts)$/i;
 const ASSET_TAG_PATTERN =
   /<(?:script|link|img|source)\b[^>]*\b(?:src|href)\s*=\s*["']([^"']+)["'][^>]*>/gi;
 const DEFAULT_API_HEALTH_URL =
@@ -307,6 +309,120 @@ export function assertSignInPage({ status, contentType, body }) {
   if (!body.includes('id="root"')) {
     throw new Error('Admin sign-in page is missing the SPA root element.');
   }
+}
+
+export function latestMigrationFile({ cwd = DEFAULT_ADMIN_DIR } = {}) {
+  const dir = path.resolve(cwd, '..', 'picky-server', 'migrations');
+  let files;
+  try {
+    files = readdirSync(dir)
+      .filter((name) => MIGRATION_FILE_PATTERN.test(name))
+      .sort();
+  } catch {
+    throw new Error(`Cannot read the migrations directory at ${dir}.`);
+  }
+  if (files.length === 0) throw new Error(`No migrations found in ${dir}.`);
+  return files[files.length - 1].replace(MIGRATION_FILE_PATTERN, '');
+}
+
+function normalizeMigrationName(value) {
+  return typeof value === 'string'
+    ? value.trim().replace(MIGRATION_FILE_PATTERN, '')
+    : '';
+}
+
+function migrationNumber(name) {
+  const match = /^(\d{4})_/.exec(name);
+  return match ? Number(match[1]) : null;
+}
+
+/** Only an older applied migration is drift; an equal or newer one is not. */
+function migrationIsBehind(latest, expected) {
+  if (!latest) return true;
+  if (latest === expected) return false;
+  const latestNumber = migrationNumber(latest);
+  const expectedNumber = migrationNumber(expected);
+  if (latestNumber !== null && expectedNumber !== null) {
+    return latestNumber < expectedNumber;
+  }
+  return latest < expected;
+}
+
+/** The deployed API must say which build it is and how far its schema is. */
+export function assertApiProvenance(payload, expectedMigration) {
+  const sha =
+    typeof payload?.build_sha === 'string' ? payload.build_sha.trim() : '';
+  if (!BUILD_SHA_PATTERN.test(sha)) {
+    throw new Error(
+      `API health reports no valid build_sha; got ${sha || 'missing'}.`,
+    );
+  }
+  const migrations = payload?.migrations;
+  if (!migrations || typeof migrations !== 'object') {
+    throw new Error('API health reports no migration state.');
+  }
+  if (migrations.installed !== true) {
+    throw new Error(
+      'The API database has no migration ledger; run npm run db:migrate.',
+    );
+  }
+  const latest = normalizeMigrationName(migrations.latest);
+  const expected = normalizeMigrationName(expectedMigration);
+  if (expected && migrationIsBehind(latest, expected)) {
+    throw new Error(
+      `The API database is at ${latest || 'no applied migration'}, expected ${expected}.`,
+    );
+  }
+  return `build ${sha}; ${migrations.applied} migrations applied, latest ${migrations.latest}`;
+}
+
+/**
+ * Admin routes the console calls that a stale build would answer with 404.
+ * `/docs-json` is the deployment's bundled contract, so it can list a route
+ * whose controller is missing from the running build; only a request proves it.
+ */
+export const ADMIN_ROUTE_PROBES = [
+  { label: 'alerts', method: 'GET', path: '/admin/operations/alerts' },
+  {
+    label: 'verdict',
+    method: 'POST',
+    path: '/admin/reports/00000000-0000-4000-8000-000000000000/verdict',
+  },
+  {
+    label: 'trust',
+    method: 'PATCH',
+    path: '/admin/users/00000000-0000-4000-8000-000000000000/trust',
+  },
+];
+
+/** A probe proves the route exists only when the API refuses it without credentials. */
+export function assertAdminRouteStatus({ method, path, status }) {
+  if (status === 404) {
+    throw new Error(
+      `${method} ${path} returned HTTP 404; the deployed API does not register this route even if /docs-json lists it.`,
+    );
+  }
+  if (status !== 401) {
+    throw new Error(
+      `${method} ${path} returned HTTP ${status}, expected 401 without credentials.`,
+    );
+  }
+}
+
+export async function probeAdminRoutes(apiBaseUrl, { fetchImpl = fetch } = {}) {
+  const base = normalizeApiBase(apiBaseUrl, 'API base');
+  const results = [];
+  for (const probe of ADMIN_ROUTE_PROBES) {
+    const response = await fetchImpl(`${base}${probe.path}`, {
+      method: probe.method,
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+      cache: 'no-store',
+    });
+    assertAdminRouteStatus({ ...probe, status: response.status });
+    results.push(`${probe.label} 401`);
+  }
+  return results.join('; ');
 }
 
 export function assertApiHealth(status, payload) {

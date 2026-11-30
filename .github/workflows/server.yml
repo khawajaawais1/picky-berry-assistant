@@ -34,7 +34,9 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: picky-server/package-lock.json
+          cache-dependency-path: |
+            picky-server/package-lock.json
+            admin/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -45,6 +47,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Install console verification dependencies
+        working-directory: admin
+        run: npm ci
+
       - name: Unit tests
         run: npm test
 
@@ -53,3 +59,30 @@ jobs:
 
       - name: OpenAPI documents
         run: npm run openapi:lint
+
+      - name: Admin surface and routes match admin.yaml (built API)
+        run: |
+          set -euo pipefail
+          NODE_ENV=test PORT=3100 \
+            DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/picky \
+            DB_SSL=disable \
+            JWT_SECRET=test-secret-with-at-least-thirty-two-characters \
+            CORS_ORIGINS=http://localhost:5173 \
+            THROTTLE_DISABLED=true ML_MODE=mock \
+            node dist/src/main.js > /tmp/picky-api.log 2>&1 &
+          API_PID=$!
+          trap 'kill "$API_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3100/docs-json > /dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              cat /tmp/picky-api.log
+              echo "The built API did not serve /docs-json." >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          cd ../admin
+          API_BASE_URL=http://127.0.0.1:3100/api/v1 npm run verify:surface
+          API_BASE_URL=http://127.0.0.1:3100/api/v1 npm run verify:routes

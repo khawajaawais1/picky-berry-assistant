@@ -360,7 +360,16 @@ hand-written types remain where the contract still says `additionalProperties: t
   mutations must carry `X-Admin-Production-Confirmation: production` or return
   `403 PRODUCTION_CONFIRMATION_REQUIRED`; report restore is exempt. Unit tests cover origin
   classification, typed confirmation, the server guard and the raw Feature-lab request; the
-  local smoke confirms the shell renders the provenance and the health version.
+  local smoke confirms the shell renders the provenance and the health version. `GET /health`
+  also reports `build_sha` and the applied `pgmigrations` ledger (`installed`, `applied`, `latest`),
+  and the shell shows an API skew notice only when the API reports no build SHA, no migration
+  ledger, or a database behind this console's newest migration (a different build, or an ahead
+  database, is normal because the two deploy separately).
+  `npm run verify:surface` (also run by the post-deploy smoke) fails when the deployed `/docs-json`
+  lacks an admin route, query parameter or documented response field from `admin.yaml`. The smoke
+  also probes `GET /admin/operations/alerts`, `POST /admin/reports/:id/verdict` and
+  `PATCH /admin/users/:id/trust` without credentials and requires `401`, so a route that exists
+  only in the bundled contract fails the check instead of passing on `/docs-json` alone.
 - **Report visibility history:** `GET /admin/audit?target_type=report&target_id=<report>` returns the
   verdict trail (newest first), including actor email, reason and `before_data`/`after_data` flags.
   The moderation drawer renders it, and the audit screen renders the same actor/reason/flags in a

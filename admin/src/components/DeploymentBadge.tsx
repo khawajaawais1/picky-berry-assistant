@@ -21,6 +21,7 @@ export function DeploymentBadge({
   apiOrigin,
   buildSha,
   apiVersion,
+  apiBuildSha = null,
   apiLoading = false,
   apiAvailable = true,
 }: {
@@ -28,6 +29,7 @@ export function DeploymentBadge({
   apiOrigin: string;
   buildSha: string;
   apiVersion: string | null;
+  apiBuildSha?: string | null;
   apiLoading?: boolean;
   apiAvailable?: boolean;
 }) {
@@ -44,6 +46,7 @@ export function DeploymentBadge({
     `API origin: ${apiOrigin}`,
     `Console build: ${buildSha}`,
     `API version: ${apiVersion ?? 'not reported'}`,
+    `API build: ${apiBuildSha ?? 'not reported'}`,
   ].join('\n');
 
   return (
@@ -59,7 +62,10 @@ export function DeploymentBadge({
       >
         build {shortBuildSha(buildSha)}
       </span>
-      <span className="deployment-meta mono small">{apiText}</span>
+      <span className="deployment-meta mono small">
+        {apiText}
+        {apiBuildSha ? ` · ${shortBuildSha(apiBuildSha)}` : ''}
+      </span>
     </div>
   );
 }

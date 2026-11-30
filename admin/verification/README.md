@@ -177,6 +177,32 @@ reseed.
 
 No deployment is part of this kit. It does not call Vercel, Cloudflare or any deploy command.
 
+## Admin surface check
+
+`npm run verify:surface` compares the deployed API with the contract this repository ships. It
+fetches `<API origin>/docs-json`, resolves the admin routes, query parameters and documented
+response fields against `picky-server/docs/openapi/admin.yaml`, and exits non-zero listing every
+route, parameter or field the deployment lacks. Extra deployed routes are ignored because the API
+may legitimately be ahead of the console.
+
+```bash
+# API_BASE_URL or VERIFY_API_URL; ADMIN_CONTRACT overrides the committed admin.yaml
+API_BASE_URL=https://picky-berry-assistant.vercel.app/api/v1 npm run verify:surface
+```
+
+`/docs-json` is read from the API origin root, above `/api/v1`. The post-deploy smoke runs the same
+check automatically, together with the `/health` build-SHA and migration-ledger assertions, so a
+console deployment reports drift instead of shipping a console whose routes the API cannot serve.
+The `server` workflow runs `verify:surface` and `verify:routes` before merge against an API built
+from the pull request and served on loopback. A `/docs-json` document that does not match
+`admin.yaml`, or an admin route that answers `404` instead of `401`, fails CI. `/docs-json` is built
+from the same YAML, so the route probes are what prove the controllers are registered.
+It also requests `GET /admin/operations/alerts`, `POST /admin/reports/:id/verdict` and
+`PATCH /admin/users/:id/trust` without credentials and requires `401`. A `404` fails the check: the
+route can be listed in the bundled `/docs-json` while the running build never registered it. The
+route/param/field diff itself is covered by `verification/tests/api-surface.test.mjs` in
+`npm run verify:test`.
+
 ## Evidence pack
 
 Each run writes:

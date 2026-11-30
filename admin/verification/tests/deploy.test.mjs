@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cspViolations } from '../lib/browser.mjs';
+import { loadContract } from '../lib/api-surface.mjs';
+import { apiBaseFromEnvironment } from '../lib/api-url.mjs';
 import {
+  ADMIN_ROUTE_PROBES,
   apiBaseUrlFromHealthUrl,
   apiHealthUrlFromBase,
+  assertAdminRouteStatus,
   assertApiHealth,
+  assertApiProvenance,
   assertBuildApiBase,
   assertBuildDeploymentId,
   assertBuildVersion,
@@ -23,6 +28,8 @@ import {
   expectedAssetType,
   expectedBuildSha,
   DEFAULT_ADMIN_DIR,
+  latestMigrationFile,
+  probeAdminRoutes,
   probeLoginCors,
   PRODUCTION_CONSOLE_ORIGIN,
   readVercelIgnoreCommand,
@@ -253,6 +260,22 @@ test('the API health probe is derived from the built API base path', () => {
   );
 });
 
+test('the standalone checks resolve the API base from the environment', () => {
+  assert.equal(
+    apiBaseFromEnvironment({ API_BASE_URL: 'https://api.example.com/api/v1/' }),
+    'https://api.example.com/api/v1',
+  );
+  assert.equal(
+    apiBaseFromEnvironment({ VERIFY_API_URL: 'http://127.0.0.1:3100/api/v1' }),
+    'http://127.0.0.1:3100/api/v1',
+  );
+  assert.equal(
+    apiBaseFromEnvironment({ API_HEALTH_URL: 'https://api.example.com/api/v1/health' }),
+    'https://api.example.com/api/v1',
+  );
+  assert.equal(apiBaseFromEnvironment({}), 'http://localhost:3000/api/v1');
+});
+
 test('the expected API base comes from the configured health endpoint', () => {
   const config = resolveDeployConfig({
     ADMIN_URL: 'https://admin.example.com',
@@ -412,6 +435,179 @@ test('the deploy probe sends OPTIONS /auth/login with the production console ori
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('unauthenticated admin route probes require 401 and reject a missing route', () => {
+  assert.doesNotThrow(() =>
+    assertAdminRouteStatus({
+      method: 'GET',
+      path: '/admin/operations/alerts',
+      status: 401,
+    }),
+  );
+  assert.throws(
+    () =>
+      assertAdminRouteStatus({
+        method: 'GET',
+        path: '/admin/operations/alerts',
+        status: 404,
+      }),
+    /does not register this route/,
+  );
+  assert.throws(
+    () =>
+      assertAdminRouteStatus({
+        method: 'GET',
+        path: '/admin/operations/alerts',
+        status: 200,
+      }),
+    /expected 401/,
+  );
+});
+
+test('the deploy probe requests every new admin route without credentials', async () => {
+  const seen = [];
+  let missing = null;
+  const server = createServer((request, response) => {
+    seen.push({
+      method: request.method,
+      url: request.url,
+      authorization: request.headers.authorization ?? null,
+    });
+    response.writeHead(request.url === missing ? 404 : 401, {
+      'content-type': 'application/json',
+    });
+    response.end('{}');
+  });
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address === 'object');
+    const apiBase = `http://127.0.0.1:${address.port}/api/v1`;
+
+    assert.equal(await probeAdminRoutes(apiBase), 'alerts 401; verdict 401; trust 401');
+    assert.deepEqual(
+      seen,
+      ADMIN_ROUTE_PROBES.map((probe) => ({
+        method: probe.method,
+        url: `/api/v1${probe.path}`,
+        authorization: null,
+      })),
+    );
+
+    missing = '/api/v1/admin/users/00000000-0000-4000-8000-000000000000/trust';
+    await assert.rejects(() => probeAdminRoutes(apiBase), /does not register this route/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+function matchesDocumentedPath(template, probePath) {
+  const pattern = template
+    .split(/\{[^}]+\}/)
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('[^/]+');
+  return new RegExp(`^${pattern}$`).test(probePath);
+}
+
+test('every deploy route probe is still documented in the admin contract', () => {
+  const contractPath = path.resolve(
+    DEFAULT_ADMIN_DIR,
+    '..',
+    'picky-server',
+    'docs',
+    'openapi',
+    'admin.yaml',
+  );
+  const paths = loadContract(contractPath)?.paths ?? {};
+
+  for (const probe of ADMIN_ROUTE_PROBES) {
+    const documented = Object.entries(paths).some(
+      ([template, operations]) =>
+        Boolean(operations?.[probe.method.toLowerCase()]) &&
+        matchesDocumentedPath(template, probe.path),
+    );
+    assert.ok(
+      documented,
+      `${probe.method} ${probe.path} is not documented in admin.yaml; update ADMIN_ROUTE_PROBES when the route moves.`,
+    );
+  }
+
+  const renamed = {
+    ...ADMIN_ROUTE_PROBES[0],
+    path: `${ADMIN_ROUTE_PROBES[0].path}-renamed`,
+  };
+  assert.equal(
+    Object.entries(paths).some(
+      ([template, operations]) =>
+        Boolean(operations?.[renamed.method.toLowerCase()]) &&
+        matchesDocumentedPath(template, renamed.path),
+    ),
+    false,
+    'the check must fail when a probe path no longer exists in the contract',
+  );
+});
+
+test('API provenance requires a build SHA and the latest applied migration', () => {
+  const payload = {
+    build_sha: 'a'.repeat(40),
+    migrations: {
+      installed: true,
+      applied: 17,
+      latest: '0018_audit_query_indexes',
+    },
+  };
+
+  assert.match(
+    assertApiProvenance(payload, '0018_audit_query_indexes'),
+    /build a{40}; 17 migrations applied, latest 0018_audit_query_indexes/,
+  );
+  assert.throws(
+    () => assertApiProvenance({ ...payload, build_sha: null }, '0018_audit_query_indexes'),
+    /build_sha/,
+  );
+  assert.throws(
+    () => assertApiProvenance({ ...payload, migrations: undefined }, '0018_audit_query_indexes'),
+    /migration state/,
+  );
+  assert.throws(
+    () =>
+      assertApiProvenance(
+        { ...payload, migrations: { installed: false, applied: 0, latest: null } },
+        '0018_audit_query_indexes',
+      ),
+    /migration ledger/,
+  );
+  assert.doesNotThrow(() =>
+    assertApiProvenance(
+      { ...payload, migrations: { ...payload.migrations, latest: '0019_next_migration' } },
+      '0018_audit_query_indexes',
+    ),
+  );
+  assert.throws(
+    () => assertApiProvenance(payload, '0019_next_migration'),
+    /expected 0019_next_migration/,
+  );
+});
+
+test('the expected migration is the newest file in the repository', () => {
+  const dir = path.resolve(
+    DEFAULT_ADMIN_DIR,
+    '..',
+    'picky-server',
+    'migrations',
+  );
+  const newest = readdirSync(dir)
+    .filter((name) => /\.(sql|js|ts)$/i.test(name))
+    .sort()
+    .at(-1)
+    .replace(/\.(sql|js|ts)$/i, '');
+  assert.equal(latestMigrationFile(), newest);
 });
 
 test('sign-in HTML and API health require the deployed contracts', () => {

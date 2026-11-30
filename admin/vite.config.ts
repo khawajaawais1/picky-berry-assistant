@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 
@@ -71,6 +71,17 @@ function resolveDeploymentId(env: Record<string, string>): string {
   return env.VERCEL_DEPLOYMENT_ID?.trim() || process.env.VERCEL_DEPLOYMENT_ID?.trim() || '';
 }
 
+/**
+ * The newest migration this repository ships. The console compares it with the
+ * API's /health migration ledger so a database left behind is visible in the UI.
+ */
+function resolveExpectedMigration(): string {
+  const files = readdirSync(new URL('../picky-server/migrations/', import.meta.url))
+    .filter((name) => /\.(sql|js|ts)$/i.test(name))
+    .sort();
+  return files[files.length - 1]?.replace(/\.(sql|js|ts)$/i, '') ?? '';
+}
+
 function buildVersionPlugin(
   buildSha: string,
   version: string,
@@ -124,6 +135,7 @@ export default defineConfig(({ mode }) => {
     define: {
       __ADMIN_BUILD_SHA__: JSON.stringify(buildSha),
       __ADMIN_API_BASE__: JSON.stringify(browserApiBaseUrl),
+      __ADMIN_EXPECTED_MIGRATION__: JSON.stringify(resolveExpectedMigration()),
     },
     server: {
       port: 5173,
