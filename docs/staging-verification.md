@@ -44,11 +44,11 @@ them with the feature's owner.
 
 | # | Check | How | Result |
 |---|-------|-----|--------|
-| 1 | Register with consent, then sign in; a request without consent is refused (`422 CONSENT_REQUIRED`) | App and `POST /auth/register` | |
-| 2 | A picker token gets `403` on every `/admin/*` route; no token gets `401` *(E5.1, E5.2)* | `admin` smoke authorization matrix | |
-| 3 | Refresh rotates the token; sign-out revokes it | `POST /auth/refresh`, `/auth/logout`, reuse the old token | |
-| 4 | Forgot password delivers a mail and the link sets a new password; old sessions are revoked | Needs mail configured (see §0) | |
-| 5 | Sign-in is throttled after 5 attempts a minute | Repeat a wrong password | |
+| 1 | Register with consent, then sign in; a request without consent is refused (`422 CONSENT_REQUIRED`) | App and `POST /auth/register` | Pass (2026-11-29, deployed API + Simulator): registered the demo picker with consent from the app and signed in; a registration without consent answers `422 CONSENT_REQUIRED`. |
+| 2 | A picker token gets `403` on every `/admin/*` route; no token gets `401` *(E5.1, E5.2)* | `admin` smoke authorization matrix | Pass (2026-11-29, deployed API): picker token `403`, no token `401` on the admin routes tried. The full `verify:smoke` matrix was not run. |
+| 3 | Refresh rotates the token; sign-out revokes it | `POST /auth/refresh`, `/auth/logout`, reuse the old token | Partly (2026-11-29, deployed API): refresh rotates and the old refresh token answers `401` on reuse. Sign-out revocation was not checked separately. |
+| 4 | Forgot password delivers a mail and the link sets a new password; old sessions are revoked | Needs mail configured (see §0) | Blocked: needs mail configured and a deployment that serves `/reset-password` (the deployed build answered `404` on 2026-11-30). |
+| 5 | Sign-in is throttled after 5 attempts a minute | Repeat a wrong password | Pass (2026-11-29, deployed API): the sixth wrong password answered `429`. |
 
 ### 6.2 Live site map *(deep dive: [6.2-live-site-map.md](features/6.2-live-site-map.md))*
 
@@ -56,8 +56,8 @@ them with the feature's owner.
 |---|-------|-----|--------|
 | A1 | Map under 3 s on 4G; `GET /zones` p95 under 300 ms | Device on a throttled connection; the k6 run above | |
 | A2 | Every zone and species has a score | SQL: zones without a `zone_scores_current` row for a species | |
-| A3 | Five colour bands, faded low confidence, legend | Eyes on a device | |
-| A4 | Zone sheet shows at least two reasons | Open several zones | |
+| A3 | Five colour bands, faded low confidence, legend | Eyes on a device | Seen in the iOS Simulator 2026-11-30: legend with five bands (0–19 to 80–100) and “Faded zones have low confidence”. Not checked on a physical device. |
+| A4 | Zone sheet shows at least two reasons | Open several zones | Pass in the iOS Simulator 2026-11-30: a zone opened from an alert lists three reasons under “Why this score”. Only one zone was opened. |
 | A5 | Species switch under 1 s | Device | |
 | A6 | Works offline after one online session | Airplane mode after loading and downloading the snapshot | |
 | A7 | Scores update daily, and within 5 minutes of a trusted report | Submit a report, wait for the job drain, re-read the zone | |
@@ -69,7 +69,7 @@ them with the feature's owner.
 |---|-------|-----|--------|
 | 1 | Arrive, stay, leave in a real zone with the app open produces one accepted visit | Walk it; `GET /visits` | Passed in the iOS Simulator on 2026-11-30 with scripted fixes (not a real walk): one `accepted`, non-manual visit in Ylistönmäki 1, shown in the Visits tab. Still to do on a real phone. |
 | 2 | Retrying the same visit does not duplicate it | Resend with the same `Idempotency-Key` | Passed against the deployed API on 2026-11-29 (same key, one visit). |
-| 3 | Visits are **foreground only** (no background tracking, ADR-056): confirm the app says so | Privacy settings text | |
+| 3 | Visits are **foreground only** (no background tracking, ADR-056): confirm the app says so | Privacy settings text | Pass in the iOS Simulator 2026-11-30: Profile reads “Visit tracking while the app is open” and the consent copy says visit timing runs only while the app is open. |
 | 4 | An unsent visit survives an app restart and sends when online | Airplane mode, finish a visit, restart, reconnect | |
 | 5 | The quick report opens when a tracked visit ends | Finish a visit on the Active visit screen, and again while on another screen | Passed in the iOS Simulator on 2026-11-30. On the Active visit screen the report opens by itself; on any other screen a “How was {zone}?” prompt appears above the tab bar, “Add a report” opens the report for that visit (zone and times correct) and “Not now” clears it. Known limit: the finished visit is held in memory, so the prompt is gone if the app is closed before it is answered. The visit itself is already sent. |
 
@@ -77,10 +77,10 @@ them with the feature's owner.
 
 | # | Check | How | Result |
 |---|-------|-----|--------|
-| 1 | Report with rating and litres saves and appears in `/me/reports` | App | |
-| 2 | Resubmitting with the same `submission_id` does not duplicate | API | |
+| 1 | Report with rating and litres saves and appears in `/me/reports` | App | **Fails on the deployed build** (2026-11-30): saved in the app, the report never reached the server because the deployed API answers `422 property recorded_at should not exist` on `/visits/:id/feedback`; the app then dropped it from the queue. The same report through the API appears in `/me/reports`, and `main` accepts `recorded_at` (#82), so this should clear with the redeploy. Retest then. |
+| 2 | Resubmitting with the same `submission_id` does not duplicate | API | Pass (2026-11-30, deployed API): the second `POST /reports` answered `200` instead of `201`, and the account's report count did not grow. |
 | 3 | A photo is analysed and the count shown; saving without a photo still works | Online | |
-| 4 | Feedback for an ineligible visit is kept as zone feedback | Report after a rejected visit | |
+| 4 | Feedback for an ineligible visit is kept as zone feedback | Report after a rejected visit | Pass for the server half (2026-11-30, deployed API): feedback on a `too_short` visit answers `422 VISIT_NOT_ELIGIBLE`, and `POST /reports` with the same `submission_id` is then recorded (`201`). The app's fallback is in `reports-api.ts` and covered by its tests; not driven end to end in the app. |
 | 5 | A photo taken offline shows "will be checked when you’re back online", is analysed after reconnect, and its file is deleted; removing it or signing out also deletes it | Airplane mode, take a photo, reconnect, `GET /me/reports` evidence | |
 
 ### 6.5 Validation and trust weighting
@@ -105,20 +105,20 @@ them with the feature's owner.
 | # | Check | How | Result |
 |---|-------|-----|--------|
 | A1 | Daily job runs at 06:00 Helsinki; alert rows by 06:10 | `alert_rules_log.run_at`, `status = ok` | |
-| A2 | `GET /api/v1/alerts?as_of=2026-08-15` is non-empty | curl | |
-| A3 | Each alert has `ruleId`, `ruleVersion`, `sentence`, `score`, `confidence`, `zoneId` | JSON shape | |
+| A2 | `GET /api/v1/alerts?as_of=2026-08-15` is non-empty | curl | Pass (2026-11-30, Render service): 500 alerts. |
+| A3 | Each alert has `ruleId`, `ruleVersion`, `sentence`, `score`, `confidence`, `zoneId` | JSON shape | Pass (2026-11-30): all 500 alerts carry all six fields. |
 | A4 | A push reaches a test **Android** device (iOS is out for the demo, ADR 0009 (`docs/decisions/`)) | Firebase console receipt | |
 | A5 | At most 2 alerts per user per day; no repeat within 3 days for a zone and species; none from 21:00 to 07:00 | `push_log` | |
 | A6 | Low-confidence alerts are never pushed | `push_log` | |
-| A7 | Tapping the notification opens the right zone card | Device | |
+| A7 | Tapping the notification opens the right zone card | Device | Partly (2026-11-30, Simulator): tapping an alert card in the inbox opens its zone. Only 46 of the 500 alerts were for zones the phone can open; fixed in #137 by listing only those. A pushed notification tap was not tested (needs a device). |
 
 ### 6.8 Analytics
 
 | # | Check | How | Result |
 |---|-------|-----|--------|
-| 1 | `/me/analytics` totals match the picker's own visits and reports | Compare with `GET /visits`, `/me/reports` | |
-| 2 | A zone with fewer than 3 contributors shows `suppressed: true` and no counts | Zone with 1 or 2 pickers | |
-| 3 | No response contains a user id, email or nickname | Search a zone response | |
+| 1 | `/me/analytics` totals match the picker's own visits and reports | Compare with `GET /visits`, `/me/reports` | Pass (2026-11-30, deployed API): 3 visits and 107.8 min match `/visits` (6469 s), median 40 min, 1 report matches `/me/reports`. |
+| 2 | A zone with fewer than 3 contributors shows `suppressed: true` and no counts | Zone with 1 or 2 pickers | Pass (2026-11-30, deployed API): the pilot zone with one picker answers `suppressed: true` for visits and reports, with no counts and an empty daily series. |
+| 3 | No response contains a user id, email or nickname | Search a zone response | Pass for one zone response (2026-11-30): no `user_id`, `email`, `nickname` or `display_name` anywhere in it. |
 | 4 | The daily chart marks hidden days and the app shows them as hidden | Device | |
 | 5 | After hiding a report, the zone analytics refresh within minutes | Admin hide, watch `as_of` | |
 
@@ -126,7 +126,7 @@ them with the feature's owner.
 
 | # | Check | How | Result |
 |---|-------|-----|--------|
-| 1 | Export returns profile, consents, devices, visits and reports | `POST /me/export` | |
+| 1 | Export returns profile, consents, devices, visits and reports | `POST /me/export` | Pass (2026-11-30, deployed API): profile, 3 consents, 1 device, 5 visits (accepted and rejected), 1 report, and photos. |
 | 2 | Delete account revokes tokens, then the purge job anonymises reports and visits (Flow C) | Delete a test account; run the drain | |
 | 3 | Data older than 12 months is purged nightly | Insert an old row in a test database and run `purge_personal_data` | |
 | 4 | Backups exist, are no more than 30 days old and restore | `backup` workflow run and its restore check | |
@@ -157,4 +157,4 @@ If all three run on demo day, every core feature is exercised.
 
 | Date | Environment | Verified by | Features passed | Features failed |
 |------|-------------|-------------|-----------------|-----------------|
-| | | | | |
+| 2026-11-30 | Deployed API (older than `main`), Render reasoning service, iOS Simulator | Remon with Claude Code | None complete. Rows marked pass above; see each feature | 6.4-1 (needs the redeploy). Everything else in the doc not marked above was not run |
