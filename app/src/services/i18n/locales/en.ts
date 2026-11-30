@@ -713,6 +713,10 @@ export const en = {
   'privacy.nickname.saveFailed': 'The name could not be saved. Try again.',
   // The frame's last control, and the failure it has to be able to state: signing out deletes
   // what this device holds, so a run that did not finish is not one to pass over.
+  'visits.reportPrompt.title': 'How was {zone}?',
+  'visits.reportPrompt.body': 'Your visit has ended. A quick report helps the zone scores.',
+  'visits.reportPrompt.open': 'Add a report',
+  'visits.reportPrompt.dismiss': 'Not now',
   'privacy.signOut': 'Sign out',
   // A deletion cannot be undone here, so it is named before it happens. The records are the three
   // `src/services/sign-out.ts` clears; the copy must not promise a narrower loss.

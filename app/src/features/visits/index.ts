@@ -86,3 +86,4 @@ export {
 export { VisitTracker, type VisitTrackerProps } from './components/visit-tracker';
 export { AppVisitTracking } from './components/app-visit-tracking';
 export { ReportSync } from './components/report-sync';
+export { ReportPrompt, type ReportPromptProps } from './components/report-prompt';
