@@ -8,6 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cspViolations } from '../lib/browser.mjs';
+import { loadContract } from '../lib/api-surface.mjs';
 import {
   ADMIN_ROUTE_PROBES,
   apiBaseUrlFromHealthUrl,
@@ -487,6 +488,52 @@ test('the deploy probe requests every new admin route without credentials', asyn
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+function matchesDocumentedPath(template, probePath) {
+  const pattern = template
+    .split(/\{[^}]+\}/)
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('[^/]+');
+  return new RegExp(`^${pattern}$`).test(probePath);
+}
+
+test('every deploy route probe is still documented in the admin contract', () => {
+  const contractPath = path.resolve(
+    DEFAULT_ADMIN_DIR,
+    '..',
+    'picky-server',
+    'docs',
+    'openapi',
+    'admin.yaml',
+  );
+  const paths = loadContract(contractPath)?.paths ?? {};
+
+  for (const probe of ADMIN_ROUTE_PROBES) {
+    const documented = Object.entries(paths).some(
+      ([template, operations]) =>
+        Boolean(operations?.[probe.method.toLowerCase()]) &&
+        matchesDocumentedPath(template, probe.path),
+    );
+    assert.ok(
+      documented,
+      `${probe.method} ${probe.path} is not documented in admin.yaml; update ADMIN_ROUTE_PROBES when the route moves.`,
+    );
+  }
+
+  const renamed = {
+    ...ADMIN_ROUTE_PROBES[0],
+    path: `${ADMIN_ROUTE_PROBES[0].path}-renamed`,
+  };
+  assert.equal(
+    Object.entries(paths).some(
+      ([template, operations]) =>
+        Boolean(operations?.[renamed.method.toLowerCase()]) &&
+        matchesDocumentedPath(template, renamed.path),
+    ),
+    false,
+    'the check must fail when a probe path no longer exists in the contract',
+  );
 });
 
 test('API provenance requires a build SHA and the latest applied migration', () => {
