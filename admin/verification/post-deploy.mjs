@@ -1,7 +1,10 @@
 #!/usr/bin/env node
+import path from 'node:path';
 import { assertAuthenticatedAdmin, assertBrowserSignIn } from './lib/browser.mjs';
+import { assertAdminSurfaceMatchesContract } from './lib/api-surface.mjs';
 import {
   assertApiHealth,
+  assertApiProvenance,
   assertBuildApiBase,
   assertBuildDeploymentId,
   assertBuildVersion,
@@ -14,6 +17,7 @@ import {
   probeLoginCors,
   expectedAssetType,
   expectedBuildSha,
+  latestMigrationFile,
   readVercelIgnoreCommand,
   resolveDeployConfig,
   signInUrl,
@@ -174,13 +178,38 @@ async function main() {
   );
 
   results.push(
-    await verify('API health', async () => {
+    await verify('API health, build and migration provenance', async () => {
       const response = await fetch(requireBuiltApiHealthUrl(), {
         headers: { Accept: 'application/json' },
       });
+      if (!response.ok) {
+        throw new Error(`API health returned HTTP ${response.status}.`);
+      }
       const payload = await response.json();
       assertApiHealth(response.status, payload);
-      return `HTTP ${response.status}; status=ok; db=ok`;
+      const provenance = assertApiProvenance(
+        payload,
+        latestMigrationFile({ cwd: config.cwd }),
+      );
+      return `HTTP ${response.status}; status=ok; db=ok; ${provenance}`;
+    }),
+  );
+
+  results.push(
+    await verify('deployed admin surface matches admin.yaml', async () => {
+      const apiBase = apiBaseUrlFromHealthUrl(requireBuiltApiHealthUrl());
+      const contractPath = path.resolve(
+        config.cwd,
+        '..',
+        'picky-server',
+        'docs',
+        'openapi',
+        'admin.yaml',
+      );
+      return assertAdminSurfaceMatchesContract({
+        apiBaseUrl: apiBase,
+        contractPath,
+      });
     }),
   );
 

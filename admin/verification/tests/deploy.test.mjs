@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,6 +12,7 @@ import {
   apiBaseUrlFromHealthUrl,
   apiHealthUrlFromBase,
   assertApiHealth,
+  assertApiProvenance,
   assertBuildApiBase,
   assertBuildDeploymentId,
   assertBuildVersion,
@@ -23,6 +24,7 @@ import {
   expectedAssetType,
   expectedBuildSha,
   DEFAULT_ADMIN_DIR,
+  latestMigrationFile,
   probeLoginCors,
   PRODUCTION_CONSOLE_ORIGIN,
   readVercelIgnoreCommand,
@@ -412,6 +414,63 @@ test('the deploy probe sends OPTIONS /auth/login with the production console ori
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('API provenance requires a build SHA and the latest applied migration', () => {
+  const payload = {
+    build_sha: 'a'.repeat(40),
+    migrations: {
+      installed: true,
+      applied: 17,
+      latest: '0018_audit_query_indexes',
+    },
+  };
+
+  assert.match(
+    assertApiProvenance(payload, '0018_audit_query_indexes'),
+    /build a{40}; 17 migrations applied, latest 0018_audit_query_indexes/,
+  );
+  assert.throws(
+    () => assertApiProvenance({ ...payload, build_sha: null }, '0018_audit_query_indexes'),
+    /build_sha/,
+  );
+  assert.throws(
+    () => assertApiProvenance({ ...payload, migrations: undefined }, '0018_audit_query_indexes'),
+    /migration state/,
+  );
+  assert.throws(
+    () =>
+      assertApiProvenance(
+        { ...payload, migrations: { installed: false, applied: 0, latest: null } },
+        '0018_audit_query_indexes',
+      ),
+    /migration ledger/,
+  );
+  assert.doesNotThrow(() =>
+    assertApiProvenance(
+      { ...payload, migrations: { ...payload.migrations, latest: '0019_next_migration' } },
+      '0018_audit_query_indexes',
+    ),
+  );
+  assert.throws(
+    () => assertApiProvenance(payload, '0019_next_migration'),
+    /expected 0019_next_migration/,
+  );
+});
+
+test('the expected migration is the newest file in the repository', () => {
+  const dir = path.resolve(
+    DEFAULT_ADMIN_DIR,
+    '..',
+    'picky-server',
+    'migrations',
+  );
+  const newest = readdirSync(dir)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .at(-1)
+    .replace(/\.sql$/i, '');
+  assert.equal(latestMigrationFile(), newest);
 });
 
 test('sign-in HTML and API health require the deployed contracts', () => {

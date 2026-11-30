@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -307,6 +307,69 @@ export function assertSignInPage({ status, contentType, body }) {
   if (!body.includes('id="root"')) {
     throw new Error('Admin sign-in page is missing the SPA root element.');
   }
+}
+
+export function latestMigrationFile({ cwd = DEFAULT_ADMIN_DIR } = {}) {
+  const dir = path.resolve(cwd, '..', 'picky-server', 'migrations');
+  let files;
+  try {
+    files = readdirSync(dir)
+      .filter((name) => name.endsWith('.sql'))
+      .sort();
+  } catch {
+    throw new Error(`Cannot read the migrations directory at ${dir}.`);
+  }
+  if (files.length === 0) throw new Error(`No migrations found in ${dir}.`);
+  return files[files.length - 1].replace(/\.sql$/i, '');
+}
+
+function normalizeMigrationName(value) {
+  return typeof value === 'string' ? value.trim().replace(/\.sql$/i, '') : '';
+}
+
+function migrationNumber(name) {
+  const match = /^(\d{4})_/.exec(name);
+  return match ? Number(match[1]) : null;
+}
+
+/** Only an older applied migration is drift; an equal or newer one is not. */
+function migrationIsBehind(latest, expected) {
+  if (!latest) return true;
+  if (latest === expected) return false;
+  const latestNumber = migrationNumber(latest);
+  const expectedNumber = migrationNumber(expected);
+  if (latestNumber !== null && expectedNumber !== null) {
+    return latestNumber < expectedNumber;
+  }
+  return latest < expected;
+}
+
+/** The deployed API must say which build it is and how far its schema is. */
+export function assertApiProvenance(payload, expectedMigration) {
+  const sha =
+    typeof payload?.build_sha === 'string' ? payload.build_sha.trim() : '';
+  if (!BUILD_SHA_PATTERN.test(sha)) {
+    throw new Error(
+      `API health reports no valid build_sha; got ${sha || 'missing'}.`,
+    );
+  }
+  const migrations = payload?.migrations;
+  if (!migrations || typeof migrations !== 'object') {
+    throw new Error('API health reports no migration state.');
+  }
+  if (migrations.installed !== true) {
+    throw new Error(
+      'The API database has no migration ledger; run npm run db:migrate.',
+    );
+  }
+  const latest = normalizeMigrationName(migrations.latest);
+  const expected = normalizeMigrationName(expectedMigration);
+  if (expected && migrationIsBehind(latest, expected)) {
+    throw new Error(
+      `The API database is at ${latest || 'no applied migration'}, expected ${expected}.`,
+    );
+  }
+  return `build ${sha}; ${migrations.applied} migrations applied, latest ${migrations.latest}`;
 }
 
 export function assertApiHealth(status, payload) {
