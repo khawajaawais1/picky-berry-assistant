@@ -80,41 +80,46 @@ Expected: `OPEN`, `MERGEABLE`, all checks `pass`. The head must include the newe
 
 ### 1.2 Compare the repository migrations with the production ledger
 
-```bash
-cd "$(git rev-parse --show-toplevel)"
+Runs on Node with the API's existing `pg` dependency, so no `psql` is needed. It prints the ledger gap,
+the migration objects and any invalid index; the connection string comes from `PROD_DB_SESSION`, is
+never echoed, and every query runs inside `BEGIN TRANSACTION READ ONLY`. Exit codes: `0` ready or
+already migrated, `1` stop condition, `2` unset URL or connection failure.
 
-for f in picky-server/migrations/*.sql picky-server/migrations/*.js; do
-  [ -e "$f" ] || continue
-  name=$(basename "$f")
-  printf '%s\n' "${name%.*}"
-done | sort > /tmp/repo-migrations.txt
-psql "$PROD_DB_SESSION" -v ON_ERROR_STOP=1 -Atc \
-  "SELECT name FROM pgmigrations ORDER BY name" | sort > /tmp/db-migrations.txt
-comm -23 /tmp/repo-migrations.txt /tmp/db-migrations.txt
+```bash
+cd "$(git rev-parse --show-toplevel)/picky-server"
+
+PROD_DB_SESSION='postgresql://…' npm run db:preflight
+
+# If the API connects with DB_SSL=require:
+DB_SSL=require PROD_DB_SESSION='postgresql://…' npm run db:preflight
 ```
 
-Expected output — the only pending files:
+Expected before rollout (the ledger is at `0015_analytics`):
 
 ```text
-0017_ops_alerts
-0018_audit_query_indexes
+database             | <the API database>
+ledger_rows          | 14
+pending_migrations   | 0017_ops_alerts, 0018_audit_query_indexes
+ops_alert_state      | (null)
+audit_log            | audit_log
+audit_log_target_ix  | (null)
+audit_log_action_ix  | (null)
+audit_log_request_ix | (null)
+invalid_indexes      | (none)
 ```
 
-If anything else is listed, stop and investigate before applying. If `0018` is already present but
-`0017` is not, the ledger is out of order; apply `0017` with `--no-check-order` (section 2) only
-after confirming that is the sole gap.
+`ledger_rows` is 14 before and 16 after both migrations; that 16 is the `applied` value health reports.
+Stop and investigate if:
 
-Also confirm the objects really are absent (this catches a table created by hand without a ledger
-row):
+- `pending_migrations` lists anything other than the two names above — a different baseline;
+- `ops_alert_state` is not null — a table created by hand without a ledger row; do **not** run `0017`,
+  reconcile the ledger deliberately;
+- `invalid_indexes` is not `(none)` — a failed concurrent build; drop that index concurrently before
+  retrying `db:migrate`;
+- `ledger_rows` is not 14 — confirm you are pointed at the production database.
 
-```bash
-psql "$PROD_DB_SESSION" -v ON_ERROR_STOP=1 -c "
-  SELECT to_regclass('public.ops_alert_state') AS ops_alert_state,
-         to_regclass('public.audit_log_target_ix') AS audit_log_target_ix;"
-```
-
-Expected before rollout: both `NULL`. If a table exists but the ledger row does not, do **not** run
-`0017`; reconcile the ledger deliberately or stop.
+If `0018` is already present but `0017` is not, the ledger is out of order; apply `0017` with
+`--no-check-order` (section 2) only after confirming that is the sole gap.
 
 ### 1.3 Check the index-build cost
 
