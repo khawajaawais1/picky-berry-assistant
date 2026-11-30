@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { AppButton, AppText } from '@/components/atoms';
@@ -8,7 +9,7 @@ export type AppUpdateScreenProps = {
   /** The store page the API named, or null when the deployment configured none. */
   updateUrl: string | null;
   /** Opens a URL; a test can record the press without leaving the app. */
-  openUrl?: (url: string) => void | Promise<unknown>;
+  openUrl?: (url: string) => Promise<unknown>;
 };
 
 /**
@@ -25,6 +26,14 @@ export function AppUpdateScreen({
   openUrl = (url) => Linking.openURL(url),
 }: AppUpdateScreenProps) {
   const { t } = useTranslation();
+  const [storeOpenFailed, setStoreOpenFailed] = useState(false);
+
+  const openStorePage = () => {
+    if (!updateUrl) return;
+    // A store page the OS refuses to open must not become an unhandled rejection or a dead
+    // button: the screen says how to update without it.
+    void openUrl(updateUrl).catch(() => setStoreOpenFailed(true));
+  };
 
   return (
     <Screen eyebrow={t('appUpdate.eyebrow')} title={t('appUpdate.title')}>
@@ -33,8 +42,8 @@ export function AppUpdateScreen({
           {t('appUpdate.body')}
         </AppText>
 
-        {updateUrl ? (
-          <AppButton label={t('appUpdate.action')} onPress={() => void openUrl(updateUrl)} />
+        {updateUrl && !storeOpenFailed ? (
+          <AppButton label={t('appUpdate.action')} onPress={openStorePage} />
         ) : (
           <AppText variant="bodySmall">{t('appUpdate.manual')}</AppText>
         )}

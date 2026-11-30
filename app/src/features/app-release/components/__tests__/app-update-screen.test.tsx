@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
 import { AppUpdateScreen } from '../app-update-screen';
@@ -27,6 +27,22 @@ describe('AppUpdateScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Update Picky' }));
 
     expect(openUrl).toHaveBeenCalledWith('https://apps.example.test/picky');
+  });
+
+  it('falls back to the manual instruction when the store page cannot open', async () => {
+    const openUrl = jest.fn(async () => {
+      throw new Error('store page unavailable');
+    });
+    await render(<AppUpdateScreen openUrl={openUrl} updateUrl="https://apps.example.test/picky" />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Update Picky' }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByText('Open your app store and update Picky to keep using it.'),
+      ).toBeOnTheScreen(),
+    );
+    expect(screen.queryByRole('button', { name: 'Update Picky' })).not.toBeOnTheScreen();
   });
 
   it('uses the platform linker when no opener is given', async () => {
