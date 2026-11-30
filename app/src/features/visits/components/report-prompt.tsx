@@ -11,6 +11,8 @@ import { clearLastFinalized, useVisitSession } from '../hooks/use-visit-session'
 export type ReportPromptProps = {
   /** Opens the quick report for the visit that ended. */
   onOpen: () => void;
+  /** True on the screens that already open or draw the report, where a second ask would repeat it. */
+  suppressed?: boolean;
 };
 
 /**
@@ -22,12 +24,12 @@ export type ReportPromptProps = {
  * lost. This is the way back to that report. Declining clears the reading, and the session store
  * keeps the same visit from coming back.
  */
-export function ReportPrompt({ onOpen }: ReportPromptProps) {
+export function ReportPrompt({ onOpen, suppressed = false }: ReportPromptProps) {
   const { colors } = useAppTheme();
   const { t } = useTranslation();
   const { active, lastFinalized } = useVisitSession();
 
-  if (active !== null || lastFinalized === null) {
+  if (suppressed || active !== null || lastFinalized === null) {
     return null;
   }
 

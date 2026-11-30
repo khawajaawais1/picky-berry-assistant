@@ -73,4 +73,12 @@ describe('ReportPrompt', () => {
 
     expect(screen.queryByText('How was Ylistönmäki 1?')).not.toBeOnTheScreen();
   });
+
+  it('stays quiet on the screens that already handle the report', async () => {
+    await render(<ReportPrompt onOpen={jest.fn()} suppressed />);
+
+    await act(async () => publishVisitSession({ lastFinalized: FINALIZED }));
+
+    expect(screen.queryByText('How was Ylistönmäki 1?')).not.toBeOnTheScreen();
+  });
 });

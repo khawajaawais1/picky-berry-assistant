@@ -20,7 +20,7 @@ import {
 import { AlertNotifications, appReasoningAlertsSource } from '@/features/discover';
 import { appAlertNotifier, appPushPort } from '@/services/push';
 import { appSync, SyncTriggers } from '@/services/sync';
-import { AppVisitTracking, ReportSync } from '@/features/visits';
+import { AppVisitTracking, ReportPrompt, ReportSync } from '@/features/visits';
 import { ErrorScreen } from '@/components/templates';
 import { useAppTheme } from '@/hooks/use-app-theme';
 
@@ -98,6 +98,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return <ErrorScreen error={error} onHome={() => router.replace('/discover')} onRetry={retry} />;
 }
 
+/** The screens that open or draw the quick report themselves. */
+const REPORT_SCREENS: ReadonlySet<string> = new Set(['/active-visit', '/post-visit-feedback']);
+
 export default function AppShellLayout() {
   const pathname = usePathname();
   const router = useRouter();
@@ -144,6 +147,15 @@ export default function AppShellLayout() {
         source={appReasoningAlertsSource}
       />
       <Stack screenOptions={{ animation: 'fade', headerShown: false }} />
+      {/*
+        A visit that ended while the picker was on another screen still gets its report: the quick
+        report opens by itself only from the active visit screen. Not drawn on the two screens that
+        already handle it.
+      */}
+      <ReportPrompt
+        onOpen={() => router.push('/post-visit-feedback')}
+        suppressed={REPORT_SCREENS.has(pathname)}
+      />
       {activeKey ? (
         <CoreNavigation
           activeKey={activeKey}
