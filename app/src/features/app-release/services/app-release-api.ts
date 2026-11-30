@@ -4,9 +4,12 @@ import { parseVersion } from '../domain/version';
 
 /** What the API says about the builds it still serves. */
 export type AppReleaseConfig = {
-  /** The oldest build the API serves; anything below it must update. */
+  /**
+   * The oldest build the API serves. A build below it is asked to update only when the
+   * configuration also names a page to send the picker to.
+   */
   minSupportedVersion: string;
-  /** The store page an out-of-date build opens, when the deployment configured one. */
+  /** The update page an out-of-date build opens; null when the floor cannot be enforced. */
   updateUrl: string | null;
 };
 

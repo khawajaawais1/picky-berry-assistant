@@ -17,9 +17,9 @@ export type AppUpdateScreenProps = {
  *
  * The design has no frame for an update, so this is app-drawn like the error screen. It says
  * what is not lost — the saved spots and reports stay on the phone — because a picker may meet
- * it offline in a forest, and then only the app store can help them. When no store page is
- * configured the screen still says how to update rather than offering a button that goes
- * nowhere (the same rule `AppButton` follows with no handler).
+ * it offline in a forest, and then only the app store can help them. The gate only mounts this
+ * screen when the API named an update page; the no-URL fallback is kept for a defensive render,
+ * where a button that goes nowhere would be worse than an instruction.
  */
 export function AppUpdateScreen({
   updateUrl,
