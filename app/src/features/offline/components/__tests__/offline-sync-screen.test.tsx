@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useNetworkState } from 'expo-network';
 import type { ReactNode } from 'react';
 
+import type { BasemapStyle, OfflineBasemap, OfflineBasemapState } from '@/services/basemap';
 import { enqueuePhoto } from '@/services/photo-queue/photo-queue';
 import { enqueueReport } from '@/services/report-queue';
 import { flushReportQueue, type SendOutcome } from '@/services/reports';
@@ -387,5 +388,109 @@ describe('OfflineSyncScreen, downloading the pilot area', () => {
     await render(<OfflineSyncScreen />, { wrapper: CacheProvider });
 
     expect(screen.queryByTestId('offline-snapshot-download')).not.toBeOnTheScreen();
+  });
+});
+
+/** An offline map the test moves by hand, as the app's own store would move. */
+function fakeOfflineMap(initial: OfflineBasemapState) {
+  let state = initial;
+  const listeners = new Set<() => void>();
+  const store: OfflineBasemap = {
+    getState: () => state,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    load: jest.fn(async () => {}),
+    download: jest.fn(async () => {}),
+    remove: jest.fn(async () => {}),
+  };
+  const move = (next: OfflineBasemapState) => {
+    state = next;
+    listeners.forEach((listener) => listener());
+  };
+  return { move, store };
+}
+
+const KEPT: OfflineBasemapState = {
+  status: 'ready',
+  style: { version: 8, sources: {}, sprite: '', glyphs: '', layers: [] } as BasemapStyle,
+  bytes: 18 * 1024 * 1024,
+  // Half past midnight on the phone's own clock: in any zone east of UTC the UTC date is the day
+  // before, which is the day a UTC reading would wrongly print.
+  downloadedAt: new Date(2026, 10, 15, 0, 30).toISOString(),
+};
+
+/**
+ * The offline map (feature 6.9, ADR-075): the pilot area's map file, its sprite and its fonts,
+ * downloaded to the phone so the map draws in the forest.
+ */
+describe('OfflineSyncScreen, the offline map', () => {
+  it('offers to download the map when none is kept', async () => {
+    const { store } = fakeOfflineMap({ status: 'none' });
+
+    await render(<OfflineSyncScreen offlineMap={store} />, { wrapper: CacheProvider });
+
+    expect(screen.getByText('Offline map')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Download offline map' }));
+    expect(store.download).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows how far the download has come, and offers nothing while it runs', async () => {
+    const { store } = fakeOfflineMap({ status: 'downloading', done: 8, total: 20 });
+
+    await render(<OfflineSyncScreen offlineMap={store} />, { wrapper: CacheProvider });
+
+    expect(screen.getByText('Downloading… 40%')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Download offline map' })).not.toBeOnTheScreen();
+  });
+
+  it('says the map is on the phone, how big it is and when it came on the phone’s own clock, and offers to delete it', async () => {
+    const { store } = fakeOfflineMap(KEPT);
+
+    await render(<OfflineSyncScreen offlineMap={store} />, { wrapper: CacheProvider });
+
+    expect(screen.getByText('Saved on this phone · 18.0 MB · 15 Nov, 00:30')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete offline map' }));
+    expect(store.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when the download failed, and offers to try again', async () => {
+    const { store } = fakeOfflineMap({ status: 'failed' });
+
+    await render(<OfflineSyncScreen offlineMap={store} />, { wrapper: CacheProvider });
+
+    expect(
+      screen.getByText('The map could not be downloaded. Check the connection and try again.'),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(store.download).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows the download as it finishes', async () => {
+    const { move, store } = fakeOfflineMap({ status: 'downloading', done: 19, total: 20 });
+    await render(<OfflineSyncScreen offlineMap={store} />, { wrapper: CacheProvider });
+
+    await act(async () => move(KEPT));
+
+    expect(screen.getByText('Saved on this phone · 18.0 MB · 15 Nov, 00:30')).toBeOnTheScreen();
+  });
+
+  it('counts the kept map in the storage card', async () => {
+    const { store } = fakeOfflineMap(KEPT);
+    const measureStorage = jest.fn(async () => ({ photosBytes: 0, zoneScoresBytes: 0 }));
+
+    await render(<OfflineSyncScreen measureStorage={measureStorage} offlineMap={store} />, {
+      wrapper: CacheProvider,
+    });
+
+    expect(await screen.findByText('Offline map · 18.0 MB')).toBeOnTheScreen();
+  });
+
+  it('draws no offline map card on a build that cannot keep one', async () => {
+    await render(<OfflineSyncScreen />, { wrapper: CacheProvider });
+
+    await screen.findByText('Nothing is waiting to sync.');
+    expect(screen.queryByText('Offline map')).not.toBeOnTheScreen();
   });
 });

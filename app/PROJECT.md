@@ -2019,9 +2019,11 @@ rest. Recorded as a question rather than decided in code.
     and a failure message when a pass could not read a queue; the pass is kept in memory only, so
     nothing new is stored. Its **storage card** measures what the offline data takes on the phone
     (the queued photos' files and the map's zone scores). Its **“You're offline” status message** is
-    real since 2026-10-10 (ADR-025). The frame's **downloaded region, cached tiles and forecast** are
-    not drawn: there is still no tile cache or forecast download (ADR-031, known issue 30), and both
-    need the backend (a hosted PMTiles file; a forecast endpoint). Its core navigation, as
+    real since 2026-10-10 (ADR-025). Its **offline map** card is real since 2026-12-01
+    ([ADR-075](docs/adr/ADR-075-the-offline-map-is-the-pmtiles-file-kept-on-the-phone.md)). It
+    downloads the pilot PMTiles file with its sprite and fonts, shows its progress, size and date,
+    and deletes it. While a map is kept, screen 06 draws from the phone. The frame's **forecast
+    download** is still not drawn, because it needs a forecast endpoint. Its core navigation, as
     everywhere. The Finnish chip's height is a floor since a harness finding at the largest text
     size. Frame 14's own **“Offline maps & sync” row** carries the queue's count and opens this
     screen.
@@ -2148,7 +2150,12 @@ rest. Recorded as a question rather than decided in code.
     who signs out and back in may expect their plan), and what signs a user out besides this
     control — the session's expiry (open question 25).
 
-30. **The intended self-hosted basemap is still not built; screen 06 currently uses OpenFreeMap.**
+30. **The intended self-hosted basemap is still not built.** _Update 2026-12-01
+    ([ADR-075](docs/adr/ADR-075-the-offline-map-is-the-pmtiles-file-kept-on-the-phone.md)):_ screen
+    06 now reads the team's pilot PMTiles release on GitHub, not OpenFreeMap, and screen 13 keeps
+    that file, with its sprite and fonts, on the phone for offline use. MapLibre offline packs proved
+    unable to keep PMTiles, so that spike is answered. The final host is open question 30. What
+    follows is the record from before.
     [ADR-031](docs/adr/ADR-031-a-real-basemap-osm-derived-tiles-we-host.md) records the shape —
     OSM-derived vector tiles hosted by this project (Protomaps PMTiles), rendered by MapLibre React
     Native. Screen 06 now draws its rings over OpenFreeMap's OSM-derived vector style and includes
@@ -2354,6 +2361,7 @@ rest. Recorded as a question rather than decided in code.
 | [ADR-071](docs/adr/ADR-071-a-cold-start-keeps-the-session-it-holds.md) | A cold start keeps the session the device holds: the root route reads the secure store, paints a neutral frame while it reads, sends a held session to Discover and falls back to welcome when the store cannot answer; a refresh that cannot reach the server keeps the session, and only a server refusal clears it; the gate is the entry route only | Accepted (2026-11-25; amends ADR-006's refresh-failure clause; extends ADR-028/041/065) |
 | [ADR-072](docs/adr/ADR-072-the-berry-chips-are-one-multi-select-layer.md) | The berry chips are one multi-select score layer: all berries start on, every selected berry is read, one ring per zone carries its best selected score and the berry that produced it, the oldest copy sets the freshness claim, the last lit chip cannot be turned off, and the chips are a checkbox group | Accepted (2026-11-25; supersedes ADR-057's single-select chip clause) |
 | [ADR-074](docs/adr/ADR-074-species-changes-and-the-verification-landing-page.md) | A species changes only by an app release: the code, both catalogue names and a test ship together; the app's four codes and the API's validated codes are kept equal by review, a server-only code never reaches a chip, and real verification mail waits until its link has a landing page | Proposed (2026-11-29; extends ADR-073) |
+| [ADR-075](docs/adr/ADR-075-the-offline-map-is-the-pmtiles-file-kept-on-the-phone.md) | The offline map is the pilot's PMTiles file, with its sprite and fonts, kept on the phone from screen 13 and drawn from `file://` paths, because MapLibre offline packs cannot keep PMTiles. The live map reads the team's pilot style in place of OpenFreeMap, and the host waits on the owner (open question 30) | Proposed (2026-12-01) |
 | [ADR-073](docs/adr/ADR-073-species-list-and-email-verification.md) | The app keeps its own species list and does not call email verification | Accepted (2026-11-29) |
 
 ## Deployment
@@ -2756,6 +2764,14 @@ frame should be drawn for it), and where an exported copy would go.
     screen). The same question owns the **two meanings of _yield score_**: the plan's zone-level
     0–100 forecast (now **Zone yield score** in CONTEXT.md) and this repository's per-visit estimate.
     The plan's app shows the first; screens 07 and 10 currently use the second's words.
+
+30. **Where the basemap is hosted (assumption, 2026-12-01).** The app reads the pilot map from a
+    GitHub release, a US provider, because those are the resources the team has today (ADR-075).
+    Every live map view sends range requests that reveal the viewed area, and the offline map is
+    downloaded from the same place. The sprite and fonts come from `protomaps.github.io`. Before
+    the pilot, the owner decides on the final host and its region (for example the team's
+    EU object storage), together with the processor agreement. Switching hosts changes one URL,
+    `BASEMAP_STYLE_URL`.
 
 ## References
 

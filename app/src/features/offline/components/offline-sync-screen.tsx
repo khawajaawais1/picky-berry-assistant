@@ -11,6 +11,11 @@ import { spacing } from '@/constants/theme';
 import { applyZoneSnapshot, type ZoneSnapshot, type ZoneSnapshotSource } from '@/features/discover';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { useReportQueue } from '@/hooks/use-report-queue';
+import {
+  useOfflineBasemap,
+  type OfflineBasemap,
+  type OfflineBasemapState,
+} from '@/services/basemap';
 import { interpolate, useTranslation, type TranslationKey } from '@/services/i18n';
 import { YIELD_RATING_MAX } from '@/services/report-queue';
 import {
@@ -34,6 +39,12 @@ export type OfflineSyncScreenProps = {
   sync?: Pick<SyncCoordinator, 'sync' | 'lastPass' | 'subscribe'>;
   /** Measures the room the offline data takes. Without it, no storage card is drawn. */
   measureStorage?: () => Promise<StorageUse>;
+  /**
+   * The offline map (ADR-075). With it, the screen offers to download the pilot area's map onto
+   * the phone, shows its progress and size, and offers to delete it. Without it — the web export,
+   * which has no MapLibre — no card is drawn.
+   */
+  offlineMap?: OfflineBasemap;
   /**
    * The zone service's offline snapshot (ADR-065, the plan's phase 6). With it, the screen offers
    * to download the pilot area with every berry's score into the zone cache. Without it, no
@@ -90,6 +101,7 @@ const noPass = (): SyncPass | null => null;
  */
 export function OfflineSyncScreen({
   measureStorage,
+  offlineMap,
   onBack,
   snapshotSource,
   sync,
@@ -108,6 +120,7 @@ export function OfflineSyncScreen({
   );
   const [sending, setSending] = useState<'idle' | 'sending' | 'sent'>('idle');
   const network = useNetworkState();
+  const offlineMapState = useOfflineBasemap(offlineMap);
 
   const readCounts = useCallback(() => {
     readWaitingCounts().then(
@@ -267,7 +280,15 @@ export function OfflineSyncScreen({
           ) : null}
         </View>
 
-        {measureStorage ? <StorageCard lastPass={lastPass} measure={measureStorage} /> : null}
+        {offlineMap ? <OfflineMapCard map={offlineMap} state={offlineMapState} /> : null}
+
+        {measureStorage ? (
+          <StorageCard
+            lastPass={lastPass}
+            mapBytes={offlineMapState.status === 'ready' ? offlineMapState.bytes : null}
+            measure={measureStorage}
+          />
+        ) : null}
 
         {snapshotSource ? <SnapshotDownload source={snapshotSource} /> : null}
       </View>
@@ -282,9 +303,12 @@ export function OfflineSyncScreen({
  */
 function StorageCard({
   lastPass,
+  mapBytes,
   measure,
 }: {
   lastPass: SyncPass | null;
+  /** The kept offline map's size, or null when none is kept. */
+  mapBytes: number | null;
   measure: () => Promise<StorageUse>;
 }) {
   const { locale, t } = useTranslation();
@@ -328,6 +352,75 @@ function StorageCard({
             })}
           </AppText>
         </>
+      ) : null}
+      {mapBytes !== null ? (
+        <AppText tone="muted" variant="bodySmall">
+          {interpolate(t('offline.storage.map'), { size: formatStorageSize(mapBytes, locale) })}
+        </AppText>
+      ) : null}
+    </Card>
+  );
+}
+
+/**
+ * The offline map (feature 6.9, ADR-075): the pilot area's map file with its sprite and fonts,
+ * kept on the phone so the map draws in the forest. Each state says only what is true: no map
+ * and the way to download one; how far a download has come, with nothing to press while it runs;
+ * the kept map's size and day, and the way to delete it; a failed download and the way to retry.
+ */
+function OfflineMapCard({ map, state }: { map: OfflineBasemap; state: OfflineBasemapState }) {
+  const { locale, t } = useTranslation();
+  const percent =
+    state.status === 'downloading' && state.total > 0
+      ? Math.floor((state.done / state.total) * 100)
+      : 0;
+
+  return (
+    <Card style={{ gap: spacing.cardGap, padding: spacing.section }} testID="offline-map">
+      <AppText style={{ fontWeight: '600' }} variant="cardTitle">
+        {t('offline.map.title')}
+      </AppText>
+      <AppText tone="muted" variant="bodySmall">
+        {t('offline.map.body')}
+      </AppText>
+
+      {state.status === 'downloading' ? (
+        <AppText testID="offline-map-progress" variant="bodySmall">
+          {interpolate(t('offline.map.downloading'), { percent: String(percent) })}
+        </AppText>
+      ) : null}
+
+      {state.status === 'ready' ? (
+        <>
+          <AppText testID="offline-map-saved" variant="bodySmall">
+            {interpolate(t('offline.map.saved'), {
+              // A time on this phone's clock, so read in local time (server dates are read in UTC).
+              date: formatSyncTime(state.downloadedAt, locale),
+              size: formatStorageSize(state.bytes, locale),
+            })}
+          </AppText>
+          <TextAction
+            align="center"
+            label={t('offline.map.delete')}
+            onPress={() => void map.remove()}
+            testID="offline-map-delete"
+          />
+        </>
+      ) : null}
+
+      {state.status === 'failed' ? (
+        <StatusMessage testID="offline-map-failed" tone="danger" variant="caption">
+          {t('offline.map.failed')}
+        </StatusMessage>
+      ) : null}
+
+      {state.status === 'none' || state.status === 'failed' ? (
+        <TextAction
+          align="center"
+          label={t(state.status === 'failed' ? 'offline.map.retry' : 'offline.map.download')}
+          onPress={() => void map.download()}
+          testID="offline-map-download"
+        />
       ) : null}
     </Card>
   );

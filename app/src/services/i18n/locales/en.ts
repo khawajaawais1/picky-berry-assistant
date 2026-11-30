@@ -637,6 +637,16 @@ export const en = {
   'offline.storage.photos': 'Photos waiting · {size}',
   'offline.storage.zones': 'Zone scores for offline use · {size}',
   'offline.storage.failed': 'The storage used could not be measured.',
+  'offline.map.title': 'Offline map',
+  'offline.map.body':
+    'Save the pilot area’s map on this phone, so it draws in the forest without a connection.',
+  'offline.map.download': 'Download offline map',
+  'offline.map.downloading': 'Downloading… {percent}%',
+  'offline.map.saved': 'Saved on this phone · {size} · {date}',
+  'offline.map.delete': 'Delete offline map',
+  'offline.map.failed': 'The map could not be downloaded. Check the connection and try again.',
+  'offline.map.retry': 'Try again',
+  'offline.storage.map': 'Offline map · {size}',
 
   // The frame labels this row “Background visit tracking”; the switch withdraws the consent screen
   // 05 actually collects, which is tracking while the app is open (ADR-047).
