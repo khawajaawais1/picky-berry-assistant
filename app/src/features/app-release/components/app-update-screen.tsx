@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { AppButton, AppText } from '@/components/atoms';
+import { StatusMessage } from '@/components/molecules';
 import { Screen } from '@/components/templates';
 import { useTranslation } from '@/services/i18n';
 
@@ -56,7 +57,9 @@ export function AppUpdateScreen({
           <AppButton label={t('appUpdate.action')} onPress={openStorePage} />
         ) : storeOpenFailed ? (
           <View className="w-full gap-sm">
-            <AppText variant="bodySmall">{t('appUpdate.openFailed')}</AppText>
+            <StatusMessage testID="app-update-open-failed" variant="bodySmall">
+              {t('appUpdate.openFailed')}
+            </StatusMessage>
             <AppButton label={t('appUpdate.retry')} onPress={openStorePage} />
             {onContinue ? (
               <AppButton label={t('appUpdate.continue')} onPress={onContinue} variant="secondary" />

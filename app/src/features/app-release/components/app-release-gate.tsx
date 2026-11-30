@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Modal } from 'react-native';
 
 import type { ApiClient } from '@/services/api';
+import { useTranslation } from '@/services/i18n';
 
 import { isVersionBelow } from '../domain/version';
 import { fetchAppReleaseConfig, type AppReleaseConfig } from '../services/app-release-api';
@@ -32,6 +33,7 @@ export type AppReleaseGateProps = {
  * is protecting. The modal also blocks the app underneath on both platforms.
  */
 export function AppReleaseGate({ client, currentVersion, children }: AppReleaseGateProps) {
+  const { t } = useTranslation();
   const [required, setRequired] = useState<AppReleaseConfig | null>(null);
 
   useEffect(() => {
@@ -62,6 +64,8 @@ export function AppReleaseGate({ client, currentVersion, children }: AppReleaseG
       {required ? (
         <Modal
           animationType="fade"
+          // The browser names the dialog from this; its visible heading is the same sentence.
+          aria-label={t('appUpdate.title')}
           // Android's back button must not dismiss the only way out of an unsupported build.
           onRequestClose={() => undefined}
           visible

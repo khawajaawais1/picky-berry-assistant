@@ -51,6 +51,10 @@ describe('AppUpdateScreen', () => {
     expect(
       screen.getByText('The update page didn’t open. Try again, or continue with this version.'),
     ).toBeOnTheScreen();
+    // The sentence arrives after a press, so it has to be a live region rather than paint alone.
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The update page didn’t open. Try again, or continue with this version.',
+    );
     expect(screen.getByRole('button', { name: 'Continue without updating' })).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
