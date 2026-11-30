@@ -40,6 +40,31 @@ describe('AlertsScreen', () => {
     expect(screen.queryByText('Bilberry in Zone 9')).not.toBeOnTheScreen();
   });
 
+  it('leaves out alerts for zones this phone cannot open, and counts the twenty from what is left', async () => {
+    // The service scores every zone it knows; the phone reads only the pilot area. The best
+    // scores can all be outside it, and each of those opened a page that said the zone is unknown.
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      ...REASONING_ALERTS[0]!,
+      zoneId: `zone-${i}`,
+      zoneName: `Zone ${i}`,
+      score: i,
+    }));
+    const readable = new Set(many.slice(0, 25).map((alert) => alert.zoneId));
+
+    await renderAlerts({ alertsSource: { list: async () => many }, readableZoneIds: readable });
+
+    expect(await screen.findByText('Bilberry in Zone 24')).toBeOnTheScreen();
+    expect(screen.queryByText('Bilberry in Zone 29')).not.toBeOnTheScreen();
+    expect(screen.getByText('Bilberry in Zone 5')).toBeOnTheScreen();
+    expect(screen.queryByText('Bilberry in Zone 4')).not.toBeOnTheScreen();
+  });
+
+  it('says there is nothing to alert about when none of the alerts is for a readable zone', async () => {
+    await renderAlerts({ readableZoneIds: new Set(['some-other-zone']) });
+
+    expect(await screen.findByTestId('alerts-empty')).toBeOnTheScreen();
+  });
+
   it('opens the alert’s zone for the berry it is about', async () => {
     const onOpenZone = jest.fn();
     await renderAlerts({ onOpenZone });

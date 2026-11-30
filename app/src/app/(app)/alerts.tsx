@@ -1,6 +1,13 @@
 import { router } from 'expo-router';
+import { useMemo } from 'react';
 
-import { AlertsScreen, appReasoningAlertsSource } from '@/features/discover';
+import {
+  AlertsScreen,
+  appReasoningAlertsSource,
+  appZoneSource,
+  PILOT_ZONE_SPECIES,
+  useZones,
+} from '@/features/discover';
 import { appAccountApi, appProfileApi } from '@/features/privacy';
 import { appPushPort } from '@/services/push';
 
@@ -10,6 +17,14 @@ import { appPushPort } from '@/services/push';
  * no back control (AGENTS.md §11.2).
  */
 export default function AlertsRoute() {
+  // The zones this phone reads. The reasoning service scores more zones than the pilot area, and
+  // an alert for one the phone cannot open is a dead end, so the screen leaves those out.
+  const { status, zones } = useZones(appZoneSource, PILOT_ZONE_SPECIES);
+  const readableZoneIds = useMemo(
+    () => (status === 'ready' ? new Set(zones.map((zone) => zone.id)) : undefined),
+    [status, zones],
+  );
+
   return (
     <AlertsScreen
       accountApi={appProfileApi}
@@ -19,6 +34,7 @@ export default function AlertsRoute() {
         router.push({ pathname: '/zone-details', params: { species, zone } })
       }
       push={appPushPort}
+      readableZoneIds={readableZoneIds}
       register={(device) => appAccountApi.registerDevice(device)}
     />
   );
