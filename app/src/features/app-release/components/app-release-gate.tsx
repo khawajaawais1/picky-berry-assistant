@@ -66,7 +66,7 @@ export function AppReleaseGate({ client, currentVersion, children }: AppReleaseG
           onRequestClose={() => undefined}
           visible
         >
-          <AppUpdateScreen updateUrl={required.updateUrl} />
+          <AppUpdateScreen updateUrl={required.updateUrl} onContinue={() => setRequired(null)} />
         </Modal>
       ) : null}
     </>

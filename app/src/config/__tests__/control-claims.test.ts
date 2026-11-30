@@ -74,8 +74,8 @@ type LedgerEntry = {
 const LEDGER: readonly LedgerEntry[] = [
   {
     file: 'src/features/app-release/components/app-update-screen.tsx',
-    offers: { button: 1 },
-    why: 'The upgrade screen’s one action opens the store page the API named, and is drawn only when the deployment configured one; with none, the screen says how to update instead of offering a press that goes nowhere (the `AppButton` no-handler rule).',
+    offers: { button: 3 },
+    why: 'The upgrade screen’s main action opens the store page the API named; if that page fails to open, “Try again” retries it and “Continue without updating” dismisses the gate so the tester is not trapped. With no URL, the screen says how to update instead of offering a press that goes nowhere (the `AppButton` no-handler rule).',
   },
   {
     file: 'src/components/atoms/app-button.tsx',
