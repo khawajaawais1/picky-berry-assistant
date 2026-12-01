@@ -42,7 +42,7 @@ describe('OnboardingCreateAccountScreen', () => {
   it('renders the frame’s content, without the identifier chips', async () => {
     await render(<OnboardingCreateAccountScreen />);
 
-    expect(screen.getByText('ONBOARDING · 03 / 05')).toBeOnTheScreen();
+    expect(screen.getByText('ONBOARDING · 02 / 03')).toBeOnTheScreen();
     expect(screen.getByText('Create your account')).toBeOnTheScreen();
     expect(screen.getByText('A little introduction.')).toBeOnTheScreen();
     expect(

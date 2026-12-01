@@ -27,7 +27,7 @@ describe('screens on a Finnish device', () => {
   it('renders the welcome screen in Finnish', async () => {
     await render(<OnboardingWelcomeScreen onGetStarted={() => {}} />);
 
-    expect(screen.getByText('KÄYTTÖÖNOTTO · 01 / 05')).toBeOnTheScreen();
+    expect(screen.getByText('KÄYTTÖÖNOTTO · 01 / 03')).toBeOnTheScreen();
     expect(screen.getByText('Tervetuloa luontoon')).toBeOnTheScreen();
     expect(screen.getByText('Löydä. Kerää. Jaa. Säilytä.')).toBeOnTheScreen();
     expect(screen.getByText('Tuoreet tiedot')).toBeOnTheScreen();
@@ -125,7 +125,7 @@ describe('screens on a Finnish device', () => {
   it('renders the create-account screen in Finnish, accessibility labels included', async () => {
     await render(<OnboardingCreateAccountScreen onBack={() => {}} onSubmit={async () => true} />);
 
-    expect(screen.getByText('KÄYTTÖÖNOTTO · 03 / 05')).toBeOnTheScreen();
+    expect(screen.getByText('KÄYTTÖÖNOTTO · 02 / 03')).toBeOnTheScreen();
     expect(screen.getByText('Luo tilisi')).toBeOnTheScreen();
     expect(screen.getByText('Pieni esittely.')).toBeOnTheScreen();
     expect(screen.getByText('Sähköpostiosoite')).toBeOnTheScreen();
@@ -153,7 +153,7 @@ describe('screens on a Finnish device', () => {
   it('renders the location-consent screen in Finnish, consent included', async () => {
     await render(<OnboardingLocationConsentScreen />);
 
-    expect(screen.getByText('KÄYTTÖÖNOTTO · 05 / 05')).toBeOnTheScreen();
+    expect(screen.getByText('KÄYTTÖÖNOTTO · 03 / 03')).toBeOnTheScreen();
     expect(screen.getByText('Löydä suuntasi')).toBeOnTheScreen();
     expect(screen.getByText('Anna metsän löytää sinut.')).toBeOnTheScreen();
     expect(

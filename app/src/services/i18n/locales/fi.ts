@@ -46,7 +46,7 @@ export const fi: Record<TranslationKey, string> = {
   'app.notFound.title': 'Näkymää ei löytynyt',
 
   'onboarding.welcome.action': 'Aloita',
-  'onboarding.welcome.eyebrow': 'KÄYTTÖÖNOTTO · 01 / 05',
+  'onboarding.welcome.eyebrow': 'KÄYTTÖÖNOTTO · 01 / 03',
   'onboarding.welcome.footer': 'Tehty Suomen marjakautta varten · EN / FI',
   'onboarding.welcome.headline': 'Löydä. Kerää. Jaa. Säilytä.',
   'onboarding.welcome.signIn': 'Onko sinulla jo tili? Kirjaudu sisään',
@@ -115,7 +115,7 @@ export const fi: Record<TranslationKey, string> = {
   'onboarding.createAccount.action': 'Luo tili',
   'onboarding.createAccount.consent':
     'Hyväksyn käyttöehdot ja vahvistan tutustuneeni tietosuojailmoitukseen.',
-  'onboarding.createAccount.eyebrow': 'KÄYTTÖÖNOTTO · 03 / 05',
+  'onboarding.createAccount.eyebrow': 'KÄYTTÖÖNOTTO · 02 / 03',
   'onboarding.createAccount.field.email': 'Sähköpostiosoite',
   'onboarding.createAccount.field.name': 'Nimesi',
   'onboarding.createAccount.field.password': 'Salasana',
@@ -153,7 +153,7 @@ export const fi: Record<TranslationKey, string> = {
   // foreground (“Tarkka sijainti Pickyn käytön aikana.”), measured at the two lines the frame draws.
   'onboarding.location.consent':
     'Suostun käyntien seurantaan käytön aikana. Voit poistaa sen tietosuoja-asetuksissa.',
-  'onboarding.location.eyebrow': 'KÄYTTÖÖNOTTO · 05 / 05',
+  'onboarding.location.eyebrow': 'KÄYTTÖÖNOTTO · 03 / 03',
   'onboarding.location.heading': 'Anna metsän löytää sinut.',
   'onboarding.location.reassurance': 'Tarkkoja GPS-reittejäsi ei koskaan näytetä muille.',
   'onboarding.location.skip': 'Ei nyt · selaa ilman seurantaa',

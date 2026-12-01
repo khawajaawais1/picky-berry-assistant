@@ -565,7 +565,7 @@ export const typography = {
    */
   rowValue: { fontSize: 14, lineHeight: 17, fontWeight: '600' },
   metadata: { fontSize: 12, lineHeight: 17, fontWeight: '400' },
-  /** Chip and eyebrow metrics (“ONBOARDING · 01 / 05”, 10/14 semibold). */
+  /** Chip and eyebrow metrics (“ONBOARDING · 01 / 03”, 10/14 semibold). */
   chip: { fontSize: 10, lineHeight: 14, fontWeight: '600' },
   caption: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
   /**
