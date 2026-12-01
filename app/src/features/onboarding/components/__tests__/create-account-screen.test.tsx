@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { ScrollView } from 'react-native';
 
 import { layout, radii, themes, typography } from '@/constants/theme';
 
@@ -233,6 +234,20 @@ describe('OnboardingCreateAccountScreen', () => {
         'This email can’t be used for a new account. If it already has one, sign in instead.',
       ),
     ).toBeOnTheScreen();
+  });
+
+  it('scrolls to the failure line, which sits below the action and off a small phone’s screen', async () => {
+    // AI tester run, 2026-12-01 (Nexus 5): a refused sign-up looked like a dead button because the
+    // line that says why was below the fold.
+    const scrollToEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd');
+    const onSubmit = jest.fn(async () => 'refused' as const);
+    await render(<OnboardingCreateAccountScreen onSubmit={onSubmit} />);
+
+    await fillForm();
+    await fireEvent.press(screen.getByTestId('create-account-action'));
+    await screen.findByTestId('create-account-failed');
+
+    await waitFor(() => expect(scrollToEnd).toHaveBeenCalled());
   });
 
   it('says the account service could not be reached, rather than blaming the form', async () => {
