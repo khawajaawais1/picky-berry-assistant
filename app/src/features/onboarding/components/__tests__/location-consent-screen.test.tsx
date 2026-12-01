@@ -27,7 +27,7 @@ describe('OnboardingLocationConsentScreen', () => {
   it('renders the frame’s content', async () => {
     await render(<OnboardingLocationConsentScreen />);
 
-    expect(screen.getByText('ONBOARDING · 05 / 05')).toBeOnTheScreen();
+    expect(screen.getByText('ONBOARDING · 03 / 03')).toBeOnTheScreen();
     expect(screen.getByText('Find your bearings')).toBeOnTheScreen();
     expect(screen.getByText('Let the forest find you.')).toBeOnTheScreen();
     expect(

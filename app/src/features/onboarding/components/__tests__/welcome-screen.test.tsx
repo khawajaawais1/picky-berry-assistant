@@ -14,7 +14,7 @@ describe('OnboardingWelcomeScreen', () => {
   it('renders the frame’s content', async () => {
     await render(<OnboardingWelcomeScreen />);
 
-    expect(screen.getByText('ONBOARDING · 01 / 05')).toBeOnTheScreen();
+    expect(screen.getByText('ONBOARDING · 01 / 03')).toBeOnTheScreen();
     expect(screen.getByText('Welcome to the outdoors')).toBeOnTheScreen();
     expect(screen.getByText('picky')).toBeOnTheScreen();
     expect(screen.getByText('Find. Pick. Share. Sustain.')).toBeOnTheScreen();
@@ -58,7 +58,7 @@ describe('OnboardingWelcomeScreen', () => {
       lineHeight: typography.brand.lineHeight,
       fontWeight: typography.brand.fontWeight,
     });
-    expect(screen.getByText('ONBOARDING · 01 / 05')).toHaveStyle({
+    expect(screen.getByText('ONBOARDING · 01 / 03')).toHaveStyle({
       fontSize: typography.chip.fontSize,
       lineHeight: typography.chip.lineHeight,
     });
