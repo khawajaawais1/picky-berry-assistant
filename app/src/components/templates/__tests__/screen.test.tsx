@@ -1,10 +1,38 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createRef } from 'react';
+import { Platform } from 'react-native';
 
 import { AppText } from '../../atoms';
 import { Screen, type ScreenScrollHandle } from '../screen';
 
 describe('Screen', () => {
+  describe('keyboard', () => {
+    // Android draws edge to edge, so the system no longer shrinks the window for the keyboard
+    // (the AI tester run of 2026-11-30 saw sign-up fields hidden behind it). The screen makes
+    // room itself; iOS already does through the scroll view's own inset adjustment.
+    it('makes room for the keyboard on Android', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      await render(
+        <Screen title="Create account">
+          <AppText>content</AppText>
+        </Screen>,
+      );
+
+      expect(screen.getByTestId('screen-keyboard-avoider')).toBeOnTheScreen();
+    });
+
+    it('leaves iOS to the scroll view', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      await render(
+        <Screen title="Create account">
+          <AppText>content</AppText>
+        </Screen>,
+      );
+
+      expect(screen.queryByTestId('screen-keyboard-avoider')).not.toBeOnTheScreen();
+    });
+  });
+
   it('renders the heading and its children', async () => {
     await render(
       <Screen title="Picky" subtitle="Skeleton">
