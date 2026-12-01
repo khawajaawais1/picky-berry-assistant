@@ -71,7 +71,7 @@ describe('AlertsScreen, with the account service and push (ADR-067)', () => {
     expect(screen.getByText('Cloudberry + 1')).toBeOnTheScreen();
     expect(screen.getByText('Not offered yet')).toBeOnTheScreen();
     expect(
-      screen.getByText('Saved to your account. The service sends no alerts yet.'),
+      screen.getByText('Saved to your account. Phone alerts are not sent yet.'),
     ).toBeOnTheScreen();
     expect(screen.queryByText('21:00–07:00')).not.toBeOnTheScreen();
   });
