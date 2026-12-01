@@ -7,13 +7,14 @@ import type {
   ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
 import type { Feature, Point } from 'geojson';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { Pressable, View, type NativeSyntheticEvent } from 'react-native';
 
 import { AppText } from '@/components/atoms';
 import { Feather } from '@/components/atoms/app-icon';
 import { layout, motion, radii, spacing } from '@/constants/theme';
 import { useAppTheme } from '@/hooks/use-app-theme';
+import { appOfflineBasemap, BASEMAP_STYLE_URL, useOfflineBasemap } from '@/services/basemap';
 import { useTranslation } from '@/services/i18n';
 
 import {
@@ -25,7 +26,7 @@ import { zoneBounds } from '../domain/zone-map-projection';
 import { zoneFeatureCollection } from '../domain/zone-source';
 import { PILOT_BBOX } from '../services/api-zone-source';
 
-import { loadMapLibre } from './map-libre';
+import { loadMapLibre, type MapLibreModule } from './map-libre';
 import type { ZoneMapCanvasProps } from './zone-map-canvas-props';
 import { ZoneMapSvg } from './zone-map-svg';
 
@@ -47,9 +48,14 @@ const mapLibre = loadMapLibre();
  */
 export const ZONE_MAP_HAS_BASEMAP = mapLibre !== null;
 
-/** OpenFreeMap's outdoor-readable OSM style; UI overlays still follow the app's colour scheme. */
-const BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const SELECTED_ZONE_OPACITY = 0.92;
+
+/**
+ * What MapLibre draws from. The kept style is checked by `services/basemap` (version 8, its
+ * sources, sprite and fonts) rather than against MapLibre's full style specification, which is
+ * why the one hand-over below is a cast.
+ */
+type MapStyle = ComponentProps<MapLibreModule['Map']>['mapStyle'];
 
 /** The pilot area as a camera frame: one stable array, so an empty answer does not re-fit the map. */
 const PILOT_FRAME: [number, number, number, number] = [...PILOT_BBOX];
@@ -62,9 +68,12 @@ const MAX_ZOOM = 17;
  * The device's map: **MapLibre React Native**, on real coordinates (ADR-031's renderer,
  * ADR-053's first use).
  *
- * **The basemap is OpenFreeMap** (`BASEMAP_STYLE`): OpenStreetMap vector tiles with no API key,
- * the zones drawn over it, and the OpenStreetMap credit the tiles require. OpenFreeMap receives
- * the map area on every tile request; ADR-031's self-hosted PMTiles would replace this URL.
+ * **The basemap is the team's pilot map** (ADR-031, ADR-075): OpenStreetMap vector tiles in one
+ * PMTiles file for 60 × 60 km around Jyväskylä, with the OpenStreetMap credit the tiles require.
+ * Once the picker has downloaded the offline map (screen 13) it is **drawn from the phone** —
+ * the file, its sprite and its fonts — so it draws with no signal; until then it is read from
+ * the release it is published in (`BASEMAP_STYLE_URL`), which receives the map area as it is
+ * read.
  *
  * **Pan and pinch-zoom are on, with the frame's recentre control** to fit the zones again, so
  * the picker can never be left looking at an empty corner. Rotate and pitch stay off: a tilted
@@ -170,6 +179,10 @@ function MapLibreCanvas({
   );
 
   const cameraRef = useRef<CameraRef>(null);
+  // The kept offline map draws with no signal; until one is kept the map reads the published one.
+  const basemap = useOfflineBasemap(appOfflineBasemap);
+  const mapStyle: MapStyle =
+    basemap.status === 'ready' ? (basemap.style as unknown as MapStyle) : BASEMAP_STYLE_URL;
   const cameraPadding = fullscreen ? FULLSCREEN_CAMERA_PADDING : CAMERA_PADDING;
   const isFollowingPosition = followingPosition && position != null;
 
@@ -256,6 +269,9 @@ function MapLibreCanvas({
     : t(needsPlatformAccess ? 'discover.map.fixLocationAccess' : 'discover.map.locationSettings');
 
   if (mapLibre === null) return null;
+  // Until the phone has said whether it keeps a map (one file read), draw only the map's base:
+  // MapLibre handed the remote style and then the kept one drops the zone layers on the swap.
+  if (basemap.status === 'unknown') return <View style={CANVAS_STYLE} />;
 
   const { Camera, GeoJSONSource, Layer, Map: MapView } = mapLibre;
 
@@ -268,9 +284,12 @@ function MapLibreCanvas({
         accessibilityLabel={label}
         accessibilityRole="image"
         attribution={false}
+        // A map kept or deleted while this screen is open draws a new map: swapping the style of
+        // a mounted one drops the zone layers (the same reason the map waits for `unknown` above).
+        key={basemap.status === 'ready' ? 'kept-basemap' : 'published-basemap'}
         compass={false}
         logo={false}
-        mapStyle={BASEMAP_STYLE}
+        mapStyle={mapStyle}
         onRegionWillChange={leaveFollowMode}
         style={CANVAS_STYLE}
         testID="zone-map-drawing"

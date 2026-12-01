@@ -324,8 +324,8 @@ const LEDGER: readonly LedgerEntry[] = [
   },
   {
     file: 'src/features/offline/components/offline-sync-screen.tsx',
-    offers: { textAction: 2 },
-    why: '“Send now” sends the queued reports to the API (`POST /reports`) and re-reads the queue; the snapshot action downloads the pilot area (`GET /zones/snapshot`) into the cache the map reads offline. Both are drawn only when the route supplies the service.',
+    offers: { textAction: 4 },
+    why: '“Send now” runs the app’s sync (visits, photos, reports) and re-reads the queues; the snapshot action downloads the pilot area (`GET /zones/snapshot`) into the cache the map reads offline; the offline map’s action downloads the pilot map file with its sprite and fonts, or retries a failed download, and its delete action removes the kept map (ADR-075). Each is drawn only when the route supplies the service, and the map’s actions only in the state they act on.',
   },
   {
     file: 'src/features/privacy/components/account-security-screen.tsx',

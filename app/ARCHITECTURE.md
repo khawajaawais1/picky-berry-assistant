@@ -346,10 +346,12 @@ names one more provider, still planned:
   platform's native token through `expo-notifications` (`src/services/push/`), only once the
   picker has allowed alerts, and hands it to `POST /me/devices`. The service sends nothing yet,
   and a build without its Firebase or APNs configuration gets no token.
-- **OpenFreeMap / OpenStreetMap** — screen 06's current online vector style and required attribution;
-  ADR-031's final shape replaces it with the project's self-hosted Protomaps PMTiles. Tile requests
-  disclose the viewed area to the current host, so that replacement remains a deployment/privacy
-  requirement rather than a cosmetic optimisation (ADR-070).
+- **GitHub releases / Protomaps assets** serve screen 06's pilot basemap: the PMTiles file and
+  its style from a GitHub release, and the sprite and fonts from `protomaps.github.io`. The
+  OpenStreetMap attribution is required. Live tile requests reveal the viewed area to that host.
+  The offline map (screen 13) downloads the same files once, then draws from the phone
+  (ADR-075). The final host is an owner decision (PROJECT.md open question 30); before 2026-12-01
+  this was OpenFreeMap (ADR-070).
 - **FMI** and **Sentinel-2 (Copernicus)** — weather and NDVI, consumed by `../data/`, never
   by the app.
 - **S3-compatible object storage** (MinIO in development) — photos, tiles, models; the app

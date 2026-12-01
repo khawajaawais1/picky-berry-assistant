@@ -483,6 +483,16 @@ export const fi: Record<TranslationKey, string> = {
   'offline.storage.photos': 'Odottavat kuvat · {size}',
   'offline.storage.zones': 'Vyöhykepisteet offline-käyttöön · {size}',
   'offline.storage.failed': 'Käytettyä tallennustilaa ei voitu mitata.',
+  'offline.map.title': 'Offline-kartta',
+  'offline.map.body':
+    'Tallenna pilottialueen kartta puhelimeen, niin se näkyy metsässä ilman verkkoyhteyttä.',
+  'offline.map.download': 'Lataa offline-kartta',
+  'offline.map.downloading': 'Ladataan… {percent} %',
+  'offline.map.saved': 'Tallennettu puhelimeen · {size} · {date}',
+  'offline.map.delete': 'Poista offline-kartta',
+  'offline.map.failed': 'Karttaa ei voitu ladata. Tarkista verkkoyhteys ja yritä uudelleen.',
+  'offline.map.retry': 'Yritä uudelleen',
+  'offline.storage.map': 'Offline-kartta · {size}',
 
   // Screen 11. The eyebrow keeps the frame's own words and adds “KAUSIDEMO”, the same disclosure
   // frame 06's eyebrow carries about its map: the month's figures are the design's sample, not

@@ -7,7 +7,18 @@ recorded in [docs/adr/](docs/adr/).
 
 ## [Unreleased]
 
+### Added
+
+- An **offline map** on screen 13 (feature 6.9, ADR-075). It downloads the pilot area's map file,
+  about 18 MB, along with its sprite and fonts into the app's documents folder. Once the map is
+  kept, screen 06 draws from the phone, labels included, with no connection. The card shows the
+  download's progress, the kept map's size and date, and a delete action, and says when a download
+  failed. The storage card counts the kept map.
+
 ### Changed
+
+- Screen 06's basemap is the team's pilot map (Protomaps, published as a GitHub release) in place
+  of OpenFreeMap (ADR-075). Its host waits on the owner (open question 30).
 
 - What the phone saved offline is now sent as soon as the connection comes back, not only on the
   next launch: one sync pass sends the waiting visits, then photos, then reports, when the app shell
