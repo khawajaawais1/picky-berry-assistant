@@ -161,10 +161,10 @@ describe('DiscoverScreen', () => {
     expect(screen.getByTestId('zone-search-field')).toBeOnTheScreen();
     expect(screen.getByTestId('species-chips')).toBeOnTheScreen();
     expect(screen.getByTestId('species-chips').props.horizontal).toBe(true);
-    // The design's chips are 36 px tall; 4 px of hit slop on each side is the 44 px target.
+    // The design's chips are 36 px tall; 6 px of hit slop on each side is the 48 px target.
     expect(screen.getByRole('checkbox', { name: 'Lingonberry' }).props.hitSlop).toMatchObject({
-      bottom: 4,
-      top: 4,
+      bottom: 6,
+      top: 6,
     });
     // Every berry is on when the map opens: the chips narrow the answer, they do not choose a
     // single score layer any more.

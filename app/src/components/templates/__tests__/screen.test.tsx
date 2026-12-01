@@ -107,10 +107,10 @@ describe('Screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
 
     expect(onBack).toHaveBeenCalledTimes(1);
-    // The design's back control is 32 px wide; the target a finger gets is the repo's 44 px.
+    // The design's back control is 32 px wide; the target a finger gets is the repo's 48 px.
     expect(screen.getByRole('button', { name: 'Back' }).props.hitSlop).toMatchObject({
-      left: 6,
-      right: 6,
+      left: 8,
+      right: 8,
     });
   });
 

@@ -315,8 +315,9 @@ describe('design-sourced tokens (Figma file “Picky”, extracted 2026-10-08)',
   });
 
   it('carries the minimum touch target the design’s controls are built on', () => {
-    // Screen 03's back control is a 32x44 frame; 44 px is the smallest comfortable
-    // target, and the consent glyph grows to it with hit slop.
-    expect(layout.minTouchTarget).toBe(44);
+    // Screen 03's back control is a 32x44 frame, but Android's guideline is 48 dp and an AI
+    // tester run on Android (2026-11-30) flagged every control under it; the consent glyph and
+    // the other small glyphs grow to the minimum with hit slop.
+    expect(layout.minTouchTarget).toBe(48);
   });
 });

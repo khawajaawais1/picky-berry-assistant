@@ -29,7 +29,7 @@ export type AppCheckboxProps = {
 };
 
 const GLYPH_SIZE = 22;
-/** Grows the 22 px glyph's touch target to the 44 px a finger needs. */
+/** Grows the 22 px glyph's touch target to the 48 px a finger needs. */
 const HIT_SLOP = (layout.minTouchTarget - GLYPH_SIZE) / 2;
 /** Keeps content under the sentence aligned with it rather than with the glyph. */
 const LABEL_INSET = GLYPH_SIZE + spacing.gap;

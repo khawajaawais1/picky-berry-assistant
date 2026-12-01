@@ -10,7 +10,7 @@ import { useTranslation } from '@/services/i18n';
 import { SPECIES, type Species } from '../domain/species';
 import { SPECIES_LABEL_KEY } from './species-copy';
 
-/** Grows the design's 36 px chip to the 44 px target; the row's 12 px gaps absorb it. */
+/** Grows the design's 36 px chip to the 48 px target; the row's 12 px gaps absorb it. */
 const CHIP_HIT_SLOP = {
   bottom: (layout.minTouchTarget - layout.chipHeight) / 2,
   top: (layout.minTouchTarget - layout.chipHeight) / 2,
