@@ -120,7 +120,14 @@ export function DiscoverScreen({
   const filter = useMemo<ZoneFilter>(() => ({ query: deferredQuery }), [deferredQuery]);
   const matches = useMemo(() => filterZones(zones, filter), [filter, zones]);
   const filtering = isFilterActive(filter);
-  const cardZone = matches.find((zone) => zone.id === selectedZoneId) ?? matches[0];
+  // Until the picker selects a zone the card shows the best one in view (the first on a tie), not
+  // whichever the service happened to list first: that one was often an empty zone, and the card
+  // that greets the picker read 0 yield, low confidence, out of season.
+  const bestZone = matches.reduce<(typeof matches)[number] | undefined>(
+    (best, zone) => (best === undefined || zone.score > best.score ? zone : best),
+    undefined,
+  );
+  const cardZone = matches.find((zone) => zone.id === selectedZoneId) ?? bestZone;
   // The berry whose score the card is printing. The merge keeps it per zone, so selecting a
   // zone on the map cannot relabel it with another berry's figures.
   const cardSpecies = cardZone

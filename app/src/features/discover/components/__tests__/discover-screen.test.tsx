@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 
 import { layout, radii, spacing, themes } from '@/constants/theme';
@@ -56,7 +56,7 @@ function zone(
 const ZONES: readonly Zone[] = [
   zone('a', 'Laajavuori 1', { bilberry: BILBERRY, lingonberry: LINGONBERRY }),
   zone('b', 'Laajavuori 12', {
-    bilberry: { score: 81, confidence: 'high', ripeness: 'ripe' },
+    bilberry: { score: 40, confidence: 'high', ripeness: 'ripe' },
     lingonberry: { score: 22, confidence: 'low', ripeness: 'unripe' },
   }),
   zone('c', 'Kilimajärvi 1', {
@@ -149,6 +149,22 @@ describe('DiscoverScreen', () => {
 
     expect(screen.getByTestId('zone-card')).toBeOnTheScreen();
     expect(screen.queryByTestId('zone-score-legend')).not.toBeOnTheScreen();
+  });
+
+  it('opens on the best zone rather than whichever the service listed first', async () => {
+    // AI tester run, 2026-11-30: the card that greets the picker showed 0 yield, low confidence
+    // and out of season, because the first zone in the list was an empty one.
+    const empty = zone('z', 'Empty 1', {
+      bilberry: { score: 0, confidence: 'low', ripeness: 'unripe' },
+    });
+    await render(<DiscoverScreen zoneSource={sourceOf([empty, ...ZONES])} />, {
+      wrapper: QueryProvider,
+    });
+    await screen.findByText('4 zones');
+
+    expect(
+      within(screen.getByTestId('zone-card')).getByText('Laajavuori 1 · Lingonberry'),
+    ).toBeOnTheScreen();
   });
 
   it('makes the map the screen and floats its controls over it', async () => {
@@ -491,7 +507,7 @@ describe('DiscoverScreen', () => {
     });
 
     expect(screen.getByText('Laajavuori 12 · Bilberry')).toBeOnTheScreen();
-    expect(screen.getByText('81 / 100 yield')).toBeOnTheScreen();
+    expect(screen.getByText('40 / 100 yield')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Open zone Laajavuori 12 details' }));
     expect(onOpenZone).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }), 'bilberry');
