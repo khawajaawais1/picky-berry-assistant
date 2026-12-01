@@ -7,6 +7,18 @@ recorded in [docs/adr/](docs/adr/).
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-01
+
+### Fixed
+
+- Start walking no longer ends on a bare "No visit is running" when visit tracking is off on the
+  phone. The screen now says visit tracking is off, so visits cannot start on their own, and offers
+  an "Open Privacy settings" button.
+- On the location screen, "Continue to the map" says why it is dimmed: agree to visit tracking
+  above, or choose "Not now" to browse the map without tracking.
+- When creating an account fails, for example because the email is taken, the screen scrolls the
+  failure line into view instead of leaving it below the fold.
+
 ## [0.5.3] - 2026-12-01
 
 ### Added
