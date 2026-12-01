@@ -196,7 +196,7 @@ describe('DiscoverScreen', () => {
     });
     await screen.findByText('3 zones · test data');
 
-    expect(screen.getByText('Pilot area · test data')).toBeOnTheScreen();
+    expect(screen.getByText('Jyväskylä area · test data')).toBeOnTheScreen();
   });
 
   it('carries no demo disclosure over the zone service’s live answer', async () => {
@@ -227,8 +227,8 @@ describe('DiscoverScreen', () => {
     await renderScreen();
     await screen.findByText('3 zones');
 
-    expect(screen.getByText('Yield score')).toBeOnTheScreen();
-    expect(screen.getByText('Faded zones have low confidence')).toBeOnTheScreen();
+    expect(screen.getByText('Expected harvest')).toBeOnTheScreen();
+    expect(screen.getByText('Faded zones: this score is less certain')).toBeOnTheScreen();
 
     // The ranges are numbers rather than copy, so they are written by the legend from the
     // bands themselves — one swatch and one range per band, in order.
@@ -263,7 +263,7 @@ describe('DiscoverScreen', () => {
     // Every berry starts on, and the zone's best score among them is lingonberry's 70 — so the
     // card names lingonberry, not the source's own default berry.
     expect(screen.getByText('Laajavuori 1 · Lingonberry')).toBeOnTheScreen();
-    expect(screen.getByText('Pilot area')).toBeOnTheScreen();
+    expect(screen.getByText('Jyväskylä area')).toBeOnTheScreen();
     expect(screen.getByText('70 / 100 yield')).toBeOnTheScreen();
     expect(screen.getByText('High confidence')).toBeOnTheScreen();
     expect(screen.getByText('Ripe now')).toBeOnTheScreen();
