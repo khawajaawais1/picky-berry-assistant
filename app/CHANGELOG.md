@@ -7,6 +7,8 @@ recorded in [docs/adr/](docs/adr/).
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-01
+
 ### Added
 
 - An **offline map** on screen 13 (feature 6.9, ADR-075). It downloads the pilot area's map file,
@@ -14,12 +16,41 @@ recorded in [docs/adr/](docs/adr/).
   kept, screen 06 draws from the phone, labels included, with no connection. The card shows the
   download's progress, the kept map's size and date, and a delete action, and says when a download
   failed. The storage card counts the kept map.
+- Post-visit feedback can carry up to five berry photos (feature 6.4): each one is prepared on the
+  phone, checked by the media service, and shown with its berry count as a hint only, and a photo
+  the service cannot check never stops the report from being saved. A photo taken without a
+  connection is kept on the phone and checked when the connection returns.
+- The picker's recent activity is on the Visits screen (feature 6.8): the last 30 days' visits,
+  time in zones, median stay and reports, the most visited zones, the reports by berry, and a
+  day-by-day bar chart. A day the API withholds for privacy is drawn as a masked column named
+  hidden rather than a day with no picking, and a zone's own report list adds that zone's 30-day
+  trends.
+- A visit that ends while the picker is on another screen no longer ends without a word: the shell
+  asks “How was <zone>?” with “Add a report” and “Not now”, so the amount and rating are not lost
+  (feature 6.3).
+- The app reads the deployment's public app config at launch and, when this build is below its
+  minimum supported version, covers the app with an upgrade screen for the store page it names. An
+  offline launch, an unreadable answer, an unknown build version or a release that names no update
+  page all leave the app usable. A store page that will not open offers “Try again” and “Continue
+  without updating”, and the failure is announced as a live region inside a dialog named from its
+  title.
 
 ### Changed
 
 - Screen 06's basemap is the team's pilot map (Protomaps, published as a GitHub release) in place
-  of OpenFreeMap (ADR-075). Its host waits on the owner (open question 30).
-
+  of OpenFreeMap (ADR-075).
+- The season's harvest is litres: the feedback form asks for litres, the season totals read the
+  API's litres and fall back to kilograms when it has none, and each report keeps the unit it was
+  recorded in.
+- The marketplace says it is not available right now while the API serves no `/market/*`
+  endpoints, instead of opening screens that cannot load a listing.
+- Once the phone knows its zones, Alerts leaves out alerts for zones it cannot open, so every
+  listed alert opens a zone the app can show instead of one that reads as unknown.
+- Discover's berry chips are quieter when lit and carry a check, and the yield-score scale runs
+  from yellow to green.
+- The map's wording is plainer: “Expected harvest” for the score, “Jyväskylä area” for the pilot
+  area, a legend line that says a faded score is less certain, and alert preferences that say
+  phone alerts are not sent yet (English; the Finnish already read plainly).
 - What the phone saved offline is now sent as soon as the connection comes back, not only on the
   next launch: one sync pass sends the waiting visits, then photos, then reports, when the app shell
   opens, when the device reports the connection returning after a loss, and when the app returns to
@@ -36,6 +67,39 @@ recorded in [docs/adr/](docs/adr/).
   wrote reports to the database but read only AsyncStorage, so screen 13 listed none and the sync
   never sent them. The queue now reads both stores — so reports an older build left in AsyncStorage
   still go — and removes and clears in both.
+- A failed alerts read offers “Try again” instead of leaving the tab on its error, which the
+  reasoning service's cold start made common.
+- Alerts opens with the preferences above the list, not buried under up to twenty cards, and the
+  list no longer shifts them while the picker reaches for a control.
+- The zone card that greets the picker shows the best-scoring zone in view, not the first one the
+  service lists, which could be an empty zone with 0 yield and low confidence.
+- Zone details prints one figure, not a range of two identical numbers, when the score did not
+  move over the window.
+- The sign-out confirmation is scrolled into view: it opens at the foot of the screen, past the
+  edge.
+- Account & security no longer says the name cannot be changed; the value this app cannot change
+  is the email address, and it now says so.
+- A visit synced from the API without a length no longer reads as a visit that lasted no time.
+- A report carries when it was recorded, not when it was sent, so a report saved offline keeps its
+  own time.
+- Feedback for a visit the server rejects as ineligible is sent once as zone feedback for the same
+  zone, so a too-short visit's rating is not lost.
+- Zone details reads each species' report count from the field the API serves.
+- The empty zone list names the place it searched, as the map already did.
+- Discover keeps the street basemap, hides the score legend and says what to try next when no zone
+  is scored, and its zone annotations are 12 pt rather than 10.
+- On small screens the welcome photograph is capped at 30 % of the window so “Get started” stays
+  above the fold, the map legend steps aside below 700 dp while a zone card is open, and on Android
+  a focused field is no longer hidden by the keyboard.
+- Onboarding counts the screens the picker actually sees: 01, 02, 03 of 03, not 01, 03, 05 of 05.
+- Controls meet a 48 dp touch target, up from 44, including back buttons, text links,
+  show-password, the map buttons and the toggle.
+- The dimmed “Create account” action now says what the form still needs — name, email, valid
+  password, agreement — and the line goes away when the form is complete.
+- Both analytics cards and the season figures keep each number on one line at 200 % text and wrap
+  the row instead of breaking a figure apart.
+- A photo upload that meets an expired session refreshes it once and retries the same upload with
+  the same idempotency key, instead of failing as signed out.
 
 ## [0.5.2] - 2026-11-25
 
