@@ -49,8 +49,8 @@ export const ALERTS_SHOWN = 20;
  *
  * The explainable alerts the daily reasoning job produced (`GET /api/v1/alerts`, feature 6.7): one
  * card per zone and berry, best score first, each with its score, confidence, ripeness, the rule's
- * own sentence and a way into the zone. Below them, the picker's own alert preferences, saved to
- * their account (ADR-067).
+ * own sentence and a way into the zone. The picker's own alert preferences, saved to their
+ * account (ADR-067), come first so the cards cannot push them out of reach.
  */
 export function AlertsScreen({
   accountApi,
@@ -82,6 +82,19 @@ export function AlertsScreen({
       title={t('discover.alert.title')}
     >
       <View className="w-full gap-section">
+        {
+          // First, so up to twenty cards below cannot bury them, and so the list arriving after
+          // the screen opened pushes only what is under it rather than the controls in reach.
+        }
+        {accountApi ? (
+          <LiveAlertPreferences
+            accountApi={accountApi}
+            onOpenPreferences={onOpenPreferences}
+            push={push}
+            register={register}
+          />
+        ) : null}
+
         {alertsSource === undefined ? null : shown ? (
           shown.length === 0 ? (
             <StatusMessage testID="alerts-empty" tone="muted" variant="bodySmall">
@@ -108,15 +121,6 @@ export function AlertsScreen({
 
         {feed.isError ? (
           <TextAction label={t('error.retry')} onPress={() => void feed.refetch()} />
-        ) : null}
-
-        {accountApi ? (
-          <LiveAlertPreferences
-            accountApi={accountApi}
-            onOpenPreferences={onOpenPreferences}
-            push={push}
-            register={register}
-          />
         ) : null}
 
         <AppText tone="muted" variant="metadata">
