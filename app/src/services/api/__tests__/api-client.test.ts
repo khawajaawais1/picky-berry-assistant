@@ -403,6 +403,50 @@ describe('createApiClient', () => {
 
       expect(result).toEqual({ ok: false, error: { kind: 'network' } });
     });
+
+    it('reports a request that never answers as a network failure once the time limit passes', async () => {
+      jest.useFakeTimers();
+      try {
+        const fetchImpl = jest.fn<ReturnType<ApiFetch>, Parameters<ApiFetch>>(
+          () => new Promise(() => undefined),
+        );
+        const client = createApiClient({ baseUrl: BASE, fetchImpl, timeoutMs: 5_000 });
+
+        const pending = client.request({
+          method: 'GET',
+          path: '/alerts',
+          auth: false,
+          parse: anything,
+        });
+        await jest.advanceTimersByTimeAsync(5_000);
+
+        await expect(pending).resolves.toEqual({ ok: false, error: { kind: 'network' } });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('does not time out a request that answers in time', async () => {
+      jest.useFakeTimers();
+      try {
+        const client = createApiClient({
+          baseUrl: BASE,
+          fetchImpl: fetchAnswering({ status: 200, body: { ok: true } }),
+          timeoutMs: 5_000,
+        });
+
+        const result = await client.request({
+          method: 'GET',
+          path: '/species',
+          auth: false,
+          parse: anything,
+        });
+
+        expect(result).toEqual({ ok: true, data: { ok: true }, status: 200 });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 });
 
