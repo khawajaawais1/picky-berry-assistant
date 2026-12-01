@@ -67,13 +67,13 @@ describe('the discover screen on a Finnish device', () => {
     expect(await screen.findByText('50 aluetta · testiaineisto')).toBeOnTheScreen();
     // The map's freshness line reads the payload's own instant in Finnish notation.
     expect(screen.getByText('Päivitetty 3.8.2026')).toBeOnTheScreen();
-    // The card is the source's first zone now, named in Finnish: its own place name, the
-    // berry whose best selected score it prints, and the values the payload carries.
-    expect(screen.getByText('Laajavuori 1 · Puolukka')).toBeOnTheScreen();
+    // The card is the best zone in view, named in Finnish: its own place name, the berry whose
+    // best selected score it prints, and the values the payload carries.
+    expect(screen.getByText('Laajavuori 7 · Lakka')).toBeOnTheScreen();
     expect(screen.getByText('Koealue · testiaineisto')).toBeOnTheScreen();
-    expect(screen.getByText('Sato 70 / 100')).toBeOnTheScreen();
+    expect(screen.getByText('Sato 100 / 100')).toBeOnTheScreen();
     expect(screen.getByText('Kohtalainen varmuus')).toBeOnTheScreen();
-    expect(screen.getByText('Kypsä nyt')).toBeOnTheScreen();
+    expect(screen.getByText('Kausi ohi')).toBeOnTheScreen();
 
     // The map's text alternative is translated too: a Finnish screen reader user must not be
     // told the map is a “Map of nearby berry zones”.
@@ -121,15 +121,15 @@ describe('the discover screen on a Finnish device', () => {
 
   it('reads the remaining berries in Finnish when a chip is turned off', async () => {
     await render(<DiscoverScreen zoneSource={testZoneSource} />, { wrapper: QueryProvider });
-    await screen.findByText('Sato 70 / 100');
+    await screen.findByText('Sato 100 / 100');
 
-    await fireEvent.press(screen.getByRole('checkbox', { name: 'Puolukka' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Lakka' }));
 
-    // With lingonberry off, the same zone's best remaining score is bilberry's, said in Finnish.
-    expect(await screen.findByText('Laajavuori 1 · Mustikka')).toBeOnTheScreen();
-    expect(screen.getByText('Sato 53 / 100')).toBeOnTheScreen();
+    // With cloudberry off, the card follows the best remaining score, said in Finnish.
+    expect(await screen.findByText('Laajavuori 30 · Mustikka')).toBeOnTheScreen();
+    expect(screen.getByText('Sato 100 / 100')).toBeOnTheScreen();
     expect(screen.getByText('Kohtalainen varmuus')).toBeOnTheScreen();
-    expect(screen.getByText('Kausi ohi')).toBeOnTheScreen();
+    expect(screen.getByText('Ei vielä kypsä')).toBeOnTheScreen();
   });
 
   it('names the zone list’s rows in Finnish, chips and all', async () => {
