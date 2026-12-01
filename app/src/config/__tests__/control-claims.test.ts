@@ -154,8 +154,8 @@ const LEDGER: readonly LedgerEntry[] = [
   },
   {
     file: 'src/features/discover/components/active-visit-screen.tsx',
-    offers: { button: 1, role: 1 },
-    why: 'End visit finalizes the tracked visit through the route’s store; it is drawn only while a visit is running. The elapsed reading is `role="text"`, so it claims nothing it cannot count, and the design’s Pause action is not drawn because the tracker cannot pause a visit it is judging from presence.',
+    offers: { button: 2, role: 1 },
+    why: 'End visit finalizes the tracked visit through the route’s store; it is drawn only while a visit is running. Open Privacy settings is drawn only in the empty state of a phone that has not agreed to visit tracking, and opens the screen where that choice is changed. The elapsed reading is `role="text"`, so it claims nothing it cannot count, and the design’s Pause action is not drawn because the tracker cannot pause a visit it is judging from presence.',
   },
   {
     file: 'src/features/discover/components/map-list-toggle.tsx',

@@ -28,6 +28,14 @@ export type ActiveVisitScreenProps = {
    * does not ship.
    */
   onEnd?: () => void;
+  /**
+   * True when the picker has not agreed to visit tracking, so no visit can start by itself. The
+   * empty state then says so, instead of a sentence that reads as though a visit were about to
+   * begin.
+   */
+  trackingOff?: boolean;
+  /** Opens the privacy settings, where the choice is changed; the action is not drawn without it. */
+  onOpenPrivacy?: () => void;
 };
 
 /**
@@ -47,6 +55,8 @@ export function ActiveVisitScreen({
   candidate = null,
   onBack,
   onEnd,
+  onOpenPrivacy,
+  trackingOff = false,
   visit = null,
 }: ActiveVisitScreenProps) {
   const { colors } = useAppTheme();
@@ -66,11 +76,21 @@ export function ActiveVisitScreen({
             testID="visit-empty"
             title={t('discover.visit.empty.callout')}
           >
-            {t('discover.visit.empty.body')}
+            {t(trackingOff ? 'discover.visit.empty.off' : 'discover.visit.empty.body')}
           </Callout>
-          <AppText tone="muted" variant="bodySmall">
-            {t('discover.visit.empty.hint')}
-          </AppText>
+          {trackingOff ? (
+            onOpenPrivacy ? (
+              <AppButton
+                label={t('discover.visit.empty.openPrivacy')}
+                onPress={onOpenPrivacy}
+                variant="secondary"
+              />
+            ) : null
+          ) : (
+            <AppText tone="muted" variant="bodySmall">
+              {t('discover.visit.empty.hint')}
+            </AppText>
+          )}
         </View>
       </Screen>
     );

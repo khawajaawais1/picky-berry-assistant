@@ -313,6 +313,9 @@ export const fi: Record<TranslationKey, string> = {
   'discover.visit.empty.title': 'Käyntiä ei ole käynnissä',
   'discover.visit.empty.callout': 'Käynnin seuranta',
   'discover.visit.empty.body': 'Käynti alkaa, kun viivyt marja-alueella sovelluksen ollessa auki.',
+  'discover.visit.empty.off':
+    'Käyntien seuranta on pois päältä tässä puhelimessa, joten käynnit eivät voi alkaa itsestään.',
+  'discover.visit.empty.openPrivacy': 'Avaa tietosuoja-asetukset',
   'discover.visit.empty.hint': 'Avaa kartta löytääksesi alueen.',
   'discover.visit.eyebrow': 'POIMINTA · KÄYNTI KÄYNNISSÄ',
   'discover.visit.title': 'Poiminta alueella {zone}',
