@@ -1,6 +1,6 @@
 import { Feather } from '@/components/atoms/app-icon';
 import { useDeferredValue, useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/atoms';
@@ -52,6 +52,9 @@ export type DiscoverScreenProps = {
   zoneSource: ZoneSource;
 };
 
+/** Windows shorter than this (dp) cannot hold the legend and a zone card over the map. */
+const SHORT_WINDOW_HEIGHT = 700;
+
 /**
  * Discover is the field map (ADR-070), not a document containing one. MapLibre fills the
  * destination above core navigation; search, berry score layers, status, legend and the selected
@@ -78,6 +81,9 @@ export function DiscoverScreen({
   zoneSource,
 }: DiscoverScreenProps) {
   const { colors } = useAppTheme();
+  // Below this height the legend and a zone card together cover the map (AI tester run on a
+  // 640 dp phone), so the card gets the room and the legend returns when it is closed.
+  const shortWindow = useWindowDimensions().height < SHORT_WINDOW_HEIGHT;
   const { locale, t } = useTranslation();
 
   const [query, setQuery] = useState('');
@@ -246,7 +252,7 @@ export function DiscoverScreen({
         <View pointerEvents="box-none" style={styles.bottomControls}>
           {/* The key is hidden only when the answer itself has no zones: an empty search keeps
               it, because the map the picker is looking at is still painted in those colours. */}
-          {zones.length > 0 ? (
+          {zones.length > 0 && !(cardZone && shortWindow) ? (
             <GlassSurface
               pointerEvents="none"
               style={[styles.legendPanel, { borderColor: colors.border, borderWidth: 1 }]}
