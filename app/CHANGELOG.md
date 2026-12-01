@@ -7,6 +7,8 @@ recorded in [docs/adr/](docs/adr/).
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-01
+
 ### Fixed
 
 - A request that never gets an answer no longer leaves its screen on "Loading…" for good. After 30
