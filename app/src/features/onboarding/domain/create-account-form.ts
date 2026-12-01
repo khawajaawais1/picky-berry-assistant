@@ -46,6 +46,21 @@ export function isPasswordValid(password: string): boolean {
   );
 }
 
+export type MissingField = 'name' | 'email' | 'password' | 'consent';
+
+/** What the form still lacks before it can be submitted, in the order it asks for it. */
+export function missingForSubmit(form: CreateAccountForm): MissingField[] {
+  const name = form.name.trim();
+  const missing: MissingField[] = [];
+
+  if (name.length === 0 || name.length > NAME_MAX_LENGTH) missing.push('name');
+  if (form.email.trim().length === 0) missing.push('email');
+  if (!isPasswordValid(form.password)) missing.push('password');
+  if (!form.consent) missing.push('consent');
+
+  return missing;
+}
+
 /** Whether the form may be submitted: every control answered, and the rules met. */
 export function isSubmittable(form: CreateAccountForm): boolean {
   const name = form.name.trim();

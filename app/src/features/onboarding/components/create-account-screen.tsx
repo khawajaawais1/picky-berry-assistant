@@ -6,11 +6,12 @@ import { AppButton, AppCheckbox, AppText } from '@/components/atoms';
 import { Callout, FieldAction, FormField, StatusMessage, TextAction } from '@/components/molecules';
 import { Screen } from '@/components/templates';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { useTranslation } from '@/services/i18n';
+import { interpolate, useTranslation } from '@/services/i18n';
 
 import {
   EMPTY_CREATE_ACCOUNT_FORM,
   isSubmittable,
+  missingForSubmit,
   type CreateAccountForm,
 } from '../domain/create-account-form';
 import { EXAMPLE_EMAIL, EXAMPLE_NAME } from '../domain/example-values';
@@ -39,6 +40,13 @@ export type OnboardingCreateAccountScreenProps = {
 export type CreateAccountOutcome = boolean | 'refused' | 'unavailable';
 
 type Failure = 'generic' | 'refused' | 'unavailable';
+
+const MISSING_KEY = {
+  name: 'onboarding.createAccount.missing.name',
+  email: 'onboarding.createAccount.missing.email',
+  password: 'onboarding.createAccount.missing.password',
+  consent: 'onboarding.createAccount.missing.consent',
+} as const;
 
 const FAILURE_KEY = {
   generic: 'onboarding.createAccount.failed',
@@ -195,6 +203,16 @@ export function OnboardingCreateAccountScreen({
           onPress={() => void submit()}
           testID="create-account-action"
         />
+
+        {canCreate && !submitting && missingForSubmit(form).length > 0 ? (
+          <AppText testID="create-account-missing" tone="muted" variant="metadata">
+            {interpolate(t('onboarding.createAccount.missing'), {
+              items: missingForSubmit(form)
+                .map((field) => t(MISSING_KEY[field]))
+                .join(', '),
+            })}
+          </AppText>
+        ) : null}
 
         {submissionFailed ? (
           <StatusMessage testID="create-account-failed" tone="danger" variant="bodySmall">
