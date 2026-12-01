@@ -7,6 +7,11 @@ recorded in [docs/adr/](docs/adr/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A request that never gets an answer no longer leaves its screen on "Loading…" for good. After 30
+  seconds it counts as a network failure, so Alerts shows its error line with "Try again" instead.
+
 ## [0.5.4] - 2026-12-01
 
 ### Fixed

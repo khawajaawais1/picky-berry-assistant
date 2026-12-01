@@ -119,7 +119,15 @@ export type ApiClientOptions = {
   baseUrl: string;
   fetchImpl?: ApiFetch;
   tokens?: TokenProvider;
+  /**
+   * How long one request may wait for an answer before it counts as a network failure. Without a
+   * limit a connection that stalls leaves its screen on "Loading…" for good, with no way to retry.
+   */
+  timeoutMs?: number;
 };
+
+/** Long enough for a cold-started service (about a minute on the free tier), short of forever. */
+export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 
 export const API_PREFIX = '/api/v1';
 
@@ -166,6 +174,7 @@ export function createApiClient({
   baseUrl,
   fetchImpl = platformFetch,
   tokens = NO_SESSION,
+  timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
 }: ApiClientOptions): ApiClient {
   const root = `${baseUrl.replace(/\/+$/, '')}${API_PREFIX}`;
 
@@ -185,10 +194,21 @@ export function createApiClient({
       init.body = JSON.stringify(request.body);
     }
 
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      return await fetchImpl(`${root}${request.path}${queryString(request.query)}`, init);
+      // The race, not an abort signal alone: the `fetch` given here may ignore a signal, and the
+      // caller must still hear a failure when the time is up.
+      const timedOut = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+      });
+      return await Promise.race([
+        fetchImpl(`${root}${request.path}${queryString(request.query)}`, init),
+        timedOut,
+      ]);
     } catch {
       return null;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
