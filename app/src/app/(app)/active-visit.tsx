@@ -2,6 +2,7 @@ import { router, useCanGoBack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef } from 'react';
 
 import { ActiveVisitScreen } from '@/features/discover';
+import { usePrivacyConsent } from '@/hooks/use-privacy-consent';
 import { endTrackedVisit, useVisitSession } from '@/features/visits';
 
 /**
@@ -21,6 +22,10 @@ export default function ActiveVisitRoute() {
   const canGoBack = useCanGoBack();
   const { active, candidate, lastFinalized } = useVisitSession();
   const openedReportFor = useRef<string | null>(null);
+  // A phone that has not agreed to visit tracking can never start a visit, so the empty state says
+  // so. While the record is being read nothing is claimed either way.
+  const privacy = usePrivacyConsent();
+  const trackingOff = !privacy.loading && privacy.consent?.visitTracking !== true;
 
   useFocusEffect(
     useCallback(() => {
@@ -43,6 +48,8 @@ export default function ActiveVisitRoute() {
               endTrackedVisit();
             }
       }
+      onOpenPrivacy={() => router.push('/privacy-settings')}
+      trackingOff={trackingOff}
       visit={active}
     />
   );

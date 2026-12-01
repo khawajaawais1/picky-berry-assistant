@@ -372,6 +372,9 @@ export const en = {
   'discover.visit.empty.title': 'No visit is running',
   'discover.visit.empty.callout': 'Visit tracking',
   'discover.visit.empty.body': 'A visit starts when you stay in a berry zone with the app open.',
+  'discover.visit.empty.off':
+    'Visit tracking is off on this phone, so visits cannot start on their own.',
+  'discover.visit.empty.openPrivacy': 'Open Privacy settings',
   'discover.visit.empty.hint': 'Open the map to find a zone.',
   'discover.visit.eyebrow': 'CORE PICKER · VISIT IN PROGRESS',
   'discover.visit.title': 'Picking in Zone {zone}',

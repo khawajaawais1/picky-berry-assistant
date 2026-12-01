@@ -48,6 +48,33 @@ describe('ActiveVisitScreen', () => {
     expect(screen.queryByRole('button', { name: 'End visit' })).not.toBeOnTheScreen();
   });
 
+  it('says why no visit can start when tracking is off, and offers the way to turn it on', async () => {
+    // AI tester run, 2026-11-30: after skipping the location step, “Start walking” landed here with
+    // no hint that the picker's own choice was the reason.
+    const onOpenPrivacy = jest.fn();
+    await render(<ActiveVisitScreen onOpenPrivacy={onOpenPrivacy} trackingOff />);
+
+    expect(
+      screen.getByText('Visit tracking is off on this phone, so visits cannot start on their own.'),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByText('A visit starts when you stay in a berry zone with the app open.'),
+    ).not.toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Open Privacy settings' }));
+
+    expect(onOpenPrivacy).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the plain empty state when tracking is on', async () => {
+    await render(<ActiveVisitScreen onOpenPrivacy={jest.fn()} />);
+
+    expect(
+      screen.getByText('A visit starts when you stay in a berry zone with the app open.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Open Privacy settings' })).not.toBeOnTheScreen();
+  });
+
   it('draws an arrival that has not met the dwell minimum without calling it a visit', async () => {
     useFixedClock();
 
