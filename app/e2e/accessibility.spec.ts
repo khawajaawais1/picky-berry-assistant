@@ -440,7 +440,26 @@ test.describe('the marketplace in the built web app', () => {
  * store — the same place the consent record is asserted above.
  */
 test.describe('the visit flow in the built web app', () => {
+  test('does not offer a walk it cannot time when visit tracking is off', async ({ page }) => {
+    await page.goto(`/route-to-zone?zone=${SOURCE_ZONE_ID}&species=lingonberry`);
+
+    await expect(page.getByTestId('route-tracking-off')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start walking' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Open Privacy settings' }).click();
+
+    await expect(page).toHaveURL(/\/privacy-settings$/);
+  });
+
   test('opens the walk’s visit screen with no visit invented', async ({ page }) => {
+    // Start walking is offered only to a picker who agreed to visit tracking, the way the app
+    // records that agreement: the onboarding checkbox.
+    await page.goto('/location-consent');
+    await page.getByRole('checkbox', { name: CONSENT }).click();
+    await expect(page.getByRole('checkbox', { name: CONSENT })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+
     await page.goto(`/route-to-zone?zone=${SOURCE_ZONE_ID}&species=lingonberry`);
     await page.getByRole('button', { name: 'Start walking' }).click();
 

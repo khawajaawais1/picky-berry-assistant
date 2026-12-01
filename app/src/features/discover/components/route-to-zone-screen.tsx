@@ -42,6 +42,14 @@ export type RouteToZoneScreenProps = {
   onBack?: () => void;
   onCancel?: () => void;
   onStart?: () => void;
+  /**
+   * True when the picker has not agreed to visit tracking. A walk is timed only by that tracking
+   * (there is no manual start), so “Start walking” would open a screen with no visit on it; the
+   * screen says so instead and, with `onOpenPrivacy`, offers the place the choice is changed.
+   */
+  trackingOff?: boolean;
+  /** Opens the privacy settings; the action is not drawn without it. */
+  onOpenPrivacy?: () => void;
   /** Opens a URL in the platform; defaults to React Native's `Linking`. */
   openUrl?: (url: string) => Promise<unknown>;
 };
@@ -61,6 +69,8 @@ export function RouteToZoneScreen({
   onBack,
   onCancel,
   onStart,
+  onOpenPrivacy,
+  trackingOff = false,
   openUrl = (url) => Linking.openURL(url),
 }: RouteToZoneScreenProps) {
   const { colors } = useAppTheme();
@@ -172,7 +182,20 @@ export function RouteToZoneScreen({
           testID="route-directions"
         />
 
-        {onStart ? (
+        {trackingOff ? (
+          <>
+            <AppText tone="muted" variant="bodySmall" testID="route-tracking-off">
+              {t('discover.route.trackingOff')}
+            </AppText>
+            {onOpenPrivacy ? (
+              <AppButton
+                label={t('discover.visit.empty.openPrivacy')}
+                onPress={onOpenPrivacy}
+                variant="secondary"
+              />
+            ) : null}
+          </>
+        ) : onStart ? (
           <AppButton
             icon={<Feather color={colors.onAccent} name="navigation" size={20} />}
             label={t('discover.route.start')}

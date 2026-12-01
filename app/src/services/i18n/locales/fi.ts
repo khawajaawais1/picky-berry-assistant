@@ -308,6 +308,8 @@ export const fi: Record<TranslationKey, string> = {
     'Metsäpolut ovat suoraa viivaa pidempiä. Katso kävelyreitti Reittiohjeista.',
   'discover.route.cancel': 'Peruuta reitti',
   'discover.route.start': 'Aloita kävely',
+  'discover.route.trackingOff':
+    'Käyntien seuranta on pois päältä, joten kävelyä ei voi ajastaa. Ota se käyttöön tietosuoja-asetuksissa aloittaaksesi kävelyn.',
 
   // Screen 09. “Käynti” is the domain's visit in the design's user-facing voice. The screen reads
   // the app's tracker, so no string carries the design's demo disclosure any more.

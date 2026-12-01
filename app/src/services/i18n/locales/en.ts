@@ -366,6 +366,8 @@ export const en = {
   'discover.route.cancel': 'Cancel route',
   // Screen 07's action again, now that it has somewhere to go (screen 09 exists).
   'discover.route.start': 'Start walking',
+  'discover.route.trackingOff':
+    'Visit tracking is off, so a walk cannot be timed. Turn it on in Privacy settings to start walking.',
 
   // Screen 09 · Core picker · Active visit. The timer is a value (`formatElapsed`), as are the
   // zone and arrival time the status message names. The screen reads the app's tracker, so no
