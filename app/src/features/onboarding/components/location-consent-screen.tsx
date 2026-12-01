@@ -126,6 +126,17 @@ export function OnboardingLocationConsentScreen({
           testID="location-consent-action"
         />
 
+        {!loading && !visitTracking ? (
+          <AppText
+            style={{ textAlign: 'center' }}
+            testID="location-consent-reason"
+            tone="muted"
+            variant="metadata"
+          >
+            {t('onboarding.location.reason')}
+          </AppText>
+        ) : null}
+
         <TextAction
           align="center"
           label={t('onboarding.location.skip')}

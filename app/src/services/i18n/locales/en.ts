@@ -175,6 +175,8 @@ export const en = {
   'onboarding.location.eyebrow': 'ONBOARDING · 03 / 03',
   'onboarding.location.heading': 'Let the forest find you.',
   'onboarding.location.reassurance': 'Your exact GPS tracks are never shown to other people.',
+  'onboarding.location.reason':
+    'Agree above to continue, or choose “Not now” to browse the map without tracking.',
   'onboarding.location.skip': 'Not now · browse without tracking',
   'onboarding.location.supporting':
     'Location helps show nearby zones and recognise when you arrive and leave.',

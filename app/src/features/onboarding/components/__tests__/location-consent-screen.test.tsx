@@ -153,6 +153,23 @@ describe('OnboardingLocationConsentScreen', () => {
     expect(onContinue).not.toHaveBeenCalled();
   });
 
+  it('says why the action is dimmed, points at the way past it, and stops once consent is given', async () => {
+    // AI tester run, 2026-11-30: the action was dimmed with nothing to say why, and the way to
+    // browse without tracking sat below it, easy to miss.
+    await render(<OnboardingLocationConsentScreen />);
+
+    const reason = await screen.findByTestId('location-consent-reason');
+    expect(reason).toHaveTextContent(
+      'Agree above to continue, or choose “Not now” to browse the map without tracking.',
+    );
+
+    await fireEvent.press(screen.getByText(CONSENT));
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('location-consent-reason')).not.toBeOnTheScreen(),
+    );
+  });
+
   it('records a consent given by pressing the sentence', async () => {
     await render(<OnboardingLocationConsentScreen />);
 
