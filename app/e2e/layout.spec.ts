@@ -266,6 +266,12 @@ const SCREENS: readonly Screen[] = [
       { what: 'the consent row', key: 'onboarding.location.consent', maxLines: 2 },
       { what: 'the reassurance line', key: 'onboarding.location.reassurance', maxLines: 2 },
       { what: 'the primary action label', key: 'onboarding.location.action' },
+      // Nothing is agreed on a fresh load, so the line that says why the action is dimmed is drawn.
+      {
+        what: 'the line that says why the action is dimmed',
+        key: 'onboarding.location.reason',
+        maxLines: 3,
+      },
       { what: 'the skip action', key: 'onboarding.location.skip' },
       // The frame's zone map is an illustration (its labels are baked into the exported
       // asset), so there is no copy on it for this harness to measure. The two benefit

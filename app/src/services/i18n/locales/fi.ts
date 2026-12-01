@@ -161,6 +161,8 @@ export const fi: Record<TranslationKey, string> = {
   'onboarding.location.eyebrow': 'KÄYTTÖÖNOTTO · 03 / 03',
   'onboarding.location.heading': 'Anna metsän löytää sinut.',
   'onboarding.location.reassurance': 'Tarkkoja GPS-reittejäsi ei koskaan näytetä muille.',
+  'onboarding.location.reason':
+    'Hyväksy yllä jatkaaksesi tai valitse ”Ei nyt” selataksesi karttaa ilman seurantaa.',
   'onboarding.location.skip': 'Ei nyt · selaa ilman seurantaa',
   'onboarding.location.supporting':
     'Sijainti auttaa näyttämään lähellä olevat alueet ja tunnistamaan saapumisesi ja lähtösi.',
