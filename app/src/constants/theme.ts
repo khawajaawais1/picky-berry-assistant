@@ -303,10 +303,10 @@ export const layout = {
    */
   symbolTile: 76,
   /**
-   * Smallest comfortable touch target (44 px). Screen 03's back control measures
-   * exactly this; a smaller glyph grows to it with hit slop.
+   * Smallest comfortable touch target (48 px, Android's guideline; the design's 44 px back
+   * control grows to it). A smaller glyph grows to it with hit slop.
    */
-  minTouchTarget: 44,
+  minTouchTarget: 48,
   /**
    * The core picker's map, measured on frame 06 (342x300, node 5:22966). Its width is the
    * content column, so only the height is a metric.

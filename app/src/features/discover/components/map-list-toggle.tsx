@@ -26,7 +26,7 @@ export type MapListToggleProps = {
 const LIST_GLYPH = 18;
 const DOWNLOAD_GLYPH = 20;
 const ROW_HEIGHT = 20;
-/** Grows both controls to the 44 px a finger needs without moving the frame's geometry. */
+/** Grows both controls to the 48 px a finger needs without moving the frame's geometry. */
 const HIT_SLOP = (layout.minTouchTarget - ROW_HEIGHT) / 2;
 
 const styles = StyleSheet.create({

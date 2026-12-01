@@ -225,7 +225,7 @@ them, say so and stop rather than shipping quietly. The detail lives in
   the project holds itself to the bar regardless.
 - Every interactive element exposes a role, an accessible name and its
   disabled/busy/checked state. An action that cannot act claims no role.
-- Touch targets are at least `layout.minTouchTarget` (44 px); a smaller glyph grows to
+- Touch targets are at least `layout.minTouchTarget` (48 px); a smaller glyph grows to
   it with hit slop.
 - Colour and type come from the tokens, and **the contrast of every pair the app paints
   is asserted** in `src/constants/__tests__/contrast.test.ts`. A new pair adds a case
