@@ -6,6 +6,7 @@ import { fakePushPort } from '@/services/push/testing';
 import { sessionPort } from '@/services/session';
 import { installFakeAuthServer } from '@/services/session/testing';
 
+import { REASONING_ALERTS } from '../../test-fixtures';
 import { AlertsScreen } from '../alerts-screen';
 
 /**
@@ -49,6 +50,18 @@ function live(overrides: Partial<Parameters<typeof AlertsScreen>[0]> = {}) {
 }
 
 describe('AlertsScreen, with the account service and push (ADR-067)', () => {
+  it('draws the preferences above the alerts, so up to twenty cards cannot bury or shift them', async () => {
+    // AI tester run, 2026-11-30: the preferences sat under the whole alert list, and the list
+    // arriving after the screen opened pushed them down while the picker was reaching for them.
+    await signedIn();
+    await render(live({ alertsSource: { list: async () => REASONING_ALERTS } }));
+    await screen.findByText('Bilberry in Laajavuori 22');
+
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf('"alert-preferences"')).toBeGreaterThan(-1);
+    expect(tree.indexOf('"alert-preferences"')).toBeLessThan(tree.indexOf('"alert-card-'));
+  });
+
   it('draws the account’s own radius and species, and says what is not offered', async () => {
     await signedIn();
     await render(live());
