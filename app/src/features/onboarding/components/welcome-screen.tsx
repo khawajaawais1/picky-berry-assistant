@@ -1,5 +1,5 @@
 import { Feather, MaterialCommunityIcons } from '@/components/atoms/app-icon';
-import { Image, View } from 'react-native';
+import { Image, View, useWindowDimensions } from 'react-native';
 
 import heroImage from '@/assets/images/welcome-berries.jpg';
 import { AppButton, AppText } from '@/components/atoms';
@@ -30,6 +30,7 @@ export type OnboardingWelcomeScreenProps = {
 export function OnboardingWelcomeScreen({ onGetStarted, onSignIn }: OnboardingWelcomeScreenProps) {
   const { colors } = useAppTheme();
   const { t } = useTranslation();
+  const { height: windowHeight } = useWindowDimensions();
 
   return (
     <Screen
@@ -45,7 +46,13 @@ export function OnboardingWelcomeScreen({ onGetStarted, onSignIn }: OnboardingWe
           // token, and it lives on a wrapper that owns the box: an `Image` sized by its
           // own asset lays out at the file's intrinsic 684 px and stretches the column.
         }
-        <View className="w-full overflow-hidden rounded-lg" style={{ aspectRatio: 342 / 294 }}>
+        <View
+          className="w-full overflow-hidden rounded-lg"
+          // On a short phone the full frame pushes the action below the fold, so the photograph
+          // is cropped (`cover`) to under a third of the window instead of keeping 342 x 294.
+          style={{ aspectRatio: 342 / 294, maxHeight: windowHeight * 0.3 }}
+          testID="welcome-hero-frame"
+        >
           <Image
             accessible={false}
             resizeMode="cover"
