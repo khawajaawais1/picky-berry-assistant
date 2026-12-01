@@ -11,6 +11,9 @@ recorded in [docs/adr/](docs/adr/).
 
 - A request that never gets an answer no longer leaves its screen on "Loading…" for good. After 30
   seconds it counts as a network failure, so Alerts shows its error line with "Try again" instead.
+- Start walking is no longer offered when visit tracking is off. A walk can only be timed by visit
+  tracking, so the route screen now says so and offers "Open Privacy settings" in its place, instead
+  of opening a screen with no visit on it.
 
 ## [0.5.4] - 2026-12-01
 

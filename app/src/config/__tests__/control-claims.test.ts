@@ -174,8 +174,8 @@ const LEDGER: readonly LedgerEntry[] = [
   },
   {
     file: 'src/features/discover/components/route-to-zone-screen.tsx',
-    offers: { button: 2, textAction: 2 },
-    why: '“Directions in Maps” opens the platform maps app for walking directions to the zone’s middle, Start walking opens the active visit, and Cancel returns (drawn in both the loading and the ready state).',
+    offers: { button: 3, textAction: 2 },
+    why: '“Directions in Maps” opens the platform maps app for walking directions to the zone’s middle, Start walking opens the active visit, and Cancel returns (drawn in both the loading and the ready state). When visit tracking is off, Start walking is not drawn (nothing can time the walk) and “Open Privacy settings”, which changes that choice, stands in its place.',
   },
   {
     file: 'src/features/discover/components/saved-spots-screen.tsx',

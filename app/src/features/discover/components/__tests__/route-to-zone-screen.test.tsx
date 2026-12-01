@@ -71,6 +71,22 @@ describe('RouteToZoneScreen', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
+  it('does not offer Start walking when visit tracking is off, and says why', async () => {
+    const onStart = jest.fn();
+    const onOpenPrivacy = jest.fn();
+
+    await renderRoute({ onOpenPrivacy, onStart, trackingOff: true });
+
+    expect(await screen.findByText('To Laajavuori 1')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Start walking' })).not.toBeOnTheScreen();
+    expect(screen.getByTestId('route-tracking-off')).toHaveTextContent(
+      'Visit tracking is off, so a walk cannot be timed. Turn it on in Privacy settings to start walking.',
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Open Privacy settings' }));
+    expect(onOpenPrivacy).toHaveBeenCalledTimes(1);
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
   it('says so when no zone was named, and still lets the picker leave', async () => {
     const onCancel = jest.fn();
 
