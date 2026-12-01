@@ -1,10 +1,10 @@
 import { Feather } from '@/components/atoms/app-icon';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { AppButton, AppCheckbox, AppText } from '@/components/atoms';
 import { Callout, FieldAction, FormField, StatusMessage, TextAction } from '@/components/molecules';
-import { Screen } from '@/components/templates';
+import { Screen, type ScreenScrollHandle } from '@/components/templates';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { interpolate, useTranslation } from '@/services/i18n';
 
@@ -96,6 +96,18 @@ export function OnboardingCreateAccountScreen({
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submissionFailed, setSubmissionFailed] = useState<Failure | null>(null);
+  const scrollRef = useRef<ScreenScrollHandle>(null);
+
+  // The failure line sits below the action, which on a small phone is below the fold: without
+  // this a refused press looks like a dead button (AI tester run, 2026-12-01). The scroll waits a
+  // moment for the line to lay out.
+  useEffect(() => {
+    if (submissionFailed === null) return undefined;
+
+    const timer = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+
+    return () => clearTimeout(timer);
+  }, [submissionFailed]);
 
   const consent = t('onboarding.createAccount.consent');
   const canCreate = onSubmit !== undefined;
@@ -124,6 +136,7 @@ export function OnboardingCreateAccountScreen({
     <Screen
       eyebrow={t('onboarding.createAccount.eyebrow')}
       onBack={onBack}
+      scrollRef={scrollRef}
       title={t('onboarding.createAccount.title')}
     >
       <View className="w-full gap-section">
