@@ -59,7 +59,7 @@ async function signIn(page: Page): Promise<void> {
  * also drop the in-memory session this run acquired, which is the point of the walk.
  */
 async function openZoneReports(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Open zone Laajavuori 1 details' }).first().click();
+  await page.getByRole('button', { name: 'Open zone Laajavuori 7 details' }).first().click();
   await expect(page).toHaveURL(/\/zone-details\?/);
   await page.getByRole('button', { name: 'See the zone’s reports' }).click();
   await expect(page).toHaveURL(/\/zone-reports\?/);
