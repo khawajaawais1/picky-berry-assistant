@@ -2,6 +2,7 @@ import {
   EMPTY_CREATE_ACCOUNT_FORM,
   isPasswordValid,
   isSubmittable,
+  missingForSubmit,
   type CreateAccountForm,
   CONSENT_NOTICE_VERSION,
   registrationConsents,
@@ -101,5 +102,28 @@ describe('registrationConsents', () => {
 
   it('claims no background location, which the app never reads (ADR-056)', () => {
     expect(registrationConsents()).not.toHaveProperty('background_location');
+  });
+});
+
+describe('missingForSubmit', () => {
+  it('names everything an empty form still needs, in the order the form asks for it', () => {
+    expect(missingForSubmit(EMPTY_CREATE_ACCOUNT_FORM)).toEqual([
+      'name',
+      'email',
+      'password',
+      'consent',
+    ]);
+  });
+
+  it('names only what is left, and nothing for a complete form', () => {
+    expect(missingForSubmit({ ...complete, password: 'short1' })).toEqual(['password']);
+    expect(missingForSubmit({ ...complete, consent: false })).toEqual(['consent']);
+    expect(missingForSubmit(complete)).toEqual([]);
+  });
+
+  it('agrees with isSubmittable', () => {
+    for (const form of [complete, { ...complete, name: '  ' }, { ...complete, email: '' }]) {
+      expect(missingForSubmit(form).length === 0).toBe(isSubmittable(form));
+    }
   });
 });

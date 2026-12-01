@@ -119,6 +119,11 @@ export const fi: Record<TranslationKey, string> = {
   'onboarding.createAccount.field.email': 'Sähköpostiosoite',
   'onboarding.createAccount.field.name': 'Nimesi',
   'onboarding.createAccount.field.password': 'Salasana',
+  'onboarding.createAccount.missing': 'Vielä puuttuu: {items}',
+  'onboarding.createAccount.missing.name': 'nimesi',
+  'onboarding.createAccount.missing.email': 'sähköpostisi',
+  'onboarding.createAccount.missing.password': 'kelvollinen salasana',
+  'onboarding.createAccount.missing.consent': 'suostumuksesi',
   'onboarding.createAccount.failed': 'Tilin luonti ei onnistunut. Yritä uudelleen.',
   'onboarding.createAccount.refused':
     'Tällä sähköpostilla ei voi luoda uutta tiliä. Jos sillä on jo tili, kirjaudu sisään.',

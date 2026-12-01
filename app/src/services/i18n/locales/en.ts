@@ -132,6 +132,11 @@ export const en = {
   'onboarding.createAccount.field.email': 'Email address',
   'onboarding.createAccount.field.name': 'Your name',
   'onboarding.createAccount.field.password': 'Password',
+  'onboarding.createAccount.missing': 'Still needed: {items}',
+  'onboarding.createAccount.missing.name': 'your name',
+  'onboarding.createAccount.missing.email': 'your email',
+  'onboarding.createAccount.missing.password': 'a valid password',
+  'onboarding.createAccount.missing.consent': 'your agreement',
   'onboarding.createAccount.failed': 'Your account wasn’t created. Try again.',
   'onboarding.createAccount.refused':
     'This email can’t be used for a new account. If it already has one, sign in instead.',

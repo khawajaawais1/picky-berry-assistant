@@ -175,6 +175,19 @@ describe('OnboardingCreateAccountScreen', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('says what the dimmed action is still waiting for, and stops saying it when done', async () => {
+    // AI tester run, 2026-11-30: the action was dimmed with nothing to say why.
+    await render(<OnboardingCreateAccountScreen onSubmit={async () => true} />);
+
+    expect(screen.getByTestId('create-account-missing')).toHaveTextContent(
+      'Still needed: your name, your email, a valid password, your agreement',
+    );
+
+    await fillForm();
+
+    expect(screen.queryByTestId('create-account-missing')).not.toBeOnTheScreen();
+  });
+
   it('requires consent before the form can be submitted', async () => {
     const onSubmit = jest.fn(async () => true);
     await render(<OnboardingCreateAccountScreen onSubmit={onSubmit} />);
