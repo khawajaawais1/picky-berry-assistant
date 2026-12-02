@@ -501,6 +501,7 @@ export const en = {
   'discover.alert.preferences.species': 'Species',
   'discover.alert.preferences.speciesValue': '{species} + {count}',
   'discover.alert.preferences.quietUnset': 'Not offered yet',
+  'discover.alert.preferences.quietOff': 'Off',
   'discover.alert.preferences.speciesNone': 'None chosen',
   'discover.alert.preferences.live': 'Saved to your account. Phone alerts are not sent yet.',
   'discover.alert.preferences.readFailed': 'Your alert settings could not be read.',

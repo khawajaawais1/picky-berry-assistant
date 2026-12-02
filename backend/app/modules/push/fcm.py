@@ -53,14 +53,15 @@ def init_fcm_app(credential_json: str | None = None, credential_path: str | None
 
 
 def _fetch_devices_for_species(db_url: str, species: str) -> list[dict]:
-    """Return {user_id, fcm_token} for every active device whose owner wants this species.
+    """Return {user_id, fcm_token, quiet_hours_start, quiet_hours_end} for active devices.
 
     An empty species_interest array means the user has not filtered — treat as "all species".
     """
     from sqlalchemy import create_engine, text
 
     sql = text("""
-        SELECT d.user_id::text AS user_id, d.fcm_token
+        SELECT d.user_id::text AS user_id, d.fcm_token,
+               u.quiet_hours_start, u.quiet_hours_end
         FROM devices d
         JOIN users u ON u.id = d.user_id
         WHERE u.deleted_at IS NULL
@@ -79,7 +80,7 @@ def push_alerts(db_url: str, alerts: list[Alert], fcm_app=None) -> dict[str, int
     """Deliver reasoning alerts via FCM with Layer-6 throttle guards.
 
     Returns {"sent": N, "failed": N, "skipped": N}.
-    "skipped" covers alerts below the score/confidence threshold, quiet-hours
+    "skipped" covers alerts below the score/confidence threshold, per-user quiet-hours
     suppression, rate-limited users, and zone-cooldown blocks.
     """
     if not alerts:
@@ -92,17 +93,15 @@ def push_alerts(db_url: str, alerts: list[Alert], fcm_app=None) -> dict[str, int
         log.info("push skipped: no alerts meet score/confidence threshold")
         return {"sent": 0, "failed": 0, "skipped": skipped}
 
-    # --- Layer 6: quiet hours -------------------------------------------------
+    # --- Layer 6: per-user throttle guards ------------------------------------
     from app.modules.push.throttle import (
+        QUIET_END_HOUR,
+        QUIET_START_HOUR,
         is_quiet_hours,
         log_push,
         user_alert_count_today,
         zone_cooldown_active,
     )
-
-    if is_quiet_hours():
-        log.info("push deferred: quiet hours (21:00–07:00 Helsinki)")
-        return {"sent": 0, "failed": 0, "skipped": skipped + len(eligible)}
 
     # Cache device lists per species to avoid repeated DB round-trips.
     devices_cache: dict[str, list[dict]] = {}
@@ -120,10 +119,15 @@ def push_alerts(db_url: str, alerts: list[Alert], fcm_app=None) -> dict[str, int
             skipped += 1
             continue
 
-        # --- Layer 6: per-user rate limit + zone cooldown ---------------------
+        # --- Layer 6: per-user quiet hours + rate limit + zone cooldown -------
         eligible_devices = []
         for d in devices:
             uid = d["user_id"]
+            quiet_start = d.get("quiet_hours_start", QUIET_START_HOUR)
+            quiet_end = d.get("quiet_hours_end", QUIET_END_HOUR)
+            if is_quiet_hours(start_hour=quiet_start, end_hour=quiet_end):
+                skipped += 1
+                continue
             if user_alert_count_today(db_url, uid) >= MAX_ALERTS_PER_DAY:
                 skipped += 1
                 continue

@@ -12,6 +12,7 @@ export function accountProfile(overrides: Partial<AccountProfile> = {}): Account
     nickname: 'Aino Korhonen',
     lang: 'en',
     alertRadiusKm: 3,
+    quietHours: { startHour: 21, endHour: 7 },
     speciesInterest: ['bilberry', 'lingonberry'],
     privacyLevel: 'private',
     ...overrides,
@@ -33,6 +34,7 @@ export function fakeAccountApi(start: AccountProfile = accountProfile()) {
         ...held,
         ...(patch.nickname === undefined ? {} : { nickname: patch.nickname.trim() }),
         ...(patch.alertRadiusKm === undefined ? {} : { alertRadiusKm: patch.alertRadiusKm }),
+        ...(patch.quietHours === undefined ? {} : { quietHours: patch.quietHours }),
         ...(patch.speciesInterest === undefined
           ? {}
           : { speciesInterest: [...patch.speciesInterest] }),

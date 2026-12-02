@@ -144,13 +144,13 @@ const LEDGER: readonly LedgerEntry[] = [
   },
   {
     file: 'src/features/discover/components/alert-preferences-screen.tsx',
-    offers: { chips: 1 },
-    why: 'The radius chips save `alert_radius_km` with `PATCH /me` and the species chips are the shared `SpeciesChips`; both are drawn only once the account’s profile has been read, and a save the service did not keep is said (ADR-067).',
+    offers: { chips: 2 },
+    why: 'The radius chips save `alert_radius_km`, the quiet-hours chips save `quiet_hours_start`/`quiet_hours_end`, and the species chips are the shared `SpeciesChips`; all are drawn only once the account’s profile has been read, and a save the service did not keep is said (ADR-067).',
   },
   {
     file: 'src/features/discover/components/live-alert-preferences.tsx',
     offers: { pressable: 1, role: 1, switch: 1, textAction: 1 },
-    why: 'Frame 12’s push switch is the platform’s permission: on asks for it and registers this phone, off opens the phone’s settings, and its hint says so; the phone-settings action is drawn only when the permission was refused. The radius and species rows open the Alert preferences screen only when the route supplies it; quiet hours is a reading, because the contract has no field for it (ADR-067).',
+    why: 'Frame 12’s push switch is the platform’s permission: on asks for it and registers this phone, off opens the phone’s settings, and its hint says so; the phone-settings action is drawn only when the permission was refused. The radius, quiet-hours (when supported by the API) and species rows open the Alert preferences screen only when the route supplies it (ADR-067).',
   },
   {
     file: 'src/features/discover/components/active-visit-screen.tsx',

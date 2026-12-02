@@ -439,6 +439,7 @@ export const fi: Record<TranslationKey, string> = {
   'discover.alert.preferences.species': 'Lajit',
   'discover.alert.preferences.speciesValue': '{species} + {count}',
   'discover.alert.preferences.quietUnset': 'Ei vielä tarjolla',
+  'discover.alert.preferences.quietOff': 'Ei käytössä',
   'discover.alert.preferences.speciesNone': 'Ei valittu',
   'discover.alert.preferences.live': 'Tallentuu tiliisi. Palvelu ei vielä lähetä ilmoituksia.',
   'discover.alert.preferences.readFailed': 'Ilmoitusasetuksiasi ei voitu lukea.',

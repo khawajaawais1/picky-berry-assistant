@@ -62,18 +62,28 @@ describe('AlertsScreen, with the account service and push (ADR-067)', () => {
     expect(tree.indexOf('"alert-preferences"')).toBeLessThan(tree.indexOf('"alert-card-'));
   });
 
-  it('draws the account’s own radius and species, and says what is not offered', async () => {
+  it('draws the account’s own radius, quiet hours and species', async () => {
     await signedIn();
     await render(live());
 
     expect(await screen.findByText('25 km')).toBeOnTheScreen();
+    expect(screen.getByText('21:00–07:00')).toBeOnTheScreen();
     // Two species the app can name; a code it cannot name is left out of the count.
     expect(screen.getByText('Cloudberry + 1')).toBeOnTheScreen();
-    expect(screen.getByText('Not offered yet')).toBeOnTheScreen();
     expect(
       screen.getByText('Saved to your account. Phone alerts are not sent yet.'),
     ).toBeOnTheScreen();
-    expect(screen.queryByText('21:00–07:00')).not.toBeOnTheScreen();
+  });
+
+  it('shows quiet hours as Off when disabled and Not offered yet when omitted by an older API', async () => {
+    await signedIn();
+    const { rerender } = await render(
+      live({ accountApi: fakeAccountApi(accountProfile({ quietHours: null })) }),
+    );
+    expect(await screen.findByText('Off')).toBeOnTheScreen();
+
+    await rerender(live({ accountApi: fakeAccountApi(accountProfile({ quietHours: undefined })) }));
+    expect(await screen.findByText('Not offered yet')).toBeOnTheScreen();
   });
 
   it('names one species alone, and none as none', async () => {
@@ -87,15 +97,16 @@ describe('AlertsScreen, with the account service and push (ADR-067)', () => {
     expect(await screen.findByText('None chosen')).toBeOnTheScreen();
   });
 
-  it('opens the preferences from the radius and species rows', async () => {
+  it('opens the preferences from the radius, quiet hours and species rows', async () => {
     await signedIn();
     const onOpenPreferences = jest.fn();
     await render(live({ onOpenPreferences }));
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Search radius, 25 km' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Quiet hours, 21:00–07:00' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Species, Cloudberry + 1' }));
 
-    expect(onOpenPreferences).toHaveBeenCalledTimes(2);
+    expect(onOpenPreferences).toHaveBeenCalledTimes(3);
   });
 
   it('turns alerts on by asking the platform, then registers this phone', async () => {
