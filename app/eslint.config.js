@@ -16,6 +16,7 @@ module.exports = defineConfig([
       'node_modules/**',
       'test-results/**',
       'playwright-report/**',
+      'public/maplibre-gl-worker.mjs',
     ],
   },
 ]);

@@ -373,6 +373,77 @@ test.describe('3. Visits, analytics & offline sync workflows', () => {
     await page.getByRole('button', { name: 'Send now' }).click();
     await expect(page.getByText('Nothing is waiting to sync.')).toBeVisible();
   });
+
+  test('GPS visit enters a zone, user ends visit, submits a zone report with species, rating and litres', async ({
+    context,
+    page,
+  }) => {
+    await context.grantPermissions(['geolocation']);
+    // Emit two high-accuracy GPS fixes inside Laajavuori 1 (6 min apart) so the visit tracker
+    // promotes the arrival into an active visit immediately without waiting 5 real minutes.
+    await page.addInitScript(() => {
+      const makePos = (timestamp: number) => ({
+        coords: {
+          accuracy: 10,
+          altitude: null,
+          altitudeAccuracy: null,
+          heading: null,
+          latitude: 62.2575,
+          longitude: 25.698,
+          speed: null,
+        },
+        timestamp,
+      });
+
+      const geo = {
+        getCurrentPosition: (success: (pos: unknown) => void) => {
+          success(makePos(Date.now()));
+        },
+        watchPosition: (success: (pos: unknown) => void) => {
+          const start = Date.now() - 6 * 60 * 1000;
+          window.setTimeout(() => success(makePos(start)), 50);
+          window.setTimeout(() => success(makePos(Date.now())), 250);
+          return 1;
+        },
+        clearWatch: () => undefined,
+      };
+
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: geo,
+      });
+    });
+
+    await fakeAccountService(page);
+    await signUpAndConsent(page, { acceptTracking: true });
+
+    // Open zone details -> Navigate -> Start walking to view the live active visit.
+    await page
+      .getByRole('button', { name: /Open zone .* details/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/zone-details\?/);
+    await page.getByRole('button', { name: /^Navigate/ }).click();
+    await expect(page).toHaveURL(/\/route-to-zone/);
+    await page.getByRole('button', { name: 'Start walking' }).click();
+    await expect(page).toHaveURL(/\/active-visit/);
+
+    // Active visit is live in Laajavuori 1; ending it opens Post-visit feedback.
+    await expect(page.getByText('ACTIVE VISIT')).toBeVisible();
+    await page.getByRole('button', { name: 'End visit' }).click();
+    await expect(page).toHaveURL(/\/post-visit-feedback/);
+    await expect(page.getByText('Visit complete')).toBeVisible();
+
+    // Fill out the zone report: choose Bilberry, rate Lots (5/5), enter 1.5 L, and save.
+    await page.getByRole('radio', { name: 'Bilberry' }).click();
+    await page.getByRole('radio', { name: /Lots/ }).click();
+    await page.getByPlaceholder('1.3 l').fill('1.5');
+    await page.getByRole('button', { name: 'Save report offline' }).click();
+
+    // Saving lands on Visits with the new Laajavuori 1 · Bilberry report visible.
+    await expect(page).toHaveURL(/\/visits$/);
+    await expect(page.getByText('Laajavuori 1 · Bilberry').first()).toBeVisible();
+  });
 });
 
 test.describe('4. Alerts & alert preferences workflows', () => {
@@ -412,9 +483,17 @@ test.describe('4. Alerts & alert preferences workflows', () => {
       await bilberryPref.click();
       await expect(bilberryPref).toBeChecked();
 
+      // Update per-user quiet hours preset (PR #170).
+      await page.getByRole('radio', { name: '22:00–08:00' }).click();
+      await expect(page.getByRole('radio', { name: '22:00–08:00' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+
       await page.getByRole('button', { name: 'Back' }).click();
       await expect(page).toHaveURL(/\/alerts$/);
       await expect(page.getByRole('button', { name: 'Search radius, 25 km' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Quiet hours, 22:00–08:00' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Species, Bilberry' })).toBeVisible();
     }
 

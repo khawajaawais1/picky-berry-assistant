@@ -109,6 +109,7 @@ export async function fakeAccountService(page: Page): Promise<void> {
   const nicknames = new Map<string, string | null>();
   const privacyLevels = new Map<string, string>();
   const alertRadii = new Map<string, number>();
+  const quietHours = new Map<string, { start: number | null; end: number | null }>();
   const speciesInterests = new Map<string, string[]>();
   const languages = new Map<string, string>();
   const emailByToken = new Map<string, string>();
@@ -145,6 +146,7 @@ export async function fakeAccountService(page: Page): Promise<void> {
   }
 
   function profile(email: string) {
+    const qh = quietHours.get(email) ?? { start: 21, end: 7 };
     return {
       id: '00000000-0000-4000-8000-000000000001',
       email,
@@ -155,6 +157,8 @@ export async function fakeAccountService(page: Page): Promise<void> {
       privacy_level: privacyLevels.get(email) ?? 'private',
       background_location: false,
       alert_radius_km: alertRadii.get(email) ?? 10,
+      quiet_hours_start: qh.start,
+      quiet_hours_end: qh.end,
       species_interest: speciesInterests.get(email) ?? [],
       lang: languages.get(email) ?? 'en',
       created_at: '2026-11-21T12:00:00.000Z',
@@ -333,6 +337,12 @@ export async function fakeAccountService(page: Page): Promise<void> {
         if (request.method() === 'PATCH') {
           if (typeof body.nickname === 'string') nicknames.set(owner, body.nickname);
           if (typeof body.alert_radius_km === 'number') alertRadii.set(owner, body.alert_radius_km);
+          if ('quiet_hours_start' in body && 'quiet_hours_end' in body) {
+            quietHours.set(owner, {
+              start: typeof body.quiet_hours_start === 'number' ? body.quiet_hours_start : null,
+              end: typeof body.quiet_hours_end === 'number' ? body.quiet_hours_end : null,
+            });
+          }
           if (Array.isArray(body.species_interest)) {
             speciesInterests.set(
               owner,
@@ -427,6 +437,20 @@ export async function fakeAccountService(page: Page): Promise<void> {
         await answer(route, 200, PILOT_ZONES_DETAIL);
         return;
       case '/api/v1/visits':
+        if (request.method() === 'POST') {
+          await answer(route, 201, {
+            id: '00000000-0000-4000-8000-000000000299',
+            client_id: String(body.client_id ?? '00000000-0000-4000-8000-000000000298'),
+            zone_id: String(body.zone_id ?? 'cc0e7929-de9f-516a-9049-7a25a1a6d092'),
+            zone_name: 'Laajavuori 1',
+            entered_at: String(body.entered_at ?? '2026-08-28T09:00:00.000Z'),
+            exited_at: String(body.exited_at ?? '2026-08-28T09:06:00.000Z'),
+            duration_seconds:
+              typeof body.duration_seconds === 'number' ? body.duration_seconds : 360,
+            status: 'accepted',
+          });
+          return;
+        }
         await answer(route, 200, {
           visits: [
             {
@@ -444,6 +468,27 @@ export async function fakeAccountService(page: Page): Promise<void> {
         });
         return;
       default:
+        if (path.startsWith('/api/v1/visits/') && path.endsWith('/feedback')) {
+          const ratings = Array.isArray(body.ratings)
+            ? (body.ratings as Record<string, unknown>[])
+            : [];
+          const first = ratings[0] ?? {};
+          const created = {
+            id: `00000000-0000-4000-8000-0000000001${String(submittedReports.length + 1).padStart(2, '0')}`,
+            client_id: String(body.submission_id ?? ''),
+            zone_id: 'cc0e7929-de9f-516a-9049-7a25a1a6d092',
+            zone_name: 'Laajavuori 1',
+            species: String(first.species ?? 'bilberry'),
+            rating: typeof first.rating === 'number' ? first.rating : 5,
+            amount_l: typeof first.amount_l === 'number' ? first.amount_l : null,
+            minutes: 6,
+            trust: 'trusted',
+            recorded_at: String(body.recorded_at ?? new Date().toISOString()),
+          };
+          submittedReports.push(created);
+          await answer(route, 201, created);
+          return;
+        }
         if (path.startsWith('/api/v1/analytics/zones/')) {
           // `/zone-reports` asks for the zone's trends; the id is the path's own last segment.
           await answer(
