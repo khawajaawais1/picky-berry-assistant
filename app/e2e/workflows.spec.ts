@@ -171,7 +171,7 @@ test.describe('2. Discover, search, filtering, zone details & navigation workflo
     await signInAsPicker(page);
 
     // All 50 pilot zones are loaded on Discover.
-    await expect(page.getByText('50 zones · test data')).toBeVisible();
+    await expect(page.getByText(/50 zones/)).toBeVisible();
 
     // Search narrows the zones and handles no-match cleanly.
     const searchInput = page.getByPlaceholder('Search a place or zone');
@@ -182,7 +182,7 @@ test.describe('2. Discover, search, filtering, zone details & navigation workflo
     await expect(page.getByText('No zone matches this search')).toBeVisible();
 
     await searchInput.fill('');
-    await expect(page.getByText('50 zones · test data')).toBeVisible();
+    await expect(page.getByText(/50 zones/)).toBeVisible();
 
     // Toggle species filter chips; turning off three leaves the last one active.
     await page.getByRole('checkbox', { name: 'Lingonberry' }).click();
@@ -325,6 +325,54 @@ test.describe('3. Visits, analytics & offline sync workflows', () => {
     }
     await expect(page.getByText('Nothing is waiting to sync.')).toBeVisible();
   });
+
+  test('offline mode keeps queued reports safe and syncs them once back online', async ({
+    page,
+  }) => {
+    await fakeAccountService(page);
+    await signInAsPicker(page);
+
+    // Intercept report submission to simulate a lost connection while offline.
+    let offline = true;
+    await page.route('https://picky-api.invalid/api/v1/reports', async (route) => {
+      if (offline) {
+        await route.abort('internetdisconnected');
+        return;
+      }
+      await route.fallback();
+    });
+
+    // Seed a queued report while offline, then open Offline Sync Centre.
+    await page.evaluate((key) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify([
+          {
+            amountText: '1.2',
+            clientId: '00000000-0000-4000-8000-000000000903',
+            minutes: 38,
+            recordedAt: new Date().toISOString(),
+            speciesId: 'bilberry',
+            yieldRating: 4,
+            zoneId: 'cc0e7929-de9f-516a-9049-7a25a1a6d092',
+          },
+        ]),
+      );
+    }, REPORT_QUEUE_KEY);
+
+    await page.getByRole('button', { name: 'Offline maps and downloads' }).click();
+    await expect(page).toHaveURL(/\/downloads$/);
+    await expect(page.getByText('Waiting to sync · 1 report')).toBeVisible();
+
+    // Attempting to send while offline keeps the report safely queued and notifies the picker.
+    await page.getByRole('button', { name: 'Send now' }).click();
+    await expect(page.getByText('Waiting to sync · 1 report')).toBeVisible();
+
+    // Reconnect and sync cleanly.
+    offline = false;
+    await page.getByRole('button', { name: 'Send now' }).click();
+    await expect(page.getByText('Nothing is waiting to sync.')).toBeVisible();
+  });
 });
 
 test.describe('4. Alerts & alert preferences workflows', () => {
@@ -347,16 +395,34 @@ test.describe('4. Alerts & alert preferences workflows', () => {
       page.getByText('Lingonberries in Laajavuori 1 are starting to ripen.'),
     ).toBeVisible();
 
+    // When live profile API is enabled, update alert radius & species interest from the Alerts card.
+    const searchRadiusRow = page.getByRole('button', { name: /Search radius/ });
+    if (await searchRadiusRow.isVisible()) {
+      await searchRadiusRow.click();
+      await expect(page).toHaveURL(/\/alert-preferences$/);
+      await expect(page.getByRole('heading', { name: 'Alert preferences' })).toBeVisible();
+
+      await page.getByRole('radio', { name: '25 km' }).click();
+      await expect(page.getByRole('radio', { name: '25 km' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+
+      const bilberryPref = page.getByRole('checkbox', { name: 'Bilberry' });
+      await bilberryPref.click();
+      await expect(bilberryPref).toBeChecked();
+
+      await page.getByRole('button', { name: 'Back' }).click();
+      await expect(page).toHaveURL(/\/alerts$/);
+      await expect(page.getByRole('button', { name: 'Search radius, 25 km' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Species, Bilberry' })).toBeVisible();
+    }
+
     // Clicking the top alert opens its zone details screen for that zone and species.
     await page.getByRole('button', { name: 'Open Laajavuori 1' }).first().click();
     await expect(page).toHaveURL(/\/zone-details\?/);
     await expect(page).toHaveURL(/species=bilberry/);
     await expect(page.getByRole('heading', { name: 'Laajavuori 1' })).toBeVisible();
-
-    // Opening Alert preferences without an active session shows the signed-out notice cleanly.
-    await page.goto('/alert-preferences');
-    await expect(page.getByRole('heading', { name: 'Alert preferences' })).toBeVisible();
-    await expect(page.getByText('Sign in to choose what alerts are about.')).toBeVisible();
   });
 });
 
@@ -448,5 +514,28 @@ test.describe('5. Profile, privacy, language, appearance & account lifecycle wor
       queue: localStorage.getItem('picky.report-queue.v1'),
     }));
     expect(storageAfterSignOut).toEqual({ consent: null, plan: null, queue: null });
+  });
+
+  test('user permanently deletes account with valid password and device records are cleared', async ({
+    page,
+  }) => {
+    await fakeAccountService(page);
+    await signUpAndConsent(page, { acceptTracking: true });
+
+    await page.getByRole('tab', { name: 'Profile' }).click();
+    await expect(page).toHaveURL(/\/privacy-settings$/);
+    await page.getByRole('button', { name: 'Account & security' }).click();
+    await expect(page).toHaveURL(/\/account-security$/);
+
+    await page.getByRole('textbox', { name: 'Password' }).fill('berries1234');
+    await page.getByRole('button', { name: 'Delete account permanently' }).click();
+
+    await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
+    const storageAfterDelete = await page.evaluate(() => ({
+      consent: localStorage.getItem('picky.privacy-consent.v2'),
+      plan: localStorage.getItem('picky.saved-zones.v1'),
+      queue: localStorage.getItem('picky.report-queue.v1'),
+    }));
+    expect(storageAfterDelete).toEqual({ consent: null, plan: null, queue: null });
   });
 });

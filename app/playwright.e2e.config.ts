@@ -33,7 +33,6 @@ export default defineConfig({
       EXPO_NO_TELEMETRY: '1',
       EXPO_PUBLIC_API_BASE_URL: 'https://picky-api.invalid',
       EXPO_PUBLIC_REASONING_API_BASE_URL: 'https://picky-reasoning.invalid',
-      EXPO_PUBLIC_ZONE_SOURCE: 'stub',
     },
   },
   use: {

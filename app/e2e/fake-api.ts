@@ -1,4 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import type { Page, Route } from '@playwright/test';
+
+const PILOT_ZONES_DETAIL = {
+  ...JSON.parse(readFileSync(join(__dirname, '..', 'assets', 'data', 'test-zones.json'), 'utf8')),
+  meta: { mode: 'detail' },
+};
 
 /**
  * The team API's account endpoints (`/auth/*`, `/me`), faked in the browser for the built web
@@ -414,6 +422,9 @@ export async function fakeAccountService(page: Page): Promise<void> {
             },
           ],
         });
+        return;
+      case '/api/v1/zones':
+        await answer(route, 200, PILOT_ZONES_DETAIL);
         return;
       case '/api/v1/visits':
         await answer(route, 200, {
