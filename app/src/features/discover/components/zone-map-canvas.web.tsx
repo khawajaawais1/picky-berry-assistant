@@ -35,26 +35,71 @@ const PILOT_BOUNDS: [[number, number], [number, number]] = [
   [PILOT_BBOX[2], PILOT_BBOX[3]],
 ];
 
-const OSM_RASTER_STYLE: StyleSpecification = {
-  version: 8,
-  sources: {
-    osm: {
-      type: 'raster',
-      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      attribution: '© OpenStreetMap contributors',
+function buildWebMapStyle(
+  data: ReturnType<typeof zoneFeatureCollection>,
+  palette: ReturnType<typeof useAppTheme>['colors'],
+): StyleSpecification {
+  return {
+    version: 8,
+    sources: {
+      osm: {
+        type: 'raster',
+        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+        tileSize: 256,
+        attribution: '© OpenStreetMap contributors',
+      },
+      [ZONES_SOURCE_ID]: {
+        type: 'geojson',
+        data,
+      },
     },
-  },
-  layers: [
-    {
-      id: 'osm-tiles',
-      type: 'raster',
-      source: 'osm',
-      minzoom: 0,
-      maxzoom: 19,
-    },
-  ],
-};
+    layers: [
+      {
+        id: 'osm-tiles',
+        type: 'raster',
+        source: 'osm',
+        minzoom: 0,
+        maxzoom: 19,
+      },
+      {
+        id: ZONES_FILL_LAYER_ID,
+        type: 'fill',
+        source: ZONES_SOURCE_ID,
+        paint: {
+          'fill-color': [
+            'match',
+            ['get', 'band'],
+            ...ZONE_SCORE_BANDS.flatMap((band) => [band.min, palette[band.fill]]),
+            palette.mapScoreLowest,
+          ] as unknown as string,
+          'fill-opacity': [
+            'case',
+            ['get', 'selected'],
+            SELECTED_ZONE_OPACITY,
+            ['get', 'lowConfidence'],
+            ZONE_LOW_CONFIDENCE_OPACITY,
+            ZONE_CONFIDENT_OPACITY,
+          ] as unknown as number,
+        },
+      },
+      {
+        id: ZONES_LINE_LAYER_ID,
+        type: 'line',
+        source: ZONES_SOURCE_ID,
+        paint: {
+          'line-color': [
+            'match',
+            ['get', 'band'],
+            ...ZONE_SCORE_BANDS.flatMap((band) => [band.min, palette[band.line]]),
+            palette.mapScoreLowestLine,
+          ] as unknown as string,
+          'line-opacity': ['case', ['get', 'selected'], 1, 0.85] as unknown as number,
+          'line-width': ['case', ['get', 'selected'], 3, 1.5] as unknown as number,
+        },
+      },
+    ],
+  };
+}
 
 export function ZoneMapCanvas(props: ZoneMapCanvasProps) {
   if (USE_STUB_SVG) {
@@ -114,9 +159,11 @@ function WebMapLibreCanvas(props: ZoneMapCanvasProps) {
       .then((maplibregl) => {
         if (cancelled || !containerRef.current) return;
 
+        maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
+
         const instance = new maplibregl.Map({
           container: containerRef.current,
-          style: OSM_RASTER_STYLE,
+          style: buildWebMapStyle(dataRef.current, colorsRef.current),
           bounds: boundsRef.current,
           fitBoundsOptions: { padding: paddingRef.current, animate: false },
           attributionControl: false,
@@ -129,67 +176,19 @@ function WebMapLibreCanvas(props: ZoneMapCanvasProps) {
         map = instance;
         mapRef.current = instance;
 
-        instance.on('style.load', () => {
-          if (cancelled || instance.getSource(ZONES_SOURCE_ID)) return;
-          const palette = colorsRef.current;
+        instance.on('click', ZONES_FILL_LAYER_ID, (event) => {
+          const id = event.features?.[0]?.id ?? event.features?.[0]?.properties?.id;
+          if (typeof id === 'string') {
+            onSelectZoneRef.current?.(id);
+          }
+        });
 
-          instance.addSource(ZONES_SOURCE_ID, {
-            type: 'geojson',
-            data: dataRef.current,
-          });
+        instance.on('mouseenter', ZONES_FILL_LAYER_ID, () => {
+          instance.getCanvas().style.cursor = 'pointer';
+        });
 
-          instance.addLayer({
-            id: ZONES_FILL_LAYER_ID,
-            type: 'fill',
-            source: ZONES_SOURCE_ID,
-            paint: {
-              'fill-color': [
-                'match',
-                ['get', 'band'],
-                ...ZONE_SCORE_BANDS.flatMap((band) => [band.min, palette[band.fill]]),
-                palette.mapScoreLowest,
-              ] as unknown as string,
-              'fill-opacity': [
-                'case',
-                ['get', 'selected'],
-                SELECTED_ZONE_OPACITY,
-                ['get', 'lowConfidence'],
-                ZONE_LOW_CONFIDENCE_OPACITY,
-                ZONE_CONFIDENT_OPACITY,
-              ] as unknown as number,
-            },
-          });
-
-          instance.addLayer({
-            id: ZONES_LINE_LAYER_ID,
-            type: 'line',
-            source: ZONES_SOURCE_ID,
-            paint: {
-              'line-color': [
-                'match',
-                ['get', 'band'],
-                ...ZONE_SCORE_BANDS.flatMap((band) => [band.min, palette[band.line]]),
-                palette.mapScoreLowestLine,
-              ] as unknown as string,
-              'line-opacity': ['case', ['get', 'selected'], 1, 0.8] as unknown as number,
-              'line-width': ['case', ['get', 'selected'], 3, 1.2] as unknown as number,
-            },
-          });
-
-          instance.on('click', ZONES_FILL_LAYER_ID, (event) => {
-            const id = event.features?.[0]?.properties?.id;
-            if (typeof id === 'string') {
-              onSelectZoneRef.current?.(id);
-            }
-          });
-
-          instance.on('mouseenter', ZONES_FILL_LAYER_ID, () => {
-            instance.getCanvas().style.cursor = 'pointer';
-          });
-
-          instance.on('mouseleave', ZONES_FILL_LAYER_ID, () => {
-            instance.getCanvas().style.cursor = '';
-          });
+        instance.on('mouseleave', ZONES_FILL_LAYER_ID, () => {
+          instance.getCanvas().style.cursor = '';
         });
       })
       .catch(() => {
