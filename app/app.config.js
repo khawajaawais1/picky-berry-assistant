@@ -1,4 +1,4 @@
-const { existsSync } = require('node:fs');
+const fs = require('node:fs');
 
 /**
  * The app's dynamic config: `app.json` as written, plus the one value that cannot live there.
@@ -12,10 +12,16 @@ const { existsSync } = require('node:fs');
 module.exports = ({ config }) => {
   // Expo and EAS resolve the config from the app's own folder.
   const local = './google-services.json';
-  const googleServicesFile =
-    process.env.GOOGLE_SERVICES_JSON ?? (existsSync(local) ? local : undefined);
+  const envFile = process.env.GOOGLE_SERVICES_JSON || undefined;
+  const googleServicesFile = envFile ?? (fs.existsSync(local) ? local : undefined);
 
-  return googleServicesFile === undefined
-    ? config
-    : { ...config, android: { ...config.android, googleServicesFile } };
+  if (googleServicesFile === undefined) {
+    if (!config.android || !('googleServicesFile' in config.android)) {
+      return config;
+    }
+    const { googleServicesFile: _omitted, ...android } = config.android;
+    return { ...config, android };
+  }
+
+  return { ...config, android: { ...config.android, googleServicesFile } };
 };
