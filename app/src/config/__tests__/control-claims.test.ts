@@ -184,8 +184,8 @@ const LEDGER: readonly LedgerEntry[] = [
   },
   {
     file: 'src/features/discover/components/season-insights-screen.tsx',
-    offers: { chips: 1 },
-    why: 'Frame 11’s two period chips, which filter the visit history for real (ADR-043).',
+    offers: { chips: 1, textAction: 1 },
+    why: 'Frame 11’s two period chips, which filter the visit history for real (ADR-043); and “Try again”, drawn only after the recent-activity read failed, which re-runs that same read.',
   },
   {
     file: 'src/features/discover/components/species-chips.tsx',

@@ -50,6 +50,24 @@ describe('SeasonInsightsScreen', () => {
     expect(await screen.findByTestId('season-summary')).toBeOnTheScreen();
   });
 
+  it('offers to try again when the recent activity could not be read, and shows it once it loads', async () => {
+    const mine = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(MY_ANALYTICS);
+
+    await render(<SeasonInsightsScreen analyticsApi={{ mine }} reportsApi={reportsApi} />, {
+      wrapper: QueryProvider,
+    });
+
+    await screen.findByTestId('my-analytics-status');
+    fireEvent.press(await screen.findByText('Try again'));
+
+    expect(await screen.findByTestId('my-analytics')).toBeOnTheScreen();
+    expect(screen.queryByTestId('my-analytics-status')).toBeNull();
+    expect(mine).toHaveBeenCalledTimes(2);
+  });
+
   it('draws no analytics card when the build has no analytics API', async () => {
     await render(<SeasonInsightsScreen reportsApi={reportsApi} />, { wrapper: QueryProvider });
 

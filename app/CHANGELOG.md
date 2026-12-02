@@ -7,6 +7,13 @@ recorded in [docs/adr/](docs/adr/).
 
 ## [Unreleased]
 
+### Fixed
+
+- When "Your recent activity could not be read." shows on the Visits screen, it now has a "Try again"
+  action. A single failed read (a slow phone, a cold server) used to leave the message on screen
+  until the picker left and came back. A new account's empty activity is read fine by the server
+  and was not the cause.
+
 ## [0.5.5] - 2026-12-01
 
 ### Fixed

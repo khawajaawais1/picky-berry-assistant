@@ -4,7 +4,12 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/atoms';
-import { ChoiceChips, StatusMessage, type ChoiceChipOption } from '@/components/molecules';
+import {
+  ChoiceChips,
+  StatusMessage,
+  TextAction,
+  type ChoiceChipOption,
+} from '@/components/molecules';
 import { Screen } from '@/components/templates';
 import { layout, spacing } from '@/constants/theme';
 import { useAppTheme } from '@/hooks/use-app-theme';
@@ -138,13 +143,18 @@ export function SeasonInsightsScreen({
         {analytics.data ? (
           <MyAnalyticsCard analytics={analytics.data} />
         ) : analyticsApi ? (
-          <StatusMessage
-            testID="my-analytics-status"
-            tone={analytics.isError ? 'danger' : 'muted'}
-            variant="bodySmall"
-          >
-            {t(analytics.isError ? 'discover.analytics.failed' : 'discover.analytics.loading')}
-          </StatusMessage>
+          <>
+            <StatusMessage
+              testID="my-analytics-status"
+              tone={analytics.isError ? 'danger' : 'muted'}
+              variant="bodySmall"
+            >
+              {t(analytics.isError ? 'discover.analytics.failed' : 'discover.analytics.loading')}
+            </StatusMessage>
+            {analytics.isError ? (
+              <TextAction label={t('error.retry')} onPress={() => void analytics.refetch()} />
+            ) : null}
+          </>
         ) : null}
 
         <View className="w-full gap-xs">
