@@ -16,7 +16,7 @@ import {
  * renderer or not, can use.
  *
  * Both the consent screen and the privacy screen change the same value, so they read and
- * write the same record and neither keeps its own copy. A failed write leaves the state
+ * write the same record and neither keeps its own copy, and every other mounted reader (the visit tracker) is told. A failed write leaves the state
  * showing what is *stored* — re-read, not assumed — so a control can never show a consent
  * that does not exist, and `error` reports it rather than swallowing it. What a screen does
  * with that is the screen's business: the consent screen blocks its action, and the privacy
@@ -36,10 +36,29 @@ export type PrivacyConsentState = {
   clear: () => Promise<void>;
 };
 
+/**
+ * Every mounted reader of the record. A decision made in one place (the Profile switch) must reach
+ * the others (the visit tracker in the app shell, which read it once at mount), or the tracker
+ * stays off until the app is restarted.
+ */
+type ConsentListener = (consent: PrivacyConsent | null) => void;
+const listeners = new Set<ConsentListener>();
+
+function announce(consent: PrivacyConsent | null): void {
+  for (const listener of listeners) listener(consent);
+}
+
 export function usePrivacyConsent(): PrivacyConsentState {
   const [consent, setConsent] = useState<PrivacyConsent | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+
+  useEffect(() => {
+    listeners.add(setConsent);
+    return () => {
+      listeners.delete(setConsent);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -63,22 +82,22 @@ export function usePrivacyConsent(): PrivacyConsentState {
 
   const record = useCallback(async (visitTracking: boolean) => {
     try {
-      setConsent(await recordPrivacyConsent(visitTracking));
+      announce(await recordPrivacyConsent(visitTracking));
       setError(false);
     } catch {
       setError(true);
       // Show what is stored, not what was attempted: re-reading is the only honest answer
       // when the write did not happen.
       await readPrivacyConsent()
-        .then(setConsent)
-        .catch(() => setConsent(null));
+        .then(announce)
+        .catch(() => announce(null));
     }
   }, []);
 
   const clear = useCallback(async () => {
     try {
       await clearPrivacyConsent();
-      setConsent(null);
+      announce(null);
       setError(false);
     } catch {
       setError(true);
