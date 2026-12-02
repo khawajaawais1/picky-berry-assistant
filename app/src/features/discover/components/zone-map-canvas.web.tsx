@@ -1,6 +1,6 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { GeoJSONSource, Map as MapLibreMap, StyleSpecification } from 'maplibre-gl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { zoneSourceKind } from '@/config/env';
@@ -115,13 +115,11 @@ function WebMapLibreCanvas(props: ZoneMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const onSelectZoneRef = useRef(onSelectZone);
-  onSelectZoneRef.current = onSelectZone;
 
   const [webglFailed, setWebglFailed] = useState(false);
 
   const data = useMemo(() => zoneFeatureCollection(zones, selectedZoneId), [selectedZoneId, zones]);
   const dataRef = useRef(data);
-  dataRef.current = data;
 
   const bounds = useMemo<[[number, number], [number, number]]>(() => {
     const b = zoneBounds(zones.map((zone) => zone.ring));
@@ -133,10 +131,7 @@ function WebMapLibreCanvas(props: ZoneMapCanvasProps) {
         ];
   }, [zones]);
   const boundsRef = useRef(bounds);
-  boundsRef.current = bounds;
-
   const colorsRef = useRef(colors);
-  colorsRef.current = colors;
 
   const padding = useMemo(
     () =>
@@ -146,7 +141,16 @@ function WebMapLibreCanvas(props: ZoneMapCanvasProps) {
     [fullscreen],
   );
   const paddingRef = useRef(padding);
-  paddingRef.current = padding;
+
+  // Keep the latest values available to the long-lived map callbacks. A layout effect runs before
+  // the map-creating effect below, so the first map reads current values too.
+  useLayoutEffect(() => {
+    onSelectZoneRef.current = onSelectZone;
+    dataRef.current = data;
+    boundsRef.current = bounds;
+    colorsRef.current = colors;
+    paddingRef.current = padding;
+  });
 
   useEffect(() => {
     const container = containerRef.current;

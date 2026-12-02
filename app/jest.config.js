@@ -44,6 +44,9 @@ module.exports = {
     // AsyncStorage fallback in report-queue.ts is what the unit suite exercises (see
     // `src/services/__tests__/report-queue.test.ts`).
     '!src/services/report-outbox/**',
+    // Web-only: MapLibre GL + WebGL runs in a real browser (verified by Playwright E2E in
+    // `e2e/workflows.spec.ts` and `e2e/accessibility.spec.ts`), whereas jest-expo resolves `.native.tsx`.
+    '!src/features/discover/components/zone-map-canvas.web.tsx',
   ],
   // The floor is a ratchet, not a target: it starts at what the suite measured and is raised
   // by `npm run coverage:ratchet` after coverage improves, never lowered. CI runs
