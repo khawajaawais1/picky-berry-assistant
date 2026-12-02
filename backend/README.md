@@ -40,7 +40,7 @@ backend/
         rules.py                # Rule + rulebook loader
         lifespan.py             # load_ontology_into(app)
         router.py               # GET /api/v1/alerts, POST /api/v1/reasoning/run, GET /api/v1/species
-        job.py                  # _fetch_zone_rows, _apply_scores, run_one_rule, run_reasoning
+        job.py                  # _fetch_zone_rows, run_one_rule, run_reasoning
         scheduler.py            # make_scheduler() — APScheduler cron at 06:00 Helsinki
       push/
         fcm.py                  # push_alerts(), init_fcm_app(), _fetch_devices_for_species()
@@ -49,7 +49,7 @@ backend/
         README.md               # placeholder
   tests/
     test_app_startup.py         # 8 tests — lifespan, health endpoint
-    test_run_reasoning.py       # 9 tests — _apply_scores, run_one_rule, run_reasoning
+    test_run_reasoning.py       # tests — _fetch_zone_rows contract, run_one_rule, run_reasoning
     test_fcm_push.py            # 7 tests — push_alerts end-to-end
     test_throttle.py            # 16 tests — is_quiet_hours + Layer-6 guards
 ```

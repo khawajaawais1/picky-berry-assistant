@@ -37,18 +37,14 @@ def _daily_job(app_state) -> None:
 
     ontology_graph = getattr(app_state, "ontology_graph", None)
     rules = getattr(app_state, "reasoning_rules", None)
-    zone_grid = getattr(app_state, "zone_grid", None)
 
     if ontology_graph is None or rules is None:
         log.error("run_reasoning: ontology not loaded, skipping daily job")
         return
-    if zone_grid is None:
-        log.warning("run_reasoning: ZoneGrid not on app.state, skipping daily job")
-        return
 
     from app.modules.reasoning.job import run_reasoning
 
-    results = run_reasoning(db_url, ontology_graph, rules, zone_grid)
+    results = run_reasoning(db_url, ontology_graph, rules)
     ok = sum(1 for r in results if r.status == "ok")
     log.info("daily reasoning job done: %d/%d rules ok", ok, len(results))
 
