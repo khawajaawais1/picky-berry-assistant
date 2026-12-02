@@ -129,8 +129,8 @@ function WebMapLibreCanvas(props: ZoneMapCanvasProps) {
         map = instance;
         mapRef.current = instance;
 
-        instance.on('load', () => {
-          if (cancelled) return;
+        instance.on('style.load', () => {
+          if (cancelled || instance.getSource(ZONES_SOURCE_ID)) return;
           const palette = colorsRef.current;
 
           instance.addSource(ZONES_SOURCE_ID, {
