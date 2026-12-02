@@ -7,6 +7,8 @@ recorded in [docs/adr/](docs/adr/).
 
 ## [Unreleased]
 
+## [0.5.7] - 2026-12-02
+
 ### Fixed
 
 - Turning on "Visit tracking while the app is open" in Profile now starts tracking straight away.
