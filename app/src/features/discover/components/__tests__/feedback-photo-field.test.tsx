@@ -8,8 +8,8 @@ import type { PhotoResizeInput, PhotoResizer, ResizedPhoto } from '@/services/me
 import { FeedbackPhotoField, MAX_FEEDBACK_PHOTOS } from '../feedback-photo-field';
 
 /**
- * Frame 10's “Add a berry photo” row, made real: the picker takes or chooses a photo, the app
- * resizes it to the API's rule, and the detector's count comes back as a hint. A photo that
+ * Frame 10's “Add a berry photo” row, made real: the picker takes a photo with the camera, the
+ * app resizes it to the API's rule, and the detector's count comes back as a hint. A photo that
  * cannot be captured, resized or checked is a sentence — never a reason the report cannot be
  * saved.
  */
@@ -31,7 +31,6 @@ function analysis(total = 3): PhotoAnalysis {
 function captureReturning(pick: PhotoPick): PhotoCapture {
   return {
     takePhoto: async () => pick,
-    choosePhoto: async () => pick,
   };
 }
 
@@ -81,13 +80,13 @@ async function renderField({
 }
 
 describe('FeedbackPhotoField', () => {
-  it('draws the frame’s row and its two ways to add a photo', async () => {
+  it('draws the frame’s row with camera capture only (no gallery picker)', async () => {
     await renderField();
 
     expect(screen.getByText('Add a berry photo')).toBeOnTheScreen();
     expect(screen.getByText('Optional · helps check ripeness')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Take photo' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Choose photo' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Choose photo' })).not.toBeOnTheScreen();
   });
 
   it('takes a photo, sizes it to the API rule and shows the detected count', async () => {
@@ -133,7 +132,7 @@ describe('FeedbackPhotoField', () => {
       capture: captureReturning({ ok: false, reason: 'unavailable' }),
     });
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Choose photo' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Take photo' }));
 
     await waitFor(() =>
       expect(screen.getByText('The camera is not available on this device.')).toBeOnTheScreen(),

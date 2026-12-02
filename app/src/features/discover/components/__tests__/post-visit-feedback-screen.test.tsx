@@ -34,7 +34,6 @@ function photoOptions(
 } {
   const capture: PhotoCapture = {
     takePhoto: async () => ({ ok: true, photo: PICKED }),
-    choosePhoto: async () => ({ ok: true, photo: PICKED }),
   };
   const resize: PhotoResizer = async (input: PhotoResizeInput) => ({
     uri: 'file:///cache/prepared.jpg',

@@ -446,7 +446,6 @@ export const en = {
   'report.photo.title': 'Add a berry photo',
   'report.photo.hint': 'Optional · helps check ripeness',
   'report.photo.take': 'Take photo',
-  'report.photo.choose': 'Choose photo',
   'report.photo.row': 'Photo {number}',
   'report.photo.analyzing': 'Checking the photo…',
   'report.photo.counts.one': '{count} berry detected · a hint only',
