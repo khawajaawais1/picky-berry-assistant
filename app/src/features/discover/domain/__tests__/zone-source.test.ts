@@ -1,4 +1,4 @@
-import { parseZones, zoneSpecies, type Zone } from '../zone-source';
+import { parseZones, zoneScoresAcrossAnswers, zoneSpecies, type Zone } from '../zone-source';
 
 /**
  * The shape `data/test_zones.geojson` publishes, as the app reads it.
@@ -294,5 +294,36 @@ describe('zoneSpecies', () => {
     )[0]!;
 
     expect(zoneSpecies(partial, 'bilberry')).toEqual(['lingonberry']);
+  });
+});
+
+/**
+ * The list answer scores one berry (`GET /zones?species=…`), so what one zone is scored for is
+ * spread over the answers the app already holds. Gathering them lets screen 07 draw every berry
+ * on its first paint instead of growing the row when the zone service answers (tester run,
+ * 2026-12-02).
+ */
+describe('zoneScoresAcrossAnswers', () => {
+  const asked = (berry: 'lingonberry' | 'bilberry' | 'cloudberry') =>
+    parseZones(collection(feature({}, { scores: { [berry]: scores[berry] } })), berry);
+
+  it('gathers the zone’s score from each berry’s answer', () => {
+    const zoneId = asked('bilberry')[0]!.id;
+    const answers = new Map([
+      ['bilberry', asked('bilberry')],
+      ['cloudberry', asked('cloudberry')],
+    ] as const);
+
+    expect(zoneScoresAcrossAnswers(zoneId, answers)).toEqual({
+      bilberry: scores.bilberry,
+      cloudberry: scores.cloudberry,
+    });
+  });
+
+  it('takes nothing from an answer the zone is not in, or a zone of another id', () => {
+    const answers = new Map([['lingonberry', asked('lingonberry')]] as const);
+
+    expect(zoneScoresAcrossAnswers('another-zone', answers)).toEqual({});
+    expect(zoneScoresAcrossAnswers('another-zone', new Map())).toEqual({});
   });
 });

@@ -331,6 +331,8 @@ export const en = {
   'discover.details.save': 'Save zone',
   'discover.details.save.saved': 'Remove zone from saved zones',
   'discover.details.saveFailed': 'This zone could not be saved or removed on this phone.',
+  'discover.details.saved': 'Zone saved. Find it in Saved spots.',
+  'discover.details.removed': 'Zone removed from Saved spots.',
   'discover.details.navigate': 'Navigate · {distance}',
 
   // The list frame 07's “See all 11” opens — **app-drawn**, because the design never drew the

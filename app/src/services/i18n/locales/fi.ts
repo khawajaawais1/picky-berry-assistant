@@ -275,6 +275,8 @@ export const fi: Record<TranslationKey, string> = {
   'discover.details.save': 'Tallenna alue',
   'discover.details.save.saved': 'Poista alue tallennetuista',
   'discover.details.saveFailed': 'Aluetta ei voitu tallentaa tai poistaa tässä puhelimessa.',
+  'discover.details.saved': 'Alue tallennettu. Löydät sen kohdasta Tallennetut paikat.',
+  'discover.details.removed': 'Alue poistettu tallennetuista paikoista.',
   'discover.details.navigate': 'Reitille · {distance}',
 
   // Kehyksen 07 “Näytä kaikki 11” -linkin avaama lista — **sovelluksen oma**, koska suunnittelma ei

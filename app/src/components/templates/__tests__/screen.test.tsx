@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { createRef } from 'react';
 import { Platform } from 'react-native';
 
@@ -167,6 +167,31 @@ describe('Screen', () => {
 
     expect(scroller.props.automaticallyAdjustKeyboardInsets).toBe(true);
     expect(scroller.props.keyboardDismissMode).toBe('on-drag');
+  });
+
+  it('draws a footer outside the scrolling content, so nothing that loads late can move it', async () => {
+    // A zone's page grew as the zone service answered and pushed its buttons down mid-tap
+    // (tester run, 2026-12-02). A footer is laid out once, beside the scroll view, not in it.
+    await render(
+      <Screen footer={<AppText>Navigate</AppText>} title="Zone">
+        <AppText>content</AppText>
+      </Screen>,
+    );
+
+    const footer = screen.getByTestId('screen-footer');
+    expect(within(footer).getByText('Navigate')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('screen-scroll')).queryByText('Navigate')).toBeNull();
+    expect(within(screen.getByTestId('screen-scroll')).getByText('content')).toBeOnTheScreen();
+  });
+
+  it('draws no footer when the screen has none', async () => {
+    await render(
+      <Screen title="Zone">
+        <AppText>content</AppText>
+      </Screen>,
+    );
+
+    expect(screen.queryByTestId('screen-footer')).toBeNull();
   });
 
   it('renders children in both scroll modes', async () => {
