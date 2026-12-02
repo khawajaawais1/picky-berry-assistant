@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // `app.json` is configuration, so this reads it rather than importing it (the same shape as
 // `verify-gate.test.ts`): what the build ships is the file, not a TypeScript module.
-import { readFileSync } from 'node:fs';
+import fs from 'node:fs';
 import { join } from 'node:path';
 
 /**
@@ -29,6 +29,7 @@ import { join } from 'node:path';
 type ExpoManifest = {
   android?: {
     allowBackup?: boolean;
+    googleServicesFile?: string;
     permissions?: string[];
   };
   ios?: {
@@ -50,7 +51,8 @@ const FOREGROUND_LOCATION = [
 ];
 
 function manifest(): ExpoManifest {
-  return (JSON.parse(readFileSync(join(ROOT, 'app.json'), 'utf8')) as { expo: ExpoManifest }).expo;
+  return (JSON.parse(fs.readFileSync(join(ROOT, 'app.json'), 'utf8')) as { expo: ExpoManifest })
+    .expo;
 }
 
 describe('the app manifest', () => {
@@ -66,5 +68,56 @@ describe('the app manifest', () => {
     expect(manifest().ios?.infoPlist?.NSAppTransportSecurity?.NSAllowsArbitraryLoads).not.toBe(
       true,
     );
+  });
+
+  it('does not hardcode the git-ignored google-services.json in app.json', () => {
+    expect(manifest().android?.googleServicesFile).toBeUndefined();
+  });
+});
+
+describe('app.config.js googleServicesFile fallback (ADR-067)', () => {
+  const originalEnv = process.env.GOOGLE_SERVICES_JSON;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- app.config.js is CommonJS and outside the TS source tree.
+  const loadDynamicConfig = require(join(ROOT, 'app.config.js')) as (input: {
+    config: ExpoManifest;
+  }) => ExpoManifest;
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    if (originalEnv === undefined) {
+      delete process.env.GOOGLE_SERVICES_JSON;
+    } else {
+      process.env.GOOGLE_SERVICES_JSON = originalEnv;
+    }
+  });
+
+  it('prefers GOOGLE_SERVICES_JSON from the environment when set', () => {
+    process.env.GOOGLE_SERVICES_JSON = '/tmp/eas-google-services.json';
+    jest.spyOn(fs, 'existsSync').mockReturnValue(false);
+
+    const resolved = loadDynamicConfig({ config: { android: { allowBackup: false } } });
+
+    expect(resolved.android?.googleServicesFile).toBe('/tmp/eas-google-services.json');
+  });
+
+  it('uses ./google-services.json when present locally and env is unset', () => {
+    delete process.env.GOOGLE_SERVICES_JSON;
+    jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+
+    const resolved = loadDynamicConfig({ config: { android: { allowBackup: false } } });
+
+    expect(resolved.android?.googleServicesFile).toBe('./google-services.json');
+  });
+
+  it('omits googleServicesFile when neither env nor local file exists', () => {
+    delete process.env.GOOGLE_SERVICES_JSON;
+    jest.spyOn(fs, 'existsSync').mockReturnValue(false);
+
+    const resolved = loadDynamicConfig({
+      config: { android: { allowBackup: false, googleServicesFile: './google-services.json' } },
+    });
+
+    expect(resolved.android?.googleServicesFile).toBeUndefined();
+    expect(resolved.android?.allowBackup).toBe(false);
   });
 });
