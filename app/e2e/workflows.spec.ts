@@ -429,7 +429,7 @@ test.describe('3. Visits, analytics & offline sync workflows', () => {
     await expect(page).toHaveURL(/\/active-visit/);
 
     // Active visit is live in Laajavuori 1; ending it opens Post-visit feedback.
-    await expect(page.getByText('ACTIVE VISIT')).toBeVisible();
+    await expect(page.getByText('ACTIVE VISIT', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'End visit' }).click();
     await expect(page).toHaveURL(/\/post-visit-feedback/);
     await expect(page.getByText('Visit complete')).toBeVisible();
