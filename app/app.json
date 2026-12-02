@@ -53,7 +53,7 @@
         "expo-image-picker",
         {
           "cameraPermission": "Picky uses the camera for the berry photo that helps check ripeness.",
-          "photosPermission": "Picky reads the photo you choose, to check the berries it shows.",
+          "photosPermission": false,
           "microphonePermission": false
         }
       ],

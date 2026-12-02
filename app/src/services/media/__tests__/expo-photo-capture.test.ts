@@ -4,7 +4,6 @@ import { expoPhotoCapture } from '../expo-photo-capture';
 
 jest.mock('expo-image-picker', () => ({
   launchCameraAsync: jest.fn(),
-  launchImageLibraryAsync: jest.fn(),
   requestCameraPermissionsAsync: jest.fn(),
 }));
 
@@ -20,9 +19,6 @@ function cancelled() {
 
 const camera = ImagePicker.launchCameraAsync as jest.MockedFunction<
   typeof ImagePicker.launchCameraAsync
->;
-const library = ImagePicker.launchImageLibraryAsync as jest.MockedFunction<
-  typeof ImagePicker.launchImageLibraryAsync
 >;
 const permission = ImagePicker.requestCameraPermissionsAsync as jest.MockedFunction<
   typeof ImagePicker.requestCameraPermissionsAsync
@@ -60,34 +56,21 @@ describe('expoPhotoCapture', () => {
     });
   });
 
-  it('reads a photo chosen from the library', async () => {
-    library.mockResolvedValue(picked() as never);
+  it('treats a dismissed camera as a cancelled capture, not a failure', async () => {
+    permission.mockResolvedValue({ granted: true } as never);
+    camera.mockResolvedValue(cancelled() as never);
 
-    await expect(expoPhotoCapture.choosePhoto()).resolves.toEqual({ ok: true, photo: ASSET });
-  });
-
-  it('reports a library that cannot open', async () => {
-    library.mockRejectedValue(new Error('no picker on this platform'));
-
-    await expect(expoPhotoCapture.choosePhoto()).resolves.toEqual({
-      ok: false,
-      reason: 'unavailable',
-    });
-  });
-
-  it('treats a dismissed picker as a cancelled pick, not a failure', async () => {
-    library.mockResolvedValue(cancelled() as never);
-
-    await expect(expoPhotoCapture.choosePhoto()).resolves.toEqual({
+    await expect(expoPhotoCapture.takePhoto()).resolves.toEqual({
       ok: false,
       reason: 'cancelled',
     });
   });
 
   it('reports an asset with no file as unavailable instead of sending nothing', async () => {
-    library.mockResolvedValue({ canceled: false, assets: [{ width: 0, height: 0 }] } as never);
+    permission.mockResolvedValue({ granted: true } as never);
+    camera.mockResolvedValue({ canceled: false, assets: [{ width: 0, height: 0 }] } as never);
 
-    await expect(expoPhotoCapture.choosePhoto()).resolves.toEqual({
+    await expect(expoPhotoCapture.takePhoto()).resolves.toEqual({
       ok: false,
       reason: 'unavailable',
     });

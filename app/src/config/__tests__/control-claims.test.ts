@@ -165,12 +165,12 @@ const LEDGER: readonly LedgerEntry[] = [
   {
     file: 'src/features/discover/components/post-visit-feedback-screen.tsx',
     offers: { button: 1, chips: 1, formField: 1, pressable: 1, role: 1, textAction: 1 },
-    why: 'Save writes the report to this phone’s queue, Skip leaves it, the note field holds what is typed, and the species chips and the yield radios are real local choices. The frame’s “Add a berry photo” row is the field’s own component (`feedback-photo-field.tsx`): real when the route supplies a picker, and not drawn at all when it cannot (gallery or camera permission, or a build without the modules).',
+    why: 'Save writes the report to this phone’s queue, Skip leaves it, the note field holds what is typed, and the species chips and the yield radios are real local choices. The frame’s “Add a berry photo” row is the field’s own component (`feedback-photo-field.tsx`): real when the route supplies camera capture, and not drawn at all when it cannot (camera permission, or a build without the modules).',
   },
   {
     file: 'src/features/discover/components/feedback-photo-field.tsx',
-    offers: { button: 2, textAction: 2 },
-    why: 'Take photo asks for the camera permission and opens the camera; Choose photo opens the system library; a photo whose check failed carries “Check photo N again”, which reuses the upload’s idempotency key; every photo row carries “Remove photo N”. The detected count is the API’s hint and claims no control.',
+    offers: { button: 1, textAction: 2 },
+    why: 'Take photo asks for the camera permission and opens the camera (gallery selection is intentionally disallowed so report photos are taken live); a photo whose check failed carries “Check photo N again”, which reuses the upload’s idempotency key; every photo row carries “Remove photo N”. The detected count is the API’s hint and claims no control.',
   },
   {
     file: 'src/features/discover/components/route-to-zone-screen.tsx',

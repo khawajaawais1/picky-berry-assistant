@@ -4,7 +4,6 @@ import { View } from 'react-native';
 
 import { AppButton, AppText } from '@/components/atoms';
 import { StatusMessage, TextAction } from '@/components/molecules';
-import { spacing } from '@/constants/theme';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import {
   useAnalyzePhoto,
@@ -24,10 +23,7 @@ export const MAX_FEEDBACK_PHOTOS = 5;
 
 type TranslationKey = Parameters<Translation['t']>[0];
 
-/** A pick that asked for the camera, or one that asked for the library. */
-type PhotoSourceKind = 'camera' | 'library';
-
-/** A sentence about the pick or the resize, before anything was analysed. */
+/** A sentence about the capture or the resize, before anything was analysed. */
 type PhotoNotice = 'permission' | 'cameraUnavailable' | 'tooLarge' | 'unreadable';
 
 const NOTICE_KEY: Record<PhotoNotice, TranslationKey> = {
@@ -59,8 +55,8 @@ export type FeedbackPhotoFieldProps = {
 
 /**
  * Frame 10's **“Add a berry photo”** row (node `5:23259`), made real: the picker takes a photo
- * or chooses one, the app resizes it to the API's JPEG rule, and the analysis' counts come back
- * as a **hint only** — the rating stays the picker's own answer.
+ * live with the camera, the app resizes it to the API's JPEG rule, and the analysis' counts come
+ * back as a **hint only** — the rating stays the picker's own answer.
  *
  * The row is drawn only when the route supplies the picker, the resize and the media API. That
  * keeps the screen honest on a platform that cannot do it at all, and is the same pattern the
@@ -94,12 +90,12 @@ export function FeedbackPhotoField({
   const [picking, setPicking] = useState(false);
   const [notice, setNotice] = useState<PhotoNotice | null>(null);
 
-  async function pick(kind: PhotoSourceKind) {
+  async function takePhoto() {
     setPicking(true);
     setNotice(null);
 
     try {
-      const picked = kind === 'camera' ? await capture.takePhoto() : await capture.choosePhoto();
+      const picked = await capture.takePhoto();
 
       if (!picked.ok) {
         // A cancelled pick is the picker changing their mind: nothing to say.
@@ -132,28 +128,14 @@ export function FeedbackPhotoField({
       </View>
 
       {photos.length < MAX_FEEDBACK_PHOTOS ? (
-        // Half the row each, with the design's own inset trimmed so “Choose photo” holds one
-        // line at the design's text size; at 200 % both labels wrap and the button grows.
-        <View className="w-full flex-row gap-gap">
-          <AppButton
-            busy={picking}
-            icon={<Feather color={colors.accent} name="camera" size={18} />}
-            label={t('report.photo.take')}
-            onPress={() => void pick('camera')}
-            style={{ flex: 1, paddingHorizontal: spacing.sm }}
-            testID="report-photo-take"
-            variant="secondary"
-          />
-          <AppButton
-            busy={picking}
-            icon={<Feather color={colors.accent} name="image" size={18} />}
-            label={t('report.photo.choose')}
-            onPress={() => void pick('library')}
-            style={{ flex: 1, paddingHorizontal: spacing.sm }}
-            testID="report-photo-choose"
-            variant="secondary"
-          />
-        </View>
+        <AppButton
+          busy={picking}
+          icon={<Feather color={colors.accent} name="camera" size={18} />}
+          label={t('report.photo.take')}
+          onPress={() => void takePhoto()}
+          testID="report-photo-take"
+          variant="secondary"
+        />
       ) : (
         <AppText testID="report-photo-limit" tone="muted" variant="metadata">
           {interpolate(t('report.photo.limit'), { count: String(MAX_FEEDBACK_PHOTOS) })}

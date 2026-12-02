@@ -1,12 +1,12 @@
 import type { PhotoSource } from './prepare-photo';
 
 /**
- * Where a feedback photo comes from: the camera or the photo library (feature 6.4).
+ * Where a feedback photo comes from: the camera only (feature 6.4).
  *
- * The result separates the three things a pick can do, because the screen says a different
- * sentence for each: a successful pick, a **cancelled** one (the picker changed their mind —
+ * The result separates the three things a capture can do, because the screen says a different
+ * sentence for each: a successful capture, a **cancelled** one (the picker changed their mind —
  * silence), and a refusal the picker has to hear (`permission`, or a device with no camera).
- * The picker itself is injected, so the screen is tested without a platform dialog.
+ * The capture adapter itself is injected, so the screen is tested without a platform dialog.
  */
 export type PhotoPick =
   | { ok: true; photo: PhotoSource }
@@ -15,8 +15,6 @@ export type PhotoPick =
 export type PhotoCapture = {
   /** Opens the camera, asking for its permission first. */
   takePhoto(): Promise<PhotoPick>;
-  /** Opens the system photo library. */
-  choosePhoto(): Promise<PhotoPick>;
 };
 
 /** The part of an `expo-image-picker` asset this app uses. */

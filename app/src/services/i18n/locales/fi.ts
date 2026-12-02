@@ -388,7 +388,6 @@ export const fi: Record<TranslationKey, string> = {
   'report.photo.title': 'Lisää kuva marjoista',
   'report.photo.hint': 'Valinnainen · auttaa kypsyyden arvioinnissa',
   'report.photo.take': 'Ota kuva',
-  'report.photo.choose': 'Valitse kuva',
   'report.photo.row': 'Kuva {number}',
   'report.photo.analyzing': 'Tarkistetaan kuvaa…',
   'report.photo.counts.one': '{count} marja tunnistettu · vain vihje',
