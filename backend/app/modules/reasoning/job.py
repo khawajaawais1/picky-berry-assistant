@@ -1,11 +1,14 @@
-"""Daily run_reasoning job: score zones, run SPARQL rules, write alerts tables.
+"""Daily run_reasoning job: read zone scores, run SPARQL rules, write alerts tables.
 
 Postgres reads and writes use lazy SQLAlchemy imports so this module can be
 imported without SQLAlchemy installed (the backend[job] extra is optional).
 
+Scores come from `zone_scores_current` (model + trust-weighted picker reports),
+the same table the `/zones/*` endpoints serve — an alert and a zone card must
+never disagree. The reasoning service no longer recomputes `s_model` locally.
+
 Typical call flow (APScheduler or HTTP trigger):
-    rows  = _fetch_zone_rows(db_url, as_of)          # zones + suitability
-    rows  = _apply_scores(rows, zone_grid, as_of)    # merge ML scores in
+    rows  = _fetch_zone_rows(db_url)                 # zones + suitability + score
     alerts = alerts_from_rule(graph, rows, rule)     # SPARQL rule
     run_id = _write_run(db_url, result)              # alert_rules_log
     _write_alerts(db_url, run_id, alerts)            # alerts
@@ -35,8 +38,14 @@ class RunResult:
     alerts: list[Alert] = field(default_factory=list)  # kept for push delivery
 
 
-def _fetch_zone_rows(db_url: str, as_of: dt.date) -> list[dict]:
-    """Read zone centroids + per-species suitability from Postgres."""
+def _fetch_zone_rows(db_url: str) -> list[dict]:
+    """Read zone × species rows (suitability + current score) from Postgres.
+
+    The score, confidence and ripeness come from `zone_scores_current`, the picky-server
+    daily job's output — model score fused with trust-weighted picker reports. Rows with
+    `ripeness = 'off_season'` are skipped because the ontology only names unripe / ripening
+    / ripe / past, and because an off-season zone is never a candidate for an alert.
+    """
     from sqlalchemy import create_engine, text
 
     sql = text("""
@@ -45,47 +54,20 @@ def _fetch_zone_rows(db_url: str, as_of: dt.date) -> list[dict]:
                ST_Y(z.centroid::geometry)::real     AS lat,
                ST_X(z.centroid::geometry)::real     AS lon,
                zs.species,
-               zs.suitability::float                AS suitability
+               zs.suitability::float                AS suitability,
+               c.score::int                         AS score,
+               c.confidence                         AS confidence,
+               c.ripeness                           AS ripeness
         FROM zones z
-        JOIN zone_species zs ON zs.zone_id = z.id
+        JOIN zone_species zs        ON zs.zone_id = z.id
+        JOIN zone_scores_current c  ON c.zone_id = z.id AND c.species = zs.species
         WHERE zs.suitability >= 0.30
+          AND c.ripeness <> 'off_season'
         ORDER BY z.id, zs.species
     """)
     eng = create_engine(db_url, future=True)
     with eng.connect() as conn:
         return [dict(r) for r in conn.execute(sql).mappings()]
-
-
-def _apply_scores(
-    zone_rows: list[dict],
-    zone_grid,
-    as_of: dt.date,
-) -> list[dict]:
-    """Call ZoneGrid.score_points on unique centroids; merge scores back into rows.
-
-    Zones whose centroid falls outside the grid are silently dropped — the grid
-    covers 60 x 60 km around Jyväskylä, so a zone in Lapland has no score.
-    """
-    seen: dict[str, dict] = {}
-    for r in zone_rows:
-        zid = r["zone_id"]
-        if zid not in seen:
-            seen[zid] = {"id": zid, "lat": r["lat"], "lon": r["lon"]}
-
-    scored = zone_grid.score_points(list(seen.values()), date=as_of)
-    scores_by_zone = {s["id"]: s["scores"] for s in scored if s.get("scores")}
-
-    out = []
-    for r in zone_rows:
-        zone_scores = scores_by_zone.get(r["zone_id"])
-        if zone_scores is None:
-            continue
-        sp_score = zone_scores.get(r["species"])
-        if sp_score is None:
-            continue
-        out.append({**r, "score": sp_score["score"], "confidence": sp_score["confidence"],
-                    "ripeness": sp_score["ripeness"]})
-    return out
 
 
 def _write_run(db_url: str, result: RunResult) -> str:
@@ -196,26 +178,24 @@ def run_one_rule(
     db_url: str,
     ontology_graph,
     rule,
-    zone_grid,
     as_of: dt.date | None = None,
 ) -> RunResult:
-    """Score zones and run one SPARQL rule; write alert_rules_log + alerts. Returns the result."""
-    from app.modules.reasoning.service import alerts_from_rule
+    """Read current zone scores and run one SPARQL rule; write alert_rules_log + alerts.
 
-    if as_of is None:
-        from berry_ml import today_helsinki
-        as_of = today_helsinki()
+    `as_of` is informational — it tags the run but no longer influences the score, since
+    `zone_scores_current` already carries the latest fused score per zone × species.
+    """
+    from app.modules.reasoning.service import alerts_from_rule
 
     t0 = time.monotonic()
     try:
-        zone_rows = _fetch_zone_rows(db_url, as_of)
-        scored_rows = _apply_scores(zone_rows, zone_grid, as_of)
-        alerts = alerts_from_rule(ontology_graph, scored_rows, rule)
+        zone_rows = _fetch_zone_rows(db_url)
+        alerts = alerts_from_rule(ontology_graph, zone_rows, rule)
 
         duration_ms = int((time.monotonic() - t0) * 1000)
         result = RunResult(
             rule_id=rule.rule_id, rule_version=rule.version,
-            zone_count=len({r["zone_id"] for r in scored_rows}),
+            zone_count=len({r["zone_id"] for r in zone_rows}),
             alert_count=len(alerts), status="ok", duration_ms=duration_ms,
             alerts=alerts,
         )
@@ -246,8 +226,7 @@ def run_reasoning(
     db_url: str,
     ontology_graph,
     rules: list,
-    zone_grid,
     as_of: dt.date | None = None,
 ) -> list[RunResult]:
     """Run all rules; one RunResult per rule."""
-    return [run_one_rule(db_url, ontology_graph, rule, zone_grid, as_of) for rule in rules]
+    return [run_one_rule(db_url, ontology_graph, rule, as_of) for rule in rules]

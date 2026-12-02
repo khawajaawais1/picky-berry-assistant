@@ -66,6 +66,24 @@ describe('AlertPreferencesScreen', () => {
     await waitFor(() => expect(screen.getByRole('radio', { name: '25 km' })).toBeChecked());
   });
 
+  it('saves updated quiet hours and lets the picker turn quiet hours off', async () => {
+    await signedIn();
+    const api = fakeAccountApi(accountProfile({ quietHours: { startHour: 21, endHour: 7 } }));
+    await render(<AlertPreferencesScreen accountApi={api} />);
+
+    expect(await screen.findByRole('radio', { name: '21:00–07:00' })).toBeChecked();
+
+    await fireEvent.press(screen.getByRole('radio', { name: '22:00–08:00' }));
+    expect(api.updateProfile).toHaveBeenLastCalledWith({
+      quietHours: { startHour: 22, endHour: 8 },
+    });
+    await waitFor(() => expect(screen.getByRole('radio', { name: '22:00–08:00' })).toBeChecked());
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Off' }));
+    expect(api.updateProfile).toHaveBeenLastCalledWith({ quietHours: null });
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Off' })).toBeChecked());
+  });
+
   it('adds and removes a species, keeping the account’s other codes', async () => {
     await signedIn();
     // `rowan` is a code the app cannot name: it is kept, never silently dropped.

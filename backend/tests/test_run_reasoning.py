@@ -1,82 +1,13 @@
 """Unit tests for the run_reasoning job (Layer 4).
 
-All Postgres and berry_ml calls are mocked: the CI backend job runs with no
-DATABASE_URL and no berry_ml installed, so every test must work offline.
+All Postgres calls are mocked: the CI backend job runs with no DATABASE_URL,
+so every test must work offline. Scores now come from zone_scores_current
+(the fused model + picker-reports score), not from a locally held ZoneGrid.
 """
 from __future__ import annotations
 
 import datetime as dt
 from unittest.mock import MagicMock, patch
-
-from app.modules.reasoning.job import _apply_scores
-
-
-class TestApplyScores:
-    def _mock_grid(self, zone_id: str, scores: dict) -> MagicMock:
-        grid = MagicMock()
-        grid.score_points.return_value = [{"id": zone_id, "coverage": "grid", "scores": scores}]
-        return grid
-
-    def test_merges_grid_score_into_row(self):
-        rows = [{"zone_id": "z1", "zone_name": "Z", "lat": 62.0, "lon": 25.0,
-                 "species": "bilberry", "suitability": 0.8}]
-        grid = self._mock_grid("z1", {"bilberry": {"score": 75, "confidence": "medium", "ripeness": "ripe"}})
-        result = _apply_scores(rows, grid, dt.date(2026, 8, 1))
-        assert len(result) == 1
-        assert result[0]["score"] == 75
-        assert result[0]["ripeness"] == "ripe"
-        assert result[0]["confidence"] == "medium"
-
-    def test_zone_outside_grid_is_dropped(self):
-        rows = [{"zone_id": "z1", "zone_name": "Z", "lat": 60.0, "lon": 20.0,
-                 "species": "bilberry", "suitability": 0.5}]
-        grid = MagicMock()
-        grid.score_points.return_value = [{"id": "z1", "coverage": "none", "scores": None}]
-        assert _apply_scores(rows, grid, dt.date(2026, 8, 1)) == []
-
-    def test_one_centroid_per_zone_sent_to_grid(self):
-        """Two species in one zone → one point call, two output rows."""
-        rows = [
-            {"zone_id": "z1", "zone_name": "Z", "lat": 62.0, "lon": 25.0,
-             "species": "bilberry", "suitability": 0.8},
-            {"zone_id": "z1", "zone_name": "Z", "lat": 62.0, "lon": 25.0,
-             "species": "lingonberry", "suitability": 0.6},
-        ]
-        grid = MagicMock()
-        grid.score_points.return_value = [
-            {"id": "z1", "coverage": "grid", "scores": {
-                "bilberry": {"score": 75, "confidence": "medium", "ripeness": "ripe"},
-                "lingonberry": {"score": 60, "confidence": "medium", "ripeness": "ripe"},
-            }}
-        ]
-        result = _apply_scores(rows, grid, dt.date(2026, 8, 1))
-        points_called = grid.score_points.call_args[0][0]
-        assert len(points_called) == 1, "deduplicated to one centroid"
-        assert len(result) == 2
-
-    def test_species_missing_from_grid_scores_is_dropped(self):
-        rows = [{"zone_id": "z1", "zone_name": "Z", "lat": 62.0, "lon": 25.0,
-                 "species": "cloudberry", "suitability": 0.5}]
-        grid = self._mock_grid("z1", {"bilberry": {"score": 50, "confidence": "low", "ripeness": "unripe"}})
-        assert _apply_scores(rows, grid, dt.date(2026, 5, 1)) == []
-
-    def test_multiple_zones(self):
-        rows = [
-            {"zone_id": "z1", "zone_name": "Z1", "lat": 62.0, "lon": 25.0,
-             "species": "bilberry", "suitability": 0.8},
-            {"zone_id": "z2", "zone_name": "Z2", "lat": 62.1, "lon": 25.1,
-             "species": "bilberry", "suitability": 0.7},
-        ]
-        grid = MagicMock()
-        _sc = {"bilberry": {"score": 80, "confidence": "medium", "ripeness": "ripe"}}
-        _sc2 = {"bilberry": {"score": 70, "confidence": "medium", "ripeness": "ripe"}}
-        grid.score_points.return_value = [
-            {"id": "z1", "coverage": "grid", "scores": _sc},
-            {"id": "z2", "coverage": "grid", "scores": _sc2},
-        ]
-        result = _apply_scores(rows, grid, dt.date(2026, 8, 1))
-        assert len(result) == 2
-        assert {r["zone_id"] for r in result} == {"z1", "z2"}
 
 
 class TestRunOneRule:
@@ -97,7 +28,6 @@ class TestRunOneRule:
             db_url="postgresql://test",
             ontology_graph=MagicMock(),
             rule=self._make_rule(),
-            zone_grid=MagicMock(score_points=MagicMock(return_value=[])),
             as_of=dt.date(2026, 8, 1),
         )
 
@@ -118,7 +48,6 @@ class TestRunOneRule:
             db_url="postgresql://test",
             ontology_graph=MagicMock(),
             rule=self._make_rule(),
-            zone_grid=MagicMock(),
             as_of=dt.date(2026, 8, 1),
         )
 
@@ -139,10 +68,36 @@ class TestRunOneRule:
             db_url="postgresql://test",
             ontology_graph=MagicMock(),
             rule=self._make_rule(),
-            zone_grid=MagicMock(score_points=MagicMock(return_value=[])),
             as_of=dt.date(2026, 8, 1),
         )
         assert result.duration_ms >= 0
+
+    def test_zone_count_comes_from_fetched_rows(self):
+        """`zone_count` reflects the rows we read from zone_scores_current, not a recomputation."""
+        from app.modules.reasoning.job import run_one_rule
+
+        rows = [
+            {"zone_id": "z1", "zone_name": "Z1", "lat": 62.0, "lon": 25.0,
+             "species": "bilberry", "suitability": 0.8, "score": 82,
+             "confidence": "medium", "ripeness": "ripe"},
+            {"zone_id": "z1", "zone_name": "Z1", "lat": 62.0, "lon": 25.0,
+             "species": "lingonberry", "suitability": 0.6, "score": 65,
+             "confidence": "medium", "ripeness": "ripening"},
+            {"zone_id": "z2", "zone_name": "Z2", "lat": 62.1, "lon": 25.1,
+             "species": "bilberry", "suitability": 0.7, "score": 70,
+             "confidence": "medium", "ripeness": "ripe"},
+        ]
+        with patch("app.modules.reasoning.job._fetch_zone_rows", return_value=rows), \
+             patch("app.modules.reasoning.job._write_run", return_value="r"), \
+             patch("app.modules.reasoning.job._write_alerts"), \
+             patch("app.modules.reasoning.service.alerts_from_rule", return_value=[]):
+            result = run_one_rule(
+                db_url="postgresql://test",
+                ontology_graph=MagicMock(),
+                rule=self._make_rule(),
+                as_of=dt.date(2026, 8, 1),
+            )
+        assert result.zone_count == 2
 
 
 class TestRunReasoning:
@@ -157,8 +112,7 @@ class TestRunReasoning:
         for r in rules:
             r.rule_id = f"rule_{rules.index(r)}"
             r.version = "1"
-        grid = MagicMock(score_points=MagicMock(return_value=[]))
 
-        results = run_reasoning("postgresql://test", MagicMock(), rules, grid, as_of=dt.date(2026, 8, 1))
+        results = run_reasoning("postgresql://test", MagicMock(), rules, as_of=dt.date(2026, 8, 1))
         assert len(results) == 3
         assert all(r.status == "ok" for r in results)

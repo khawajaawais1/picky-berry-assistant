@@ -85,19 +85,16 @@ def trigger_reasoning_run(
         raise HTTPException(status_code=503, detail="DATABASE_URL not set")
     ontology_graph = getattr(request.app.state, "ontology_graph", None)
     rules = getattr(request.app.state, "reasoning_rules", None)
-    zone_grid = getattr(request.app.state, "zone_grid", None)
-    if zone_grid is None:
-        raise HTTPException(status_code=503, detail="ZoneGrid not loaded")
     if ontology_graph is None or rules is None:
         raise HTTPException(status_code=503, detail="ontology not loaded")
-    background_tasks.add_task(_run_job_background, db_url, ontology_graph, rules, zone_grid, as_of)
+    background_tasks.add_task(_run_job_background, db_url, ontology_graph, rules, as_of)
     return {"status": "accepted", "as_of": str(as_of or "today")}
 
 
-def _run_job_background(db_url: str, ontology_graph, rules: list, zone_grid, as_of) -> None:
+def _run_job_background(db_url: str, ontology_graph, rules: list, as_of) -> None:
     from app.modules.reasoning.job import run_reasoning
 
-    run_reasoning(db_url, ontology_graph, rules, zone_grid, as_of=as_of)
+    run_reasoning(db_url, ontology_graph, rules, as_of=as_of)
 
 
 @router.get("/context.jsonld")

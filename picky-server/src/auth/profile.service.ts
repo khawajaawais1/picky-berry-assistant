@@ -19,6 +19,8 @@ interface ProfileRow extends QueryResultRow {
   privacy_level: string;
   background_location: boolean;
   alert_radius_km: number;
+  quiet_hours_start: number | null;
+  quiet_hours_end: number | null;
   species_interest: string[];
   lang: string;
   created_at: Date;
@@ -34,7 +36,8 @@ export class ProfileService {
   async getProfile(userId: string): Promise<Record<string, unknown>> {
     const result = await this.database.pool.query<ProfileRow>(
       `SELECT id, email, email_verified_at, nickname, role, privacy_level,
-              background_location, alert_radius_km, species_interest, lang, created_at
+              background_location, alert_radius_km, quiet_hours_start, quiet_hours_end,
+              species_interest, lang, created_at
        FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [userId],
     );
@@ -53,6 +56,27 @@ export class ProfileService {
     if (input.nickname !== undefined && !input.nickname.trim()) {
       throw new UnprocessableEntityException('Nickname cannot be blank.');
     }
+    const hasQuietStart = input.quiet_hours_start !== undefined;
+    const hasQuietEnd = input.quiet_hours_end !== undefined;
+    if (hasQuietStart !== hasQuietEnd) {
+      throw new UnprocessableEntityException(
+        'quiet_hours_start and quiet_hours_end must be provided together.',
+      );
+    }
+    if (hasQuietStart && hasQuietEnd) {
+      const start = input.quiet_hours_start;
+      const end = input.quiet_hours_end;
+      if ((start === null) !== (end === null)) {
+        throw new UnprocessableEntityException(
+          'quiet_hours_start and quiet_hours_end must both be null or both be hours.',
+        );
+      }
+      if (start !== null && end !== null && start === end) {
+        throw new UnprocessableEntityException(
+          'quiet_hours_start and quiet_hours_end must differ.',
+        );
+      }
+    }
     if (input.species_interest) {
       await Promise.all(
         input.species_interest.map((code) => this.species.validate(code)),
@@ -69,6 +93,12 @@ export class ProfileService {
       values.push(input.alert_radius_km);
       updates.push(`alert_radius_km = $${values.length}`);
     }
+    if (hasQuietStart && hasQuietEnd) {
+      values.push(input.quiet_hours_start);
+      updates.push(`quiet_hours_start = $${values.length}`);
+      values.push(input.quiet_hours_end);
+      updates.push(`quiet_hours_end = $${values.length}`);
+    }
     if (input.species_interest !== undefined) {
       values.push(input.species_interest);
       updates.push(`species_interest = $${values.length}`);
@@ -82,7 +112,8 @@ export class ProfileService {
       `UPDATE users SET ${updates.join(', ')}
        WHERE id = $1 AND deleted_at IS NULL
        RETURNING id, email, email_verified_at, nickname, role, privacy_level,
-                 background_location, alert_radius_km, species_interest, lang, created_at`,
+                 background_location, alert_radius_km, quiet_hours_start, quiet_hours_end,
+                 species_interest, lang, created_at`,
       values,
     );
     if (!result.rows[0]) throw new NotFoundException('User not found.');
@@ -165,7 +196,8 @@ export class ProfileService {
   async exportData(userId: string): Promise<Record<string, unknown>> {
     const profile = await this.database.pool.query<ProfileRow>(
       `SELECT id, email, email_verified_at, nickname, role, privacy_level,
-              background_location, alert_radius_km, species_interest, lang, created_at
+              background_location, alert_radius_km, quiet_hours_start, quiet_hours_end,
+              species_interest, lang, created_at
        FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [userId],
     );
@@ -221,6 +253,8 @@ export class ProfileService {
       privacy_level: row.privacy_level,
       background_location: row.background_location,
       alert_radius_km: row.alert_radius_km,
+      quiet_hours_start: row.quiet_hours_start,
+      quiet_hours_end: row.quiet_hours_end,
       species_interest: row.species_interest,
       lang: row.lang,
       created_at: new Date(row.created_at).toISOString(),

@@ -51,6 +51,22 @@ class TestIsQuietHours:
         assert MAX_ALERTS_PER_DAY == 2
         assert ZONE_COOLDOWN_DAYS == 3
 
+    def test_disabled_quiet_hours_never_suppresses(self):
+        assert is_quiet_hours(self._t(23), start_hour=None, end_hour=None) is False
+        assert is_quiet_hours(self._t(3), start_hour=None, end_hour=None) is False
+
+    def test_custom_overnight_window(self):
+        assert is_quiet_hours(self._t(22), start_hour=23, end_hour=6) is False
+        assert is_quiet_hours(self._t(23), start_hour=23, end_hour=6) is True
+        assert is_quiet_hours(self._t(5), start_hour=23, end_hour=6) is True
+        assert is_quiet_hours(self._t(6), start_hour=23, end_hour=6) is False
+
+    def test_custom_daytime_window(self):
+        assert is_quiet_hours(self._t(8), start_hour=9, end_hour=17) is False
+        assert is_quiet_hours(self._t(9), start_hour=9, end_hour=17) is True
+        assert is_quiet_hours(self._t(16), start_hour=9, end_hour=17) is True
+        assert is_quiet_hours(self._t(17), start_hour=9, end_hour=17) is False
+
 
 class TestPushAlertsLayer6Guards:
     """Verify the Layer-6 throttle guards inside push_alerts."""
@@ -79,13 +95,49 @@ class TestPushAlertsLayer6Guards:
         result = push_alerts("postgresql://test", [self._alert(confidence="low")], fcm_app=None)
         assert result == {"sent": 0, "failed": 0, "skipped": 1}
 
+    @patch("app.modules.push.fcm._fetch_devices_for_species",
+           return_value=[{"user_id": "u1", "fcm_token": "tok1"}])
     @patch("app.modules.push.throttle.is_quiet_hours", return_value=True)
-    def test_quiet_hours_suppresses_all(self, _mock):
+    def test_quiet_hours_suppresses_all(self, _mock, _dev):
         from app.modules.push.fcm import push_alerts
 
         result = push_alerts("postgresql://test", [self._alert(score=80)], fcm_app=None)
         assert result["sent"] == 0
         assert result["skipped"] == 1
+
+    @patch("app.modules.push.fcm._fetch_devices_for_species", return_value=[
+        {"user_id": "u1", "fcm_token": "tok1", "quiet_hours_start": 21, "quiet_hours_end": 7},
+        {"user_id": "u2", "fcm_token": "tok2", "quiet_hours_start": None, "quiet_hours_end": None},
+    ])
+    @patch("app.modules.push.throttle.user_alert_count_today", return_value=0)
+    @patch("app.modules.push.throttle.zone_cooldown_active", return_value=False)
+    @patch("app.modules.push.throttle.log_push")
+    def test_per_user_quiet_hours_only_skips_quiet_user(self, _log, _cd, _rate, _dev):
+        at_22 = dt.datetime(2026, 8, 1, 22, 0, tzinfo=HELSINKI)
+        messaging = MagicMock()
+        for cls in ("MulticastMessage", "Notification", "AndroidConfig", "APNSConfig", "APNSPayload", "Aps"):
+            setattr(messaging, cls, MagicMock(return_value=MagicMock()))
+        messaging.send_each_for_multicast.return_value = MagicMock(
+            success_count=1, failure_count=0, responses=[MagicMock(success=True)]
+        )
+        fb = MagicMock()
+        fb.messaging = messaging
+        real_is_quiet = is_quiet_hours
+        with (
+            patch("app.modules.push.throttle.is_quiet_hours",
+                  side_effect=lambda start_hour=QUIET_START_HOUR, end_hour=QUIET_END_HOUR: real_is_quiet(
+                      at_22, start_hour=start_hour, end_hour=end_hour
+                  )),
+            patch.dict("sys.modules", {"firebase_admin": fb, "firebase_admin.messaging": messaging}),
+        ):
+            from app.modules.push.fcm import push_alerts
+
+            result = push_alerts("postgresql://test", [self._alert(score=80)], fcm_app=None)
+
+        assert result["sent"] == 1
+        assert result["skipped"] == 1
+        messaging.MulticastMessage.assert_called_once()
+        assert messaging.MulticastMessage.call_args.kwargs["tokens"] == ["tok2"]
 
     @patch("app.modules.push.throttle.is_quiet_hours", return_value=False)
     @patch("app.modules.push.fcm._fetch_devices_for_species", return_value=[])

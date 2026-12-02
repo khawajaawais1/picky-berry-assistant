@@ -21,6 +21,22 @@ export class UpdateProfileDto {
   @Max(100)
   alert_radius_km?: number;
 
+  @ValidateIf(
+    (_object, value: unknown) => value !== undefined && value !== null,
+  )
+  @IsInt()
+  @Min(0)
+  @Max(23)
+  quiet_hours_start?: number | null;
+
+  @ValidateIf(
+    (_object, value: unknown) => value !== undefined && value !== null,
+  )
+  @IsInt()
+  @Min(0)
+  @Max(23)
+  quiet_hours_end?: number | null;
+
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsArray()
   @IsString({ each: true })
