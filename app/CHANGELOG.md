@@ -7,6 +7,8 @@ recorded in [docs/adr/](docs/adr/).
 
 ## [Unreleased]
 
+## [0.5.6] - 2026-12-02
+
 ### Fixed
 
 - When "Your recent activity could not be read." shows on the Visits screen, it now has a "Try again"
