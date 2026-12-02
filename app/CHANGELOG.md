@@ -7,6 +7,8 @@ recorded in [docs/adr/](docs/adr/).
 
 ## [Unreleased]
 
+## [0.5.8] - 2026-12-02
+
 ### Fixed
 
 - Saving a zone now says it worked. Tapping the bookmark on a zone's screen shows "Zone saved.
