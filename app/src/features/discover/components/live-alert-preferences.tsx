@@ -12,6 +12,7 @@ import { interpolate, useTranslation } from '@/services/i18n';
 import type { PushPort, RegisterDevice } from '@/services/push';
 
 import { formatRadius } from '../domain/alert-radius';
+import { formatQuietHours } from '../domain/quiet-hours';
 import { isSpecies } from '../domain/species';
 import { SPECIES_LABEL_KEY } from './species-copy';
 
@@ -30,10 +31,9 @@ export type LiveAlertPreferencesProps = {
  *   registers this phone (`POST /me/devices`); turning it off opens the phone's settings, because an
  *   app cannot take its own permission back. Where there is no push the row says so and draws no
  *   switch.
- * - **Search radius** and **Species** are the account's (`GET /me`), changed on the Alert
- *   preferences screen the rows open. A species code the app cannot name is left out.
- * - **Quiet hours** has no field in the contract, so the row says it is not offered yet rather than
- *   drawing the design's 21:00–07:00 as if it were this account's.
+ * - **Search radius**, **Quiet hours** and **Species** are the account's (`GET /me`), changed on
+ *   the Alert preferences screen the rows open. A species code the app cannot name is left out.
+ *   When talking to an older API that omits quiet hours, the row says it is not offered yet.
  *
  * The card's last line says where the settings are kept and that the service sends no alert yet:
  * the backend stores the token and sends nothing.
@@ -152,7 +152,12 @@ export function LiveAlertPreferences({
           />
           <LiveRow
             label={t('discover.alert.preferences.quiet')}
-            value={t('discover.alert.preferences.quietUnset')}
+            onPress={profile.quietHours === undefined ? undefined : onOpenPreferences}
+            value={
+              profile.quietHours === undefined
+                ? t('discover.alert.preferences.quietUnset')
+                : formatQuietHours(profile.quietHours, t('discover.alert.preferences.quietOff'))
+            }
           />
           <LiveRow
             label={t('discover.alert.preferences.species')}

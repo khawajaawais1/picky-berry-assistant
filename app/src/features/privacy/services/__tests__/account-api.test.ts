@@ -191,12 +191,47 @@ describe('createAccountApi', () => {
       });
     });
 
+    it('sends quiet hours as start/end whole hours or null/null to disable', async () => {
+      const { fetchImpl, account } = api({
+        status: 200,
+        body: { ...PROFILE, quiet_hours_start: 22, quiet_hours_end: 8 },
+      });
+
+      const updated = await account.updateProfile({
+        quietHours: { startHour: 22, endHour: 8 },
+      });
+      expect(JSON.parse(fetchImpl.mock.calls[0]![1].body!)).toEqual({
+        quiet_hours_start: 22,
+        quiet_hours_end: 8,
+      });
+      expect(updated).toEqual({
+        ok: true,
+        profile: expect.objectContaining({ quietHours: { startHour: 22, endHour: 8 } }),
+      });
+
+      const disabled = api({
+        status: 200,
+        body: { ...PROFILE, quiet_hours_start: null, quiet_hours_end: null },
+      });
+      const off = await disabled.account.updateProfile({ quietHours: null });
+      expect(JSON.parse(disabled.fetchImpl.mock.calls[0]![1].body!)).toEqual({
+        quiet_hours_start: null,
+        quiet_hours_end: null,
+      });
+      expect(off).toEqual({
+        ok: true,
+        profile: expect.objectContaining({ quietHours: null }),
+      });
+    });
+
     it.each<[string, Parameters<ReturnType<typeof createAccountApi>['updateProfile']>[0]]>([
       ['nothing', {}],
       ['an empty nickname', { nickname: '   ' }],
       ['a nickname over 30 characters', { nickname: 'x'.repeat(31) }],
       ['a radius outside 1–100 km', { alertRadiusKm: 101 }],
       ['a radius that is not whole', { alertRadiusKm: 1.5 }],
+      ['quiet hours outside 0–23', { quietHours: { startHour: 24, endHour: 7 } }],
+      ['equal quiet hours', { quietHours: { startHour: 21, endHour: 21 } }],
     ])('refuses to send %s', async (_, patch) => {
       const { fetchImpl, account } = api({ status: 200, body: PROFILE });
 

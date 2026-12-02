@@ -22,10 +22,22 @@ QUIET_START_HOUR = 21   # 21:00 Helsinki
 QUIET_END_HOUR = 7      # 07:00 Helsinki
 
 
-def is_quiet_hours(now: dt.datetime | None = None) -> bool:
-    """True when local Helsinki time is between 21:00 and 07:00."""
-    t = (now or dt.datetime.now(HELSINKI)).astimezone(HELSINKI).time()
-    return t.hour >= QUIET_START_HOUR or t.hour < QUIET_END_HOUR
+def is_quiet_hours(
+    now: dt.datetime | None = None,
+    start_hour: int | None = QUIET_START_HOUR,
+    end_hour: int | None = QUIET_END_HOUR,
+) -> bool:
+    """True when local Helsinki time falls inside [start_hour, end_hour).
+
+    When either bound is None (user disabled quiet hours) or start == end, returns False.
+    Supports both overnight windows (e.g. 21 -> 7) and daytime windows (e.g. 9 -> 17).
+    """
+    if start_hour is None or end_hour is None or start_hour == end_hour:
+        return False
+    hour = (now or dt.datetime.now(HELSINKI)).astimezone(HELSINKI).hour
+    if start_hour > end_hour:
+        return hour >= start_hour or hour < end_hour
+    return start_hour <= hour < end_hour
 
 
 def user_alert_count_today(db_url: str, user_id: str) -> int:

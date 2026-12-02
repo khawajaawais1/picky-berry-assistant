@@ -46,11 +46,13 @@ export {
   parseProfile,
   type AccountApi,
   ALERT_RADIUS_KM,
+  QUIET_HOUR_BOUNDS,
   type AccountProfile,
   type DeleteAccountResult,
   type DeviceRegistration,
   type PrivacyLevel,
   type ProfilePatch,
+  type QuietHours,
   type RegisterDeviceResult,
 } from './services/account-api';
 export { appAccountApi, appProfileApi } from './services/app-account-api';

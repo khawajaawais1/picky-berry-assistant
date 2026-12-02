@@ -27,6 +27,12 @@ export type AccountLanguage = 'fi' | 'en';
 /** The bounds `PATCH /me` holds the alert radius to, in whole kilometres. */
 export const ALERT_RADIUS_KM = { min: 1, max: 100 } as const;
 
+/** Whole-hour bounds (0–23, Europe/Helsinki) for per-user quiet hours. */
+export const QUIET_HOUR_BOUNDS = { min: 0, max: 23 } as const;
+
+/** Quiet-hours window in whole Helsinki hours, or `null` when quiet hours are off. */
+export type QuietHours = { startHour: number; endHour: number } | null;
+
 /** The longest nickname `PATCH /me` accepts. */
 export const NICKNAME_MAX_LENGTH = 30;
 
@@ -36,6 +42,8 @@ export type AccountProfile = {
   nickname: string | null;
   lang: AccountLanguage;
   alertRadiusKm: number;
+  /** Present when the API supports per-user quiet hours; `null` means quiet hours are off. */
+  quietHours?: QuietHours;
   /** Species codes as the service sent them. Which of them the app can name is the reader's. */
   speciesInterest: string[];
   privacyLevel: PrivacyLevel;
@@ -44,6 +52,7 @@ export type AccountProfile = {
 export type ProfilePatch = {
   nickname?: string;
   alertRadiusKm?: number;
+  quietHours?: QuietHours;
   speciesInterest?: readonly string[];
   lang?: AccountLanguage;
 };
@@ -91,6 +100,8 @@ export function parseProfile(body: unknown): AccountProfile | null {
     nickname,
     lang,
     alert_radius_km: radius,
+    quiet_hours_start: quietStart,
+    quiet_hours_end: quietEnd,
     species_interest: species,
     privacy_level: privacyLevel,
   } = body;
@@ -103,12 +114,24 @@ export function parseProfile(body: unknown): AccountProfile | null {
   if (!Array.isArray(species) || !species.every((code) => typeof code === 'string')) return null;
   if (!isPrivacyLevel(privacyLevel)) return null;
 
+  let quietHours: QuietHours | undefined;
+  if (quietStart !== undefined || quietEnd !== undefined) {
+    if (quietStart === null && quietEnd === null) {
+      quietHours = null;
+    } else if (isQuietHour(quietStart) && isQuietHour(quietEnd) && quietStart !== quietEnd) {
+      quietHours = { startHour: quietStart, endHour: quietEnd };
+    } else {
+      return null;
+    }
+  }
+
   return {
     email,
     emailVerified: verified,
     nickname,
     lang,
     alertRadiusKm: radius,
+    ...(quietHours === undefined ? {} : { quietHours }),
     speciesInterest: [...(species as string[])],
     privacyLevel,
   };
@@ -120,6 +143,15 @@ function isRadius(value: unknown): value is number {
     Number.isInteger(value) &&
     value >= ALERT_RADIUS_KM.min &&
     value <= ALERT_RADIUS_KM.max
+  );
+}
+
+function isQuietHour(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= QUIET_HOUR_BOUNDS.min &&
+    value <= QUIET_HOUR_BOUNDS.max
   );
 }
 
@@ -145,6 +177,21 @@ function patchBody(patch: ProfilePatch): Record<string, unknown> {
       );
     }
     body.alert_radius_km = patch.alertRadiusKm;
+  }
+  if (patch.quietHours !== undefined) {
+    if (patch.quietHours === null) {
+      body.quiet_hours_start = null;
+      body.quiet_hours_end = null;
+    } else {
+      const { startHour, endHour } = patch.quietHours;
+      if (!isQuietHour(startHour) || !isQuietHour(endHour) || startHour === endHour) {
+        throw new RangeError(
+          `quiet hours are distinct whole hours ${QUIET_HOUR_BOUNDS.min}–${QUIET_HOUR_BOUNDS.max}`,
+        );
+      }
+      body.quiet_hours_start = startHour;
+      body.quiet_hours_end = endHour;
+    }
   }
   if (patch.speciesInterest !== undefined) body.species_interest = [...patch.speciesInterest];
   if (patch.lang !== undefined) body.lang = patch.lang;

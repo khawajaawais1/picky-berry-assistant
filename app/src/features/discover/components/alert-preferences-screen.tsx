@@ -9,6 +9,7 @@ import { useAccountProfile, type ProfileApi, type ProfilePatch } from '@/feature
 import { useTranslation } from '@/services/i18n';
 
 import { ALERT_RADII_KM, formatRadius } from '../domain/alert-radius';
+import { parseQuietHoursKey, quietHoursKey, quietHoursOptions } from '../domain/quiet-hours';
 import { isSpecies, type Species } from '../domain/species';
 import { SpeciesChips } from './species-chips';
 
@@ -97,6 +98,21 @@ export function AlertPreferencesScreen({ accountApi, onBack }: AlertPreferencesS
                 value={String(profile.alertRadiusKm)}
               />
             </View>
+
+            {profile.quietHours !== undefined ? (
+              <View className="w-full gap-cardGap">
+                <AppText variant="cardTitle">{t('discover.alert.preferences.quiet')}</AppText>
+                <ChoiceChips<string>
+                  label={t('discover.alert.preferences.quiet')}
+                  onChange={(next) => void change({ quietHours: parseQuietHoursKey(next) })}
+                  options={quietHoursOptions(
+                    profile.quietHours,
+                    t('discover.alert.preferences.quietOff'),
+                  )}
+                  value={quietHoursKey(profile.quietHours)}
+                />
+              </View>
+            ) : null}
 
             <View className="w-full gap-cardGap">
               <AppText variant="cardTitle">{t('discover.alert.preferences.species')}</AppText>

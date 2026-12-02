@@ -77,6 +77,8 @@ export interface UsersTable {
   privacy_level: string;
   background_location: boolean;
   alert_radius_km: number;
+  quiet_hours_start: number | null;
+  quiet_hours_end: number | null;
   species_interest: string[];
   lang: string;
   email_verified_at: Timestamp | null;
