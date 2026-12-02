@@ -97,6 +97,87 @@ def _run_job_background(db_url: str, ontology_graph, rules: list, as_of) -> None
     run_reasoning(db_url, ontology_graph, rules, as_of=as_of)
 
 
+@router.post("/dev/seed-zone-scores", status_code=200, tags=["ops", "dev"])
+def seed_zone_scores(count: int = 10) -> dict[str, Any]:
+    """Demo helper: write `count` random ripe scores into zone_scores_current.
+
+    Picks (zone, species) pairs from zone_species where suitability >= 0.50 and
+    upserts them with score 70-95, confidence 'medium', ripeness 'ripe'. Lets you
+    demo the alert pipeline outside berry season when picky-server's daily job
+    produces off_season rows. picky-server's next daily run will overwrite these
+    seeds — re-call this endpoint before each demo.
+    """
+    import json
+    import random
+
+    db_url = os.environ.get("DATABASE_URL")
+    if not db_url:
+        raise HTTPException(status_code=503, detail="DATABASE_URL not set")
+
+    from sqlalchemy import create_engine, text
+
+    eng = create_engine(db_url, future=True)
+    rows_written: list[dict[str, Any]] = []
+    with eng.begin() as conn:
+        picks = conn.execute(
+            text(
+                """
+                SELECT z.id::text               AS zone_id,
+                       COALESCE(z.name, z.id::text) AS zone_name,
+                       zs.species,
+                       zs.suitability::float    AS suitability
+                FROM zones z
+                JOIN zone_species zs ON zs.zone_id = z.id
+                WHERE zs.suitability >= 0.50
+                ORDER BY random()
+                LIMIT :n
+                """
+            ),
+            {"n": count},
+        ).mappings().all()
+
+        for pick in picks:
+            score = random.randint(70, 95)
+            explanation = {
+                "model_version": "demo-seed-v1",
+                "rules_version": "demo-seed-v1",
+                "reasons": ["in_ripe_window", "good_site", "demo_seed"],
+                "inputs": {"seeded": True},
+            }
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO zone_scores_current
+                      (zone_id, species, score, confidence, ripeness, s_model, s_reports,
+                       n_eff, band_width, explanation, computed_at)
+                    VALUES
+                      (CAST(:zone_id AS uuid), :species, :score, 'medium', 'ripe',
+                       :score, NULL, 0, NULL, CAST(:explanation AS jsonb), now())
+                    ON CONFLICT (species, zone_id) DO UPDATE SET
+                       score = EXCLUDED.score, confidence = EXCLUDED.confidence,
+                       ripeness = EXCLUDED.ripeness, s_model = EXCLUDED.s_model,
+                       s_reports = NULL, n_eff = 0, band_width = NULL,
+                       explanation = EXCLUDED.explanation, computed_at = now()
+                    """
+                ),
+                {
+                    "zone_id": pick["zone_id"],
+                    "species": pick["species"],
+                    "score": score,
+                    "explanation": json.dumps(explanation),
+                },
+            )
+            rows_written.append({
+                "zoneId": pick["zone_id"],
+                "zoneName": pick["zone_name"],
+                "species": pick["species"],
+                "score": score,
+                "suitability": pick["suitability"],
+            })
+
+    return {"seeded": len(rows_written), "rows": rows_written}
+
+
 @router.get("/context.jsonld")
 def jsonld_context(request: Request) -> Response:
     """The committed JSON-LD context, served so a payload's IRIs resolve (F3)."""
