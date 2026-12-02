@@ -20,3 +20,6 @@ package-lock.json
 # A verbatim copy of the data team's published stub (data/test_zones.geojson).
 # Reformatting it would break the equality test that keeps the two in step.
 assets/data/test-zones.json
+
+# Vendored MapLibre GL web worker bundle (copied verbatim from maplibre-gl/dist/).
+public/maplibre-gl-worker.mjs

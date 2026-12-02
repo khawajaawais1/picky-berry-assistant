@@ -55,8 +55,8 @@ export default defineConfig({
       EXPO_PUBLIC_ZONE_SOURCE: 'stub',
     },
   },
-  // The production spec belongs to the other config, which is the only place it can run
-  // against a bundle built for people.
-  testIgnore: /production-export\.spec\.ts/,
+  // The production and full-workflow specs belong to their own configs (`playwright.production.config.ts`
+  // and `playwright.e2e.config.ts`), which build the bundle with the environment each suite expects.
+  testIgnore: /production-export\.spec\.ts|workflows\.spec\.ts/,
   use: { baseURL: BASE_URL },
 });

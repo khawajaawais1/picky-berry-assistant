@@ -1,4 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import type { Page, Route } from '@playwright/test';
+
+const PILOT_ZONES_DETAIL = {
+  ...JSON.parse(readFileSync(join(__dirname, '..', 'assets', 'data', 'test-zones.json'), 'utf8')),
+  meta: { mode: 'detail' },
+};
 
 /**
  * The team API's account endpoints (`/auth/*`, `/me`), faked in the browser for the built web
@@ -14,6 +22,7 @@ import type { Page, Route } from '@playwright/test';
  * is answered before the request it guards.
  */
 export const FAKE_API_ORIGIN = 'https://picky-api.invalid';
+export const FAKE_REASONING_ORIGIN = 'https://picky-reasoning.invalid';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -98,8 +107,25 @@ function zoneAnalytics(zoneId: string) {
 
 export async function fakeAccountService(page: Page): Promise<void> {
   const nicknames = new Map<string, string | null>();
+  const privacyLevels = new Map<string, string>();
+  const alertRadii = new Map<string, number>();
+  const quietHours = new Map<string, { start: number | null; end: number | null }>();
+  const speciesInterests = new Map<string, string[]>();
+  const languages = new Map<string, string>();
   const emailByToken = new Map<string, string>();
   const usedResetTokens = new Set<string>();
+  const submittedReports: {
+    id: string;
+    client_id: string;
+    zone_id: string;
+    zone_name: string;
+    species: string;
+    rating: number;
+    amount_l: number | null;
+    minutes: number | null;
+    trust: string;
+    recorded_at: string;
+  }[] = [];
   let issued = 0;
 
   function session(email: string) {
@@ -120,6 +146,7 @@ export async function fakeAccountService(page: Page): Promise<void> {
   }
 
   function profile(email: string) {
+    const qh = quietHours.get(email) ?? { start: 21, end: 7 };
     return {
       id: '00000000-0000-4000-8000-000000000001',
       email,
@@ -127,11 +154,13 @@ export async function fakeAccountService(page: Page): Promise<void> {
       email_verified: true,
       nickname: nicknames.get(email) ?? null,
       role: 'picker',
-      privacy_level: 'private',
+      privacy_level: privacyLevels.get(email) ?? 'private',
       background_location: false,
-      alert_radius_km: 10,
-      species_interest: [],
-      lang: 'en',
+      alert_radius_km: alertRadii.get(email) ?? 10,
+      quiet_hours_start: qh.start,
+      quiet_hours_end: qh.end,
+      species_interest: speciesInterests.get(email) ?? [],
+      lang: languages.get(email) ?? 'en',
       created_at: '2026-11-21T12:00:00.000Z',
     };
   }
@@ -295,12 +324,56 @@ export async function fakeAccountService(page: Page): Promise<void> {
           return;
         }
         if (request.method() === 'DELETE') {
+          if (body.password === 'wrong-password') {
+            await answer(route, 401, {
+              error: { code: 'INVALID_CREDENTIALS', message: 'wrong password' },
+              request_id: 'del',
+            });
+            return;
+          }
           await answer(route, 204);
+          return;
+        }
+        if (request.method() === 'PATCH') {
+          if (typeof body.nickname === 'string') nicknames.set(owner, body.nickname);
+          if (typeof body.alert_radius_km === 'number') alertRadii.set(owner, body.alert_radius_km);
+          if ('quiet_hours_start' in body && 'quiet_hours_end' in body) {
+            quietHours.set(owner, {
+              start: typeof body.quiet_hours_start === 'number' ? body.quiet_hours_start : null,
+              end: typeof body.quiet_hours_end === 'number' ? body.quiet_hours_end : null,
+            });
+          }
+          if (Array.isArray(body.species_interest)) {
+            speciesInterests.set(
+              owner,
+              body.species_interest.filter((s): s is string => typeof s === 'string'),
+            );
+          }
+          if (body.lang === 'en' || body.lang === 'fi') languages.set(owner, body.lang);
+          await answer(route, 200, profile(owner));
           return;
         }
         await answer(route, 200, profile(owner));
         return;
       }
+      case '/api/v1/me/privacy': {
+        const token = (request.headers()['authorization'] ?? '').replace(/^Bearer /, '');
+        const owner = emailByToken.get(token);
+        if (owner === undefined) {
+          await answer(route, 401, {
+            error: { code: 'UNAUTHORIZED', message: 'x' },
+            request_id: 'p',
+          });
+          return;
+        }
+        const level = typeof body.privacy_level === 'string' ? body.privacy_level : 'private';
+        privacyLevels.set(owner, level);
+        await answer(route, 200, { privacy_level: level });
+        return;
+      }
+      case '/api/v1/me/devices':
+        await answer(route, 204);
+        return;
       case '/api/v1/me/export': {
         const token = (request.headers()['authorization'] ?? '').replace(/^Bearer /, '');
         const owner = emailByToken.get(token) ?? '';
@@ -313,7 +386,109 @@ export async function fakeAccountService(page: Page): Promise<void> {
         });
         return;
       }
+      case '/api/v1/reports': {
+        const ratings = Array.isArray(body.ratings)
+          ? (body.ratings as Record<string, unknown>[])
+          : [];
+        const first = ratings[0] ?? {};
+        const created = {
+          id: `00000000-0000-4000-8000-0000000001${String(submittedReports.length + 1).padStart(2, '0')}`,
+          client_id: String(body.submission_id ?? ''),
+          zone_id: String(body.zone_id ?? ''),
+          zone_name: 'Laajavuori 1',
+          species: String(first.species ?? 'lingonberry'),
+          rating: typeof first.rating === 'number' ? first.rating : 4,
+          amount_l: typeof first.amount_l === 'number' ? first.amount_l : null,
+          minutes: 45,
+          trust: 'trusted',
+          recorded_at: String(body.recorded_at ?? '2026-08-28T10:55:00.000Z'),
+        };
+        submittedReports.push(created);
+        await answer(route, 201, created);
+        return;
+      }
+      case '/api/v1/me/reports':
+        await answer(route, 200, { reports: submittedReports });
+        return;
+      case '/api/v1/me/season':
+        await answer(route, 200, {
+          year: 2026,
+          visit_count: 18,
+          report_count: 7 + submittedReports.length,
+          zones_visited: 12,
+          stay_hours: 10.3,
+          median_minutes: 48,
+          harvested_kg: 4.5,
+          harvested_l: 6.2,
+          kg_per_hour: 0.44,
+          l_per_hour: 0.6,
+          harvest_by_report: [
+            {
+              report_id: 'r-1',
+              zone_name: 'Laajavuori 1',
+              kilograms: 1.5,
+              litres: 2.0,
+              recorded_at: '2026-08-28T10:00:00.000Z',
+            },
+          ],
+        });
+        return;
+      case '/api/v1/zones':
+        await answer(route, 200, PILOT_ZONES_DETAIL);
+        return;
+      case '/api/v1/visits':
+        if (request.method() === 'POST') {
+          await answer(route, 201, {
+            id: '00000000-0000-4000-8000-000000000299',
+            client_id: String(body.client_id ?? '00000000-0000-4000-8000-000000000298'),
+            zone_id: String(body.zone_id ?? 'cc0e7929-de9f-516a-9049-7a25a1a6d092'),
+            zone_name: 'Laajavuori 1',
+            entered_at: String(body.entered_at ?? '2026-08-28T09:00:00.000Z'),
+            exited_at: String(body.exited_at ?? '2026-08-28T09:06:00.000Z'),
+            duration_seconds:
+              typeof body.duration_seconds === 'number' ? body.duration_seconds : 360,
+            status: 'accepted',
+          });
+          return;
+        }
+        await answer(route, 200, {
+          visits: [
+            {
+              id: '00000000-0000-4000-8000-000000000201',
+              client_id: '00000000-0000-4000-8000-000000000202',
+              zone_id: 'cc0e7929-de9f-516a-9049-7a25a1a6d092',
+              zone_name: 'Laajavuori 1',
+              entered_at: '2026-08-28T09:00:00.000Z',
+              exited_at: '2026-08-28T09:52:00.000Z',
+              duration_seconds: 3120,
+              status: 'accepted',
+            },
+          ],
+          next_cursor: null,
+        });
+        return;
       default:
+        if (path.startsWith('/api/v1/visits/') && path.endsWith('/feedback')) {
+          const ratings = Array.isArray(body.ratings)
+            ? (body.ratings as Record<string, unknown>[])
+            : [];
+          const first = ratings[0] ?? {};
+          const created = {
+            id: `00000000-0000-4000-8000-0000000001${String(submittedReports.length + 1).padStart(2, '0')}`,
+            client_id: String(body.submission_id ?? ''),
+            zone_id: 'cc0e7929-de9f-516a-9049-7a25a1a6d092',
+            zone_name: 'Laajavuori 1',
+            species: String(first.species ?? 'bilberry'),
+            rating: typeof first.rating === 'number' ? first.rating : 5,
+            amount_l: typeof first.amount_l === 'number' ? first.amount_l : null,
+            minutes: 6,
+            trust: 'trusted',
+            recorded_at: String(body.recorded_at ?? new Date().toISOString()),
+          };
+          submittedReports.push(created);
+          await answer(route, 201, created);
+          return;
+        }
         if (path.startsWith('/api/v1/analytics/zones/')) {
           // `/zone-reports` asks for the zone's trends; the id is the path's own last segment.
           await answer(
@@ -321,6 +496,38 @@ export async function fakeAccountService(page: Page): Promise<void> {
             200,
             zoneAnalytics(decodeURIComponent(path.slice('/api/v1/analytics/zones/'.length))),
           );
+          return;
+        }
+        if (path.startsWith('/api/v1/zones/') && path.endsWith('/reports')) {
+          const zoneId = decodeURIComponent(
+            path.slice('/api/v1/zones/'.length, -'/reports'.length),
+          );
+          await answer(route, 200, {
+            zone_id: zoneId,
+            zone_name: 'Laajavuori 1',
+            count_7d: 2 + submittedReports.length,
+            reports: [
+              ...submittedReports,
+              {
+                id: '00000000-0000-4000-8000-000000000301',
+                species: 'lingonberry',
+                rating: 4,
+                amount_l: 2.5,
+                minutes: 52,
+                trust: 'trusted',
+                recorded_at: '2026-08-28T10:00:00.000Z',
+              },
+              {
+                id: '00000000-0000-4000-8000-000000000302',
+                species: 'bilberry',
+                rating: 5,
+                amount_l: 1.8,
+                minutes: 35,
+                trust: 'unverified',
+                recorded_at: '2026-08-27T14:30:00.000Z',
+              },
+            ],
+          });
           return;
         }
         if (order !== null && path === `/api/v1/market/orders/${String(order.id)}`) {
@@ -332,5 +539,56 @@ export async function fakeAccountService(page: Page): Promise<void> {
           request_id: 'harness',
         });
     }
+  });
+}
+
+/**
+ * The reasoning backend (`GET /api/v1/alerts`, feature 6.7), faked on its `.invalid` origin.
+ * Kept separate from `fakeAccountService` so tests that expect the alerts feed to fail still do.
+ */
+export async function fakeReasoningService(page: Page): Promise<void> {
+  await page.route(`${FAKE_REASONING_ORIGIN}/**`, async (route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/v1/alerts') {
+      await route.fulfill({
+        status: 200,
+        headers: { ...CORS, 'Content-Type': 'application/json' },
+        body: JSON.stringify([
+          {
+            ruleId: 'ripe-peak-high-yield',
+            zoneId: 'cc0e7929-de9f-516a-9049-7a25a1a6d092',
+            zoneNumber: 'Laajavuori 1',
+            species: 'bilberry',
+            score: 88,
+            confidence: 'high',
+            ripeness: 'ripe',
+            sentence: 'Bilberries in Laajavuori 1 are ripe with high yield confidence.',
+          },
+          {
+            ruleId: 'ripening-early-signal',
+            zoneId: 'cc0e7929-de9f-516a-9049-7a25a1a6d092',
+            zoneNumber: 'Laajavuori 1',
+            species: 'lingonberry',
+            score: 74,
+            confidence: 'medium',
+            ripeness: 'ripening',
+            sentence: 'Lingonberries in Laajavuori 1 are starting to ripen.',
+          },
+        ]),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 404,
+      headers: { ...CORS, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ error: { code: 'NOT_FOUND', message: 'not faked' } }),
+    });
   });
 }
