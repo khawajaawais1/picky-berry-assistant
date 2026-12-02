@@ -43,6 +43,12 @@ export type ScreenProps = ViewProps & {
    * well above the bar.
    */
   edges?: Edge[];
+  /**
+   * Controls that stay put at the foot of the screen while the content scrolls above them: laid
+   * out once, beside the scroll view rather than in it, so content that arrives late cannot move
+   * them under a finger (a zone's page, tester run 2026-12-02).
+   */
+  footer?: ReactNode;
   children?: ReactNode;
 };
 
@@ -62,6 +68,7 @@ export function Screen({
   scroll = true,
   scrollRef,
   edges = ['top', 'bottom'],
+  footer,
   children,
   style,
   ...rest
@@ -140,6 +147,16 @@ export function Screen({
       ) : (
         <View style={[styles.scrollContent, styles.fill]}>{content}</View>
       )}
+      {footer ? (
+        <View
+          style={[styles.footer, { backgroundColor: colors.background }]}
+          testID="screen-footer"
+        >
+          <View className="w-full px-lg pb-md pt-md" style={styles.footerContent}>
+            {footer}
+          </View>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -168,6 +185,13 @@ const styles = StyleSheet.create({
   },
   fill: {
     flex: 1,
+  },
+  footer: {
+    alignItems: 'center',
+    width: '100%',
+  },
+  footerContent: {
+    maxWidth: layout.maxContentWidth,
   },
   content: {
     alignItems: 'center',

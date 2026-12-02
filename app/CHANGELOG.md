@@ -7,6 +7,18 @@ recorded in [docs/adr/](docs/adr/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Saving a zone now says it worked. Tapping the bookmark on a zone's screen shows "Zone saved.
+  Find it in Saved spots." (or "Zone removed from Saved spots.") right beside it, which screen
+  readers announce. Before, the bookmark's fill was the only sign, and testers could not tell
+  whether the save had worked.
+- A zone's screen no longer jumps while it loads. The bookmark and Navigate now sit in a bar
+  fixed at the foot of the screen; the berry row is drawn complete from the lists the map has
+  already read, instead of growing when the zone service answers; and the zone service's block
+  comes last, so its answer only lengthens the page. Before, the page moved about 200 px as the
+  answer arrived, and a tap meant for Navigate could land on something else.
+
 ## [0.5.7] - 2026-12-02
 
 ### Fixed

@@ -95,6 +95,26 @@ export function zoneSpecies(zone: Zone, preferred: Species): readonly Species[] 
 }
 
 /**
+ * One zone's scores gathered from the per-berry answers the app already holds. The list answer
+ * scores one berry, so the berries a zone was scored for are spread over several answers; drawn
+ * from them, screen 07's berry row is complete on its first paint and does not grow when the
+ * zone service answers (tester run, 2026-12-02).
+ */
+export function zoneScoresAcrossAnswers(
+  zoneId: string,
+  answers: ReadonlyMap<Species, readonly Zone[]>,
+): Partial<Record<Species, ZoneScore>> {
+  const gathered: Partial<Record<Species, ZoneScore>> = {};
+
+  for (const [berry, zones] of answers) {
+    const score = zones.find((zone) => zone.id === zoneId)?.scores[berry];
+    if (score !== undefined) gathered[berry] = score;
+  }
+
+  return gathered;
+}
+
+/**
  * What the map asks for when the picker has not chosen a berry: the species the data team's
  * stub is built for (`species: "bilberry"` on every feature). It is a stand-in, not a
  * product preference — the zone service will take the species from the screen.

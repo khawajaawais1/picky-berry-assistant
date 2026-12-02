@@ -1,4 +1,5 @@
 import { Feather, MaterialIcons } from '@/components/atoms/app-icon';
+import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import zoneSeason from '@/assets/images/zone-season.jpg';
@@ -10,12 +11,13 @@ import { useAppTheme } from '@/hooks/use-app-theme';
 import { useSavedZones } from '@/hooks/use-saved-zones';
 import { formatLongDate, interpolate, useTranslation } from '@/services/i18n';
 
-import type { Species } from '../domain/species';
+import { SPECIES, type Species } from '../domain/species';
 import type { ZoneState } from '../domain/zone';
 import { formatDistance } from '../domain/route';
 import { SCORE_MAX } from '../domain/zone-details';
 import {
   PILOT_ZONE_SPECIES,
+  zoneScoresAcrossAnswers,
   zoneSpecies,
   type Zone,
   type ZoneConfidence,
@@ -26,7 +28,7 @@ import type { ZoneInsightSource } from '../domain/zone-insight';
 import { scoreRange } from '../domain/zone-insight';
 import { useZoneInsight, type ZoneInsightState } from '../hooks/use-zone-insight';
 import { useZoneDistance } from '../hooks/use-zone-distance';
-import { useZones } from '../hooks/use-zones';
+import { useZoneAnswers, useZones } from '../hooks/use-zones';
 import { SPECIES_LABEL_KEY } from './species-copy';
 import { ZONE_STATE_LABEL_KEY } from './zone-state-copy';
 import { CONFIDENCE_LABEL_KEY, RIPENESS_LABEL_KEY } from './zone-source-copy';
@@ -175,6 +177,11 @@ function SourceZoneDetails({
 }: ZoneDetailsScreenProps & { zoneId: string }) {
   const { locale, t } = useTranslation();
   const { status, zones } = useZones(zoneSource, species);
+  // Every berry's list, under the map's own cache keys: coming from the map they are already
+  // read, so the berry row is complete on its first paint rather than growing when the zone
+  // service answers (tester run, 2026-12-02). Nothing waits on them: offline, a list the map
+  // never read would never arrive.
+  const answers = useZoneAnswers(zoneSource, SPECIES);
   const insight = useZoneInsight(insightSource, zoneId, species, locale);
   const zone: Zone | undefined = zones.find((candidate) => candidate.id === zoneId);
   const distance = useZoneDistance(zone);
@@ -209,9 +216,15 @@ function SourceZoneDetails({
         zoneId: zone.id,
         title: zone.name,
         layer: species,
-        // The served list scores one berry; the zone's detail says every berry it was scored for.
+        // The served list scores one berry; the zone's detail says every berry it was scored for,
+        // and until it answers, the other berries' lists say the same.
         species: zoneSpecies(
-          insight?.status === 'ready' ? { ...zone, scores: insight.insight.detail.scores } : zone,
+          insight?.status === 'ready'
+            ? { ...zone, scores: insight.insight.detail.scores }
+            : {
+                ...zone,
+                scores: { ...zoneScoresAcrossAnswers(zone.id, answers.zones), ...zone.scores },
+              },
           species,
         ),
         score: zone.score,
@@ -271,11 +284,106 @@ function DetailsView({
   } = useSavedZones();
   const saved = isSaved(read.zoneId);
   const saveDisabled = savingLoading || savingZone;
+  // What the picker's last press did, said in words. The bookmark's fill alone was too quiet:
+  // testers could not tell a save had worked. Only a change the device kept is confirmed.
+  const [confirmed, setConfirmed] = useState<'saved' | 'removed' | null>(null);
 
   return (
     <Screen
       edges={['top']}
       eyebrow={t(live ? 'discover.details.eyebrow.live' : 'discover.details.eyebrow')}
+      footer={
+        // The frame's action row stays at the foot of the screen, outside the scrolling content:
+        // nothing that loads later can move it under a finger, and the line that answers the
+        // bookmark sits right beside it (tester run, 2026-12-02).
+        <View className="w-full gap-sm">
+          {/*
+            The frame's own row (node 5:23080): its 54 px bookmark tile, 10 px from the action
+            beside it. The tile is drawn whenever the screen knows which zone it is about — it
+            acts on the picker's own plan, not on the route — and the action only when the caller
+            supplied a destination.
+          */}
+          <View className="w-full flex-row items-center gap-gap">
+            <Pressable
+              // The frame names the control “Save zone”; a control that is already acting on a
+              // saved zone says what its next press does instead (AGENTS.md §11.2).
+              accessibilityLabel={t(
+                saved ? 'discover.details.save.saved' : 'discover.details.save',
+              )}
+              accessibilityRole="button"
+              // The bookmark claims no state while the record is loading, and it stops acting
+              // while a write is in flight: a second press against the same render would decide
+              // from a plan the first press has already changed.
+              accessibilityState={{ disabled: saveDisabled, selected: saved }}
+              disabled={saveDisabled}
+              onPress={() => {
+                // The berry is the one the screen is reading, not the pilot default: the plan opens
+                // the layer the picker was looking at (ADR-061).
+                void toggle(read.zoneId, read.layer).then((outcome) => {
+                  if (outcome === 'saved' || outcome === 'removed') setConfirmed(outcome);
+                  else if (outcome === 'failed') setConfirmed(null);
+                });
+              }}
+              style={{
+                alignItems: 'center',
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderRadius: radii.control,
+                borderWidth: 1,
+                height: layout.actionHeight,
+                justifyContent: 'center',
+                width: layout.actionHeight,
+              }}
+              testID="zone-details-save"
+            >
+              {/*
+                The glyph carries the state as a shape, not as a colour alone: outline for a
+                zone that is not in the plan, filled for one that is. Feather has only the
+                outline, so the frame's own bookmark is drawn from Material Icons, which has
+                both.
+              */}
+              <MaterialIcons
+                color={colors.accent}
+                name={saved ? 'bookmark' : 'bookmark-border'}
+                size={22}
+              />
+            </Pressable>
+
+            {onNavigate ? (
+              <View className="flex-1">
+                <AppButton
+                  icon={<Feather color={colors.onAccent} name="navigation" size={20} />}
+                  label={
+                    distanceMeters === null
+                      ? t('discover.details.navigate.plain')
+                      : interpolate(t('discover.details.navigate'), {
+                          distance: formatDistance(distanceMeters, locale),
+                        })
+                  }
+                  onPress={onNavigate}
+                  testID="zone-details-navigate"
+                />
+              </View>
+            ) : null}
+          </View>
+
+          {saveError ? (
+            <StatusMessage testID="zone-details-save-failed" tone="danger" variant="bodySmall">
+              {t('discover.details.saveFailed')}
+            </StatusMessage>
+          ) : confirmed ? (
+            // A status line, not a toast that fades: it stays until the next press, so it can be
+            // read at any pace (WCAG 2.2.1) and is announced as it appears.
+            <StatusMessage
+              testID="zone-details-save-confirmed"
+              tone={confirmed === 'saved' ? 'success' : 'muted'}
+              variant="bodySmall"
+            >
+              {t(confirmed === 'saved' ? 'discover.details.saved' : 'discover.details.removed')}
+            </StatusMessage>
+          ) : null}
+        </View>
+      }
       onBack={onBack}
       title={read.title}
     >
@@ -380,8 +488,6 @@ function DetailsView({
           </AppText>
         ) : null}
 
-        {insight ? <InsightBlock insight={insight} layer={read.layer} /> : null}
-
         {sampleNote && !live ? (
           <AppText testID="zone-details-sample-note" tone="muted" variant="metadata">
             {t('discover.details.sample')}
@@ -405,76 +511,9 @@ function DetailsView({
           </Pressable>
         ) : null}
 
-        {/*
-          The frame's own row (node 5:23080): its 54 px bookmark tile, 10 px from the action
-          beside it. The tile is drawn whenever the screen knows which zone it is about — it
-          acts on the picker's own plan, not on the route — and the action only when the caller
-          supplied a destination.
-        */}
-        <View className="w-full flex-row items-center gap-gap">
-          <Pressable
-            // The frame names the control “Save zone”; a control that is already acting on a
-            // saved zone says what its next press does instead (AGENTS.md §11.2).
-            accessibilityLabel={t(saved ? 'discover.details.save.saved' : 'discover.details.save')}
-            accessibilityRole="button"
-            // The bookmark claims no state while the record is loading, and it stops acting
-            // while a write is in flight: a second press against the same render would decide
-            // from a plan the first press has already changed.
-            accessibilityState={{ disabled: saveDisabled, selected: saved }}
-            disabled={saveDisabled}
-            onPress={() => {
-              // The berry is the one the screen is reading, not the pilot default: the plan opens
-              // the layer the picker was looking at (ADR-061).
-              void toggle(read.zoneId, read.layer);
-            }}
-            style={{
-              alignItems: 'center',
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderRadius: radii.control,
-              borderWidth: 1,
-              height: layout.actionHeight,
-              justifyContent: 'center',
-              width: layout.actionHeight,
-            }}
-            testID="zone-details-save"
-          >
-            {/*
-              The glyph carries the state as a shape, not as a colour alone: outline for a
-              zone that is not in the plan, filled for one that is. Feather has only the
-              outline, so the frame's own bookmark is drawn from Material Icons, which has
-              both.
-            */}
-            <MaterialIcons
-              color={colors.accent}
-              name={saved ? 'bookmark' : 'bookmark-border'}
-              size={22}
-            />
-          </Pressable>
-
-          {onNavigate ? (
-            <View className="flex-1">
-              <AppButton
-                icon={<Feather color={colors.onAccent} name="navigation" size={20} />}
-                label={
-                  distanceMeters === null
-                    ? t('discover.details.navigate.plain')
-                    : interpolate(t('discover.details.navigate'), {
-                        distance: formatDistance(distanceMeters, locale),
-                      })
-                }
-                onPress={onNavigate}
-                testID="zone-details-navigate"
-              />
-            </View>
-          ) : null}
-        </View>
-
-        {saveError ? (
-          <StatusMessage testID="zone-details-save-failed" tone="danger" variant="bodySmall">
-            {t('discover.details.saveFailed')}
-          </StatusMessage>
-        ) : null}
+        {/* The zone service's block comes last: it is the one part that arrives late, and
+            below everything else its answer only lengthens the page (tester run, 2026-12-02). */}
+        {insight ? <InsightBlock insight={insight} layer={read.layer} /> : null}
       </View>
     </Screen>
   );

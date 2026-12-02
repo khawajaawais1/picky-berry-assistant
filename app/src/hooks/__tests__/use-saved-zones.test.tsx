@@ -70,6 +70,54 @@ describe('useSavedZones', () => {
     await expect(readSavedZones()).resolves.toEqual([]);
   });
 
+  it('answers what each press did, so the screen can confirm it', async () => {
+    const { result } = await renderHook(() => useSavedZones());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let outcomes: string[] = [];
+    await act(async () => {
+      outcomes.push(await result.current.toggle('Z09', 'cloudberry'));
+    });
+    await act(async () => {
+      outcomes.push(await result.current.toggle('Z09', 'cloudberry'));
+    });
+    expect(outcomes).toEqual(['saved', 'removed']);
+
+    jest.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('storage is full'));
+    outcomes = [];
+    await act(async () => {
+      outcomes.push(await result.current.toggle('Z09', 'cloudberry'));
+    });
+    // A write the device refused is never answered as a save.
+    expect(outcomes).toEqual(['failed']);
+
+    jest.restoreAllMocks();
+  });
+
+  it('answers a press that arrived during another write as ignored, not as a save', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    jest.spyOn(AsyncStorage, 'setItem').mockImplementationOnce(async () => {
+      await gate;
+    });
+    const { result } = await renderHook(() => useSavedZones());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let outcomes: string[] = [];
+    await act(async () => {
+      const first = result.current.toggle('Z09', 'bilberry');
+      const second = result.current.toggle('Z14', 'bilberry');
+      release();
+      outcomes = await Promise.all([first, second]);
+    });
+
+    expect(outcomes).toEqual(['saved', 'ignored']);
+
+    jest.restoreAllMocks();
+  });
+
   it('does not run a second toggle while the first write is in flight', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {

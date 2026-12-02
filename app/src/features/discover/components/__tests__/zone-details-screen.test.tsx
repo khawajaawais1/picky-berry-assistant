@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { themes, typography } from '@/constants/theme';
 import { QueryProvider } from '@/services/query-client';
@@ -131,6 +131,73 @@ describe('ZoneDetailsScreen', () => {
       ).toMatchObject({ selected: false }),
     );
     await expect(readSavedZones()).resolves.toEqual([]);
+  });
+
+  it('says the zone was saved, and where to find it, in words a screen reader announces', async () => {
+    // Testers could not tell the save had worked: the bookmark's fill was the only sign.
+    await renderZone();
+    const save = await screen.findByRole('button', { name: 'Save zone' });
+    await waitFor(() => expect(save.props.accessibilityState).toMatchObject({ disabled: false }));
+
+    await fireEvent.press(save);
+
+    const confirmation = await screen.findByText('Zone saved. Find it in Saved spots.');
+    expect(confirmation.props.accessibilityLiveRegion).toBe('polite');
+    expect(confirmation).toHaveStyle({ color: themes.light.colors.success });
+  });
+
+  it('shows the confirmation in the footer beside the bookmark, in view without scrolling', async () => {
+    // Emulator run, 2026-12-02: as the page's last row, the line under the bookmark appeared
+    // behind the tab bar. In the footer it sits beside the control that caused it.
+    await renderZone();
+    const save = await screen.findByRole('button', { name: 'Save zone' });
+    await waitFor(() => expect(save.props.accessibilityState).toMatchObject({ disabled: false }));
+
+    await fireEvent.press(save);
+
+    const footer = screen.getByTestId('screen-footer');
+    expect(
+      await within(footer).findByText('Zone saved. Find it in Saved spots.'),
+    ).toBeOnTheScreen();
+  });
+
+  it('says the zone was removed when the bookmark is pressed again', async () => {
+    await renderZone();
+    const save = await screen.findByRole('button', { name: 'Save zone' });
+    await waitFor(() => expect(save.props.accessibilityState).toMatchObject({ disabled: false }));
+    await fireEvent.press(save);
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Remove zone from saved zones' }),
+    );
+
+    expect(await screen.findByText('Zone removed from Saved spots.')).toBeOnTheScreen();
+    expect(screen.queryByText('Zone saved. Find it in Saved spots.')).not.toBeOnTheScreen();
+  });
+
+  it('confirms nothing before the picker has pressed, even on a zone already saved', async () => {
+    await saveZone('zone-a', 'lingonberry');
+
+    await renderZone();
+
+    await screen.findByRole('button', { name: 'Remove zone from saved zones' });
+    expect(screen.queryByText('Zone saved. Find it in Saved spots.')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Zone removed from Saved spots.')).not.toBeOnTheScreen();
+  });
+
+  it('never confirms a save the device refused', async () => {
+    await renderZone();
+    const save = await screen.findByRole('button', { name: 'Save zone' });
+    await waitFor(() => expect(save.props.accessibilityState).toMatchObject({ disabled: false }));
+    jest.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('storage is full'));
+
+    await act(async () => {
+      fireEvent.press(save);
+    });
+
+    await screen.findByText('This zone could not be saved or removed on this phone.');
+    expect(screen.queryByText('Zone saved. Find it in Saved spots.')).not.toBeOnTheScreen();
+
+    jest.restoreAllMocks();
   });
 
   it('opens already saved when the zone is in the picker’s plan', async () => {
@@ -475,6 +542,101 @@ describe('ZoneDetailsScreen with the zone service’s insight', () => {
         species: 'lingonberry',
         lang: 'en',
       }),
+    );
+  });
+
+  /** Every node's testID, in the order the screen lays them out. */
+  function layoutOrder(): string[] {
+    const ids: string[] = [];
+    const walk = (node: unknown) => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (node === null || typeof node !== 'object') return;
+      const { props, children } = node as { props?: { testID?: unknown }; children?: unknown };
+      if (typeof props?.testID === 'string') ids.push(props.testID);
+      walk(children);
+    };
+    walk(screen.toJSON());
+    return ids;
+  }
+
+  const ASKING: ZoneInsightSource = { insight: () => new Promise(() => undefined) };
+
+  it('keeps the bookmark and Navigate in the footer, where the service’s answer cannot move them', async () => {
+    // Tester run, 2026-12-02: the page grew by the berry row and the service's block as the
+    // answer arrived, and a tap meant for Navigate landed on whatever slid under it.
+    await render(
+      <ZoneDetailsScreen
+        insightSource={ASKING}
+        onNavigate={jest.fn()}
+        species="lingonberry"
+        zoneId="zone-a"
+        zoneSource={sourceOf(ONE_BERRY)}
+      />,
+      { wrapper: QueryProvider },
+    );
+    await screen.findByText('Laajavuori 1');
+
+    const footer = screen.getByTestId('screen-footer');
+    const scroll = screen.getByTestId('screen-scroll');
+    expect(within(footer).getByTestId('zone-details-save')).toBeOnTheScreen();
+    expect(within(footer).getByTestId('zone-details-navigate')).toBeOnTheScreen();
+    expect(within(scroll).queryByTestId('zone-details-save')).toBeNull();
+    expect(within(scroll).queryByTestId('zone-details-navigate')).toBeNull();
+  });
+
+  it('draws every berry the app has read before the service answers, so the row does not grow', async () => {
+    // Tester run, 2026-12-02: the row held the one berry the list scored, then wrapped onto a
+    // second line when the service named the rest, pushing the page down. Each list answer scores
+    // the berry it was asked about, as `GET /zones` does; the row gathers them all.
+    const scored = {
+      lingonberry: LINGONBERRY_SCORE,
+      bilberry: BILBERRY_SCORE,
+      cloudberry: BILBERRY_SCORE,
+    };
+    const perBerry: ZoneSource = {
+      list: async ({ species }: { species: Species }) => {
+        const score = scored[species as keyof typeof scored];
+        if (!score) return [];
+        return [{ ...sourceZone('zone-a', 'Laajavuori 1', { [species]: score }), ...score }];
+      },
+    };
+
+    await render(
+      <ZoneDetailsScreen
+        insightSource={ASKING}
+        species="lingonberry"
+        zoneId="zone-a"
+        zoneSource={perBerry}
+      />,
+      { wrapper: QueryProvider },
+    );
+
+    expect(await screen.findByTestId('zone-species-chip-cloudberry')).toBeOnTheScreen();
+    expect(screen.getByTestId('zone-species-chip-bilberry')).toBeOnTheScreen();
+    expect(screen.queryByTestId('zone-species-chip-crowberry')).not.toBeOnTheScreen();
+    // The service is still being asked: the row did not wait for it.
+    expect(screen.getByTestId('zone-details-insight')).toHaveTextContent(
+      'Asking the zone service…',
+    );
+  });
+
+  it('puts the service’s block after the report link, so its answer only lengthens the page', async () => {
+    await render(
+      <ZoneDetailsScreen
+        insightSource={ASKING}
+        onSeeReports={jest.fn()}
+        species="lingonberry"
+        zoneId="zone-a"
+        zoneSource={sourceOf(ONE_BERRY)}
+      />,
+      { wrapper: QueryProvider },
+    );
+    await screen.findByText('Laajavuori 1');
+
+    const order = layoutOrder();
+    expect(order.indexOf('zone-details-see-all')).toBeGreaterThan(-1);
+    expect(order.indexOf('zone-details-insight')).toBeGreaterThan(
+      order.indexOf('zone-details-see-all'),
     );
   });
 

@@ -23,6 +23,13 @@ import {
  * **stored** — re-read, not assumed — so the bookmark can never claim a zone was saved when the
  * device did not keep it, and `error` reports it rather than swallowing it.
  */
+/**
+ * What one press of the bookmark did: the zone was `saved` or `removed` on this device, the
+ * device `failed` to keep the change, or the press was `ignored` because another write was
+ * still running. Only the first two may be confirmed to the picker.
+ */
+export type SavedZoneToggle = 'saved' | 'removed' | 'failed' | 'ignored';
+
 export type SavedZonesState = {
   /** The picker's plan, in the order they saved it. */
   zones: SavedZone[];
@@ -40,8 +47,11 @@ export type SavedZonesState = {
   busy: boolean;
   /** Whether one zone is in the plan, as the screen's own control asks. */
   isSaved: (zoneId: string) => boolean;
-  /** Saves the zone under the berry it is being read on, or removes it if it is saved. */
-  toggle: (zoneId: string, speciesId: string) => Promise<void>;
+  /**
+   * Saves the zone under the berry it is being read on, or removes it if it is saved, and
+   * answers what the press did. It never rejects: a failure is `failed`, and `error` says so.
+   */
+  toggle: (zoneId: string, speciesId: string) => Promise<SavedZoneToggle>;
   /** Deletes the whole plan — the user's way out. */
   clear: () => Promise<void>;
 };
@@ -82,8 +92,8 @@ export function useSavedZones(): SavedZonesState {
   );
 
   const toggle = useCallback(
-    async (zoneId: string, speciesId: string) => {
-      if (pending.current) return;
+    async (zoneId: string, speciesId: string): Promise<SavedZoneToggle> => {
+      if (pending.current) return 'ignored';
 
       pending.current = true;
       setBusy(true);
@@ -93,6 +103,7 @@ export function useSavedZones(): SavedZonesState {
       try {
         setZones(saved ? await removeSavedZone(zoneId) : await saveZone(zoneId, speciesId));
         setError(false);
+        return saved ? 'removed' : 'saved';
       } catch {
         setError(true);
         // Show what is stored, not what was attempted: re-reading is the only honest answer
@@ -100,6 +111,7 @@ export function useSavedZones(): SavedZonesState {
         await readSavedZones()
           .then(setZones)
           .catch(() => setZones([]));
+        return 'failed';
       } finally {
         pending.current = false;
         setBusy(false);
