@@ -51,6 +51,26 @@ describe('usePrivacyConsent', () => {
     });
   });
 
+  it('tells every mounted reader when one of them records or clears the decision', async () => {
+    // The visit tracker in the app shell reads the consent once at mount; the Profile switch is
+    // another reader. A switch that only changed its own copy left the tracker off until the app
+    // was restarted, so a picker who turned tracking on never got a visit.
+    const tracker = await renderHook(() => usePrivacyConsent());
+    const profile = await renderHook(() => usePrivacyConsent());
+    await waitFor(() => expect(tracker.result.current.loading).toBe(false));
+    await waitFor(() => expect(profile.result.current.loading).toBe(false));
+
+    await act(async () => {
+      await profile.result.current.record(true);
+    });
+    await waitFor(() => expect(tracker.result.current.consent?.visitTracking).toBe(true));
+
+    await act(async () => {
+      await profile.result.current.clear();
+    });
+    await waitFor(() => expect(tracker.result.current.consent).toBeNull());
+  });
+
   it('writes the decision and hands it back', async () => {
     const { result } = await renderHook(() => usePrivacyConsent());
     await waitFor(() => expect(result.current.loading).toBe(false));

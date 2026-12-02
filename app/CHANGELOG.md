@@ -7,6 +7,14 @@ recorded in [docs/adr/](docs/adr/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Turning on "Visit tracking while the app is open" in Profile now starts tracking straight away.
+  The tracker in the app shell read the consent once when the app opened and never heard about the
+  switch, so a picker who turned tracking on stood in a zone for as long as they liked and no visit
+  ever started until the app was restarted. Every part of the app that reads the consent is now
+  told when it changes.
+
 ## [0.5.6] - 2026-12-02
 
 ### Fixed
