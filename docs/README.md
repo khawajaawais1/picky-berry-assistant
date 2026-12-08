@@ -18,6 +18,7 @@
 | [privacy.md](privacy.md) | GDPR records of processing + checklist | Hassan |
 | [licences.md](licences.md) | Dataset / library licences and attribution | Sayeem |
 | [versions.md](versions.md) | Pinned versions per folder | each folder owner |
+| [business/business-case.md](business/business-case.md) | Business case: market, competitors, customer segments, business model, risks ([Word original](business/Picky_Business_Case.docx)) | Remon |
 
 External design docs (Claude Docs, team-shared):
 * MVP Architecture & Tech Stack — https://claude.ai/artifact/EnkBHuaL7DENBFutQMPEqw
