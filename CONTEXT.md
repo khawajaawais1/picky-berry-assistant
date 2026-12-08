@@ -55,15 +55,15 @@ Full table with modules, sprints and status: [docs/features/README.md](docs/feat
 
 ## 3. Team
 
-| Person                                          | Role                        | Owns in the build                                                       | Repo folder                             |
-| ----------------------------------------------- | --------------------------- | ----------------------------------------------------------------------- | --------------------------------------- |
-| **Mohammad Sayeem Sadat Hossain** (Sayeem)      | PM, QA & Speaker            | Repo, CI, integration, test plan, demo, homework reports                | root, `.github/`, `docs/`               |
-| **Md Salman Hossan Prottoy** (Salman / Prottoy) | Frontend & Archivarius      | React Native app (iOS + Android): map, visits, feedback, dashboard      | `app/`                                  |
-| **Rakibul Hasan Remon**                         | ML Engineer                 | YOLO on WildBe, yield prediction, model store                           | `ml/`, `backend/…/prediction`           |
-| **Awais Amir**                                  | Data Engineer               | FMI weather, Sentinel-2 NDVI, zones, map tiles, pipelines               | `data/`, `backend/…/ingest`             |
-| **Hassan Haider Syed**                          | Backend                     | FastAPI, PostgreSQL + PostGIS, accounts, zones, visits, feedback, trust | `backend/`                              |
-| **Syed Ali Asmer**                              | Domain Research & Tech Lead | Berry ontology, knowledge graph (rdflib), alert rules                   | `ontology/`, `backend/…/reasoning`      |
-| **Syed Sabih Ahmed Zaidi**                      | Frontend, Cloud & UI/UX     | Figma designs, Docker, cloud deploy, Firebase push, media               | `docker/`, `deploy/`, `backend/…/media` |
+| Person                                          | Role                                             | Owns in the build                                                                             | Repo folder                             |
+| ----------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------- | --------------------------------------- |
+| **Mohammad Sayeem Sadat Hossain** (Sayeem)      | PM, QA & Speaker                                 | Repo, CI, integration, test plan, demo, homework reports                                      | root, `.github/`, `docs/`               |
+| **Md Salman Hossan Prottoy** (Salman / Prottoy) | Frontend & Archivarius                           | React Native app (iOS + Android): map, visits, feedback, dashboard                            | `app/`                                  |
+| **Rakibul Hasan Remon**                         | ML Engineer, Reports, QA & Planning Coordination | YOLO on WildBe, yield prediction, model store; reports, QA testing and planning with the team | `ml/`, `backend/…/prediction`, `docs/`  |
+| **Awais Amir**                                  | Data Engineer                                    | FMI weather, Sentinel-2 NDVI, zones, map tiles, pipelines                                     | `data/`, `backend/…/ingest`             |
+| **Hassan Haider Syed**                          | Backend                                          | FastAPI, PostgreSQL + PostGIS, accounts, zones, visits, feedback, trust                       | `backend/`                              |
+| **Syed Ali Asmer**                              | Domain Research & Tech Lead                      | Berry ontology, knowledge graph (rdflib), alert rules                                         | `ontology/`, `backend/…/reasoning`      |
+| **Syed Sabih Ahmed Zaidi**                      | Frontend, Cloud & UI/UX                          | Figma designs, Docker, cloud deploy, Firebase push, media                                     | `docker/`, `deploy/`, `backend/…/media` |
 
 How we work: each person owns one layer, so nobody blocks anybody in the first weeks;
 every dependency has a **stub**; weekly 15-min check-in; blockers in the team chat the same day.
