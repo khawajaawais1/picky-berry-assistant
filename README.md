@@ -146,7 +146,7 @@ optional: Luke MS-NFI and NLS Finland (CC BY 4.0). See [docs/licences.md](docs/l
 |---|---|
 | Mohammad Sayeem Sadat Hossain | PM, QA & Speaker |
 | Md Salman Hossan Prottoy | Frontend (React Native) & Archivarius |
-| Rakibul Hasan Remon | ML Engineer |
+| Rakibul Hasan Remon | ML Engineer, Reports, QA & Planning Coordination |
 | Awais Amir | Data Engineer |
 | Hassan Haider Syed | Backend |
 | Syed Ali Asmer | Domain Research & Tech Lead |
