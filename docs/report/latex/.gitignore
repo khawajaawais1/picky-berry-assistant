@@ -1,0 +1,7 @@
+csdp-report.pdf
+*.log
+*.aux
+*.toc
+*.lof
+*.lot
+*.out
