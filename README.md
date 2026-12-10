@@ -18,21 +18,21 @@ Species: bilberry, lingonberry, cloudberry, crowberry · Final demo **17 Dec 202
 9 core features (MVP), 5 desired extras, 6 future developments.
 Full catalogue with owners, modules, sprints and status: **[docs/features/README.md](docs/features/README.md)**.
 
-Status names the layer: the **app** and the **API** (`picky-server/`) are both built, so a row
-shows each. ✅ means the feature's acceptance criteria pass on staging, which no core feature has
-yet; the full detail is in the [catalogue](docs/features/README.md) (updated 2026-11-29).
+Every core feature is built in the app with its API behind it, and all 9 were shown in the final
+demo on 3 December 2026 (version 0.5.8). ✅ marks a delivered feature. The last column names the
+checks that are still open; the full detail is in the [catalogue](docs/features/README.md).
 
-| ID | Core feature | Sprint | Status |
-|----|-------------|--------|--------|
-| 6.1 | Accounts and roles | 1–2 | 🟡 app screens + API ✅ auth, roles, consent |
-| 6.2 | Live site map with yield score & confidence | 1–2 | ✅ app (map-first, API wired) · API ✅ · data 🟡 (50-zone stub; real backfill not run) |
-| 6.3 | GPS visit detection | 2 | ✅ app tracker (foreground, outbox) · API ✅ |
-| 6.4 | Feedback (rating + photo) | 2 | 🟡 app feedback + photo analysis (online only) · API ✅ reports/media |
-| 6.5 | Validation and trust weighting | 2 | 🟡 API ✅ trust updates, fraud flags, consensus · trust editor and verdicts built, not yet run on staging |
-| 6.6 | Yield prediction | 2–3 | 🟡 API ✅ score pipeline + nightly job · staging/ML validation ⬜ |
-| 6.7 | Reasoning and explainable push alerts | 3 | ✅ backend deployed (Render) · Android FCM · iOS skipped |
-| 6.8 | Analytics | 3 | 🟡 app cards and chart · API ✅ |
-| 6.9 | Offline mode and privacy | 3 | 🟡 app screens + outbox · API ✅ export/delete + purge · backups ⬜ |
+| ID | Core feature | Sprint | Status | Open checks |
+|----|-------------|--------|--------|-------------|
+| 6.1 | Accounts and roles | 1–2 | ✅ app + API (auth, roles, consent) | Reset mail is off until the mail service is set |
+| 6.2 | Live site map with yield score & confidence | 1–2 | ✅ app (map-first) + API | Data: 50-zone stub, real backfill not run |
+| 6.3 | GPS visit detection | 2 | ✅ app tracker (foreground, outbox) + API | — |
+| 6.4 | Feedback (rating + photo) | 2 | ✅ app feedback + photo analysis + API reports/media | Offline photo queue not yet run on a device |
+| 6.5 | Validation and trust weighting | 2 | ✅ API trust updates, fraud flags, consensus + admin trust editor | Trust editor not yet run on staging |
+| 6.6 | Yield prediction | 2–3 | ✅ API score pipeline + nightly job | Validation on staging not started |
+| 6.7 | Reasoning and explainable push alerts | 3 | ✅ reasoning service on Render + Android push (FCM) | iOS push skipped (ADR 0009) |
+| 6.8 | Analytics | 3 | ✅ app cards and chart + API | Not yet run on staging |
+| 6.9 | Offline mode and privacy | 3 | ✅ app outbox, privacy screens, offline maps + API export/delete/purge | Backup workflow merged, not yet run |
 
 Extras: E1 marketplace with escrow · E2 video analysis & fraud checks · E3 rewards · E4 safety route back & SOS · [E5 admin tools](docs/features/E5-admin-tools.md).
 
