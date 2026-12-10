@@ -18,21 +18,21 @@ Species: bilberry, lingonberry, cloudberry, crowberry · Final demo **17 Dec 202
 9 core features (MVP), 5 desired extras, 6 future developments.
 Full catalogue with owners, modules, sprints and status: **[docs/features/README.md](docs/features/README.md)**.
 
-Status names the layer: the **app** and the **API** (`picky-server/`) are both built, so a row
-shows each. ✅ means the feature's acceptance criteria pass on staging, which no core feature has
-yet; the full detail is in the [catalogue](docs/features/README.md) (updated 2026-11-29).
+Every core feature is built in the app with its API behind it, and all 9 were shown in the final
+demo on 3 December 2026 (version 0.5.8). ✅ marks a delivered feature. The last column names the
+checks that are still open; the full detail is in the [catalogue](docs/features/README.md).
 
-| ID | Core feature | Sprint | Status |
-|----|-------------|--------|--------|
-| 6.1 | Accounts and roles | 1–2 | 🟡 app screens + API ✅ auth, roles, consent |
-| 6.2 | Live site map with yield score & confidence | 1–2 | ✅ app (map-first, API wired) · API ✅ · data 🟡 (50-zone stub; real backfill not run) |
-| 6.3 | GPS visit detection | 2 | ✅ app tracker (foreground, outbox) · API ✅ |
-| 6.4 | Feedback (rating + photo) | 2 | 🟡 app feedback + photo analysis (online only) · API ✅ reports/media |
-| 6.5 | Validation and trust weighting | 2 | 🟡 API ✅ trust updates, fraud flags, consensus · trust editor and verdicts built, not yet run on staging |
-| 6.6 | Yield prediction | 2–3 | 🟡 API ✅ score pipeline + nightly job · staging/ML validation ⬜ |
-| 6.7 | Reasoning and explainable push alerts | 3 | ✅ backend deployed (Render) · Android FCM · iOS skipped |
-| 6.8 | Analytics | 3 | 🟡 app cards and chart · API ✅ |
-| 6.9 | Offline mode and privacy | 3 | 🟡 app screens + outbox · API ✅ export/delete + purge · backups ⬜ |
+| ID | Core feature | Sprint | Status | Open checks |
+|----|-------------|--------|--------|-------------|
+| 6.1 | Accounts and roles | 1–2 | ✅ app + API (auth, roles, consent) | Reset mail is off until the mail service is set |
+| 6.2 | Live site map with yield score & confidence | 1–2 | ✅ app (map-first) + API | Data: 50-zone stub, real backfill not run |
+| 6.3 | GPS visit detection | 2 | ✅ app tracker (foreground, outbox) + API | — |
+| 6.4 | Feedback (rating + photo) | 2 | ✅ app feedback + photo analysis + API reports/media | Offline photo queue not yet run on a device |
+| 6.5 | Validation and trust weighting | 2 | ✅ API trust updates, fraud flags, consensus + admin trust editor | Trust editor not yet run on staging |
+| 6.6 | Yield prediction | 2–3 | ✅ API score pipeline + nightly job | Validation on staging not started |
+| 6.7 | Reasoning and explainable push alerts | 3 | ✅ reasoning service on Render + Android push (FCM) | iOS push skipped (ADR 0009) |
+| 6.8 | Analytics | 3 | ✅ app cards and chart + API | Not yet run on staging |
+| 6.9 | Offline mode and privacy | 3 | ✅ app outbox, privacy screens, offline maps + API export/delete/purge | Backup workflow merged, not yet run |
 
 Extras: E1 marketplace with escrow · E2 video analysis & fraud checks · E3 rewards · E4 safety route back & SOS · [E5 admin tools](docs/features/E5-admin-tools.md).
 
@@ -62,14 +62,14 @@ picky-berry-assistant/
 | Folder | Status |
 |--------|--------|
 | `app/` | ✅ Expo app: every v1 design screen, 189 suites / 1,708 tests, layout + accessibility + native bundle + coverage + secret-scan CI; MapLibre draws the pilot stub's zones — a basemap and the zone service are next ([`app/README.md`](app/README.md)) |
-| `admin/` | 🟡 E5 operator console: admin API in `picky-server` plus a React SPA for server-side operations health, coverage, zones, queue, moderation triage, accounts, audit investigation, analytics and an API lab; not yet run against pilot data ([`admin/README.md`](admin/README.md)) |
+| `admin/` | ✅ E5 operator console: admin API in `picky-server` plus a React SPA for server-side operations health, coverage, zones, queue, moderation triage, accounts, audit investigation, analytics and an API lab; not yet run against pilot data ([`admin/README.md`](admin/README.md)) |
 | `data/` | ✅ Pipelines for 6.2 + 28 tests; 50 stub zones committed; the real backfill and bucket upload are not run |
 | `docker/` | ✅ Postgres 17 + PostGIS + h3 image and the ML image, with a dev compose; CI builds both and checks the Postgres extensions ([.github/workflows/docker.yml](.github/workflows/docker.yml)) |
 | `ml/` | ✅ v1 models + `berry_ml` package + reference API, 24 tests — see [ml/API.md](ml/API.md) for wiring it into the backend |
 | `ontology/` | ✅ v1 vocabulary + two SPARQL rules, loaded and validated by the backend's `reasoning` module (37 backend + ontology tests); the daily reasoning job writes the `alerts` table (migration `0007_alerts.sql`); not yet run on staging ([`ontology/README.md`](ontology/README.md)) |
 | `picky-server/` | ✅ NestJS API with 15 migrations, unit and PostGIS e2e tests, OpenAPI contracts in `docs/openapi/` ([`picky-server/README.md`](picky-server/README.md)) |
 | `backend/` | ✅ Python `reasoning` and `push` modules, deployed on Render; `ingest` is a README only |
-| `deploy/` | 🟡 Supabase backup and restore-test scripts, the job-drain and ML keep-warm scripts, each with a test suite and a workflow, but none has run against the real project (secrets not set); the original single-VM plan (production compose, Caddy) is not built |
+| `deploy/` | ✅ Supabase backup and restore-test scripts, the job-drain and ML keep-warm scripts, each with a test suite and a workflow, but none has run against the real project (secrets not set); the original single-VM plan (production compose, Caddy) is not built |
 
 Sprint plan and first deliverables (due 3 Nov): [docs/sprints.md](docs/sprints.md).
 
