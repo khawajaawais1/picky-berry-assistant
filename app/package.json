@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
-    "@maplibre/maplibre-react-native": "^11.5.1",
+    "@maplibre/maplibre-react-native": "^11.5.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-query-persist-client": "^5.108.4",
@@ -82,18 +82,18 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@testing-library/react-native": "^14.1.0",
+    "@playwright/test": "^1.65.2",
+    "@testing-library/react-native": "^14.1.1",
     "@types/geojson": "^7946.0.16",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint-config-prettier": "^10.1.9",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.16",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "tailwindcss": "^3.4.19",
     "typescript": "~6.0.3"
   }
