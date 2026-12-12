@@ -154,13 +154,28 @@ The original design also has 5 extra functions and 6 future developments, as lis
 
 # 8. Technology
 
+We applied 9 AI competences in the research and development of Picky. Table 5 lists them, how the service uses each one and the sections that describe it. Other areas, such as large language models, Linked Data and systems with several agents, are left for future development (Section 7).
+
+TABLE: Table 5: AI competences applied in the research and development of Picky.
+| AI competence | How it is applied in Picky | Sections |
+|---|---|---|
+| Ontologies | A berry ontology in OWL describes zones, species and ripeness stages | 9.4 |
+| Knowledge graphs | The reasoning service builds a graph of zones and scores every morning | 8.2 and 12.7 |
+| Semantic Web | RDF facts, SPARQL queries and a JSON-LD context for the API | 9.4 and 10.5 |
+| Reasoning | 2 SPARQL rules create alerts, and each alert gives its reason | 10.5 and 12.7 |
+| Machine learning | 2 learned models were compared with 2 simple methods for season quality, and a simple baseline was shipped because it had the lowest error | 12.6 |
+| Deep learning | A YOLO11n neural network detects and counts 4 berry species in photos | 10.1 and 12.5 |
+| Intelligent agents | A daily job scores the zones and decides by rules which pickers to alert, without a request from the user | 10.5 |
+| Human-agent collaboration | Pickers rate zones and send photos, and these reports correct the scores | 10.3 and 12.3 |
+| Collective hybrid intelligence | Reports from many pickers are weighted by trust and combined with the map score | 10.4, 12.3 and 12.4 |
+
 ## 8.1 Overview
 
 Picky is built from 6 running parts and a set of data pipelines, which live in one GitHub repository [15]. The mobile app is written in TypeScript with React Native and Expo, so one codebase builds the app for Android and iOS. The app talks to one API, called picky-server, which is built with NestJS and hosted on Vercel. The API stores its data in PostgreSQL with the PostGIS and h3 extensions on Supabase.
 
-Two Python services run on Render. The ML service runs the berry detector, the zone scores and the rules for reports and trust. The reasoning service loads the berry ontology, runs the alert rules every morning and sends push alerts through Firebase Cloud Messaging (FCM). The sixth part is a web console for administrators, built with React and Vite and hosted on Vercel. Table 5 lists the main technologies and their versions in version 0.5.8.
+Two Python services run on Render. The ML service runs the berry detector, the zone scores and the rules for reports and trust. The reasoning service loads the berry ontology, runs the alert rules every morning and sends push alerts through Firebase Cloud Messaging (FCM). The sixth part is a web console for administrators, built with React and Vite and hosted on Vercel. Table 6 lists the main technologies and their versions in version 0.5.8.
 
-TABLE: Table 5: Technologies and versions in version 0.5.8, taken from the package files of each part.
+TABLE: Table 6: Technologies and versions in version 0.5.8, taken from the package files of each part.
 | Part | Main technologies and versions | Package file | Hosting |
 |---|---|---|---|
 | Mobile app | Expo ~58.1.1, React Native 0.88.1, React 19.3.0, TypeScript ~6.0.3, MapLibre React Native ^11.5.1, TanStack Query 5, Zustand 5, Zod 4, NativeWind 4, expo-sqlite with Drizzle | `app/package.json` | Android and iOS devices |
@@ -246,9 +261,9 @@ The app has screens for privacy settings and for the personal data of the user. 
 
 ## 9.6 Testing and quality
 
-We tested the service with automated tests and by hand. On 2 December 2026, we ran all automated test suites on the main branch at commit `99795fa`. In total 2,271 tests passed and 0 failed, and 1 ML test was skipped because it needs the training library. Table 6 shows the results by part. This commit is version 0.5.7. Version 0.5.8 added 8 more pull requests, among them editable quiet hours, photos from the live camera only and an end-to-end test suite with Playwright, and we did not run the full count again at version 0.5.8.
+We tested the service with automated tests and by hand. On 2 December 2026, we ran all automated test suites on the main branch at commit `99795fa`. In total 2,271 tests passed and 0 failed, and 1 ML test was skipped because it needs the training library. Table 7 shows the results by part. This commit is version 0.5.7. Version 0.5.8 added 8 more pull requests, among them editable quiet hours, photos from the live camera only and an end-to-end test suite with Playwright, and we did not run the full count again at version 0.5.8.
 
-TABLE: Table 6: Automated test results on 2 December 2026 at commit `99795fa`.
+TABLE: Table 7: Automated test results on 2 December 2026 at commit `99795fa`.
 | Part | Tests passed | Test tool |
 |---|---|---|
 | Mobile app | 1,857 (204 suites) | Jest and Testing Library |
@@ -259,9 +274,9 @@ TABLE: Table 6: Automated test results on 2 December 2026 at commit `99795fa`.
 | Data pipelines | 28 | pytest |
 | Total | 2,271 | |
 
-We also tested the final app by hand on Android and iOS against the live backend. On Android, we used the release package of version 0.5.6 in the BlueStacks emulator on 1 and 2 December. On iOS, we used the Xcode iOS Simulator on 2 December. Versions 0.5.7 and 0.5.8 followed on 2 and 3 December and added the rule that report photos come from the live camera, editable quiet hours, the map on the web build and more tests. The screenshots in Section 20.1 come from version 0.5.8. Table 7 shows the results, and its feature numbers are the 9 core features in Table 8.
+We also tested the final app by hand on Android and iOS against the live backend. On Android, we used the release package of version 0.5.6 in the BlueStacks emulator on 1 and 2 December. On iOS, we used the Xcode iOS Simulator on 2 December. Versions 0.5.7 and 0.5.8 followed on 2 and 3 December and added the rule that report photos come from the live camera, editable quiet hours, the map on the web build and more tests. The screenshots in Section 20.1 come from version 0.5.8. Table 8 shows the results, and its feature numbers are the 9 core features in Table 9.
 
-TABLE: Table 7: Hands-on tests of the app on Android and iOS, 1 and 2 December 2026.
+TABLE: Table 8: Hands-on tests of the app on Android and iOS, 1 and 2 December 2026.
 | Test case | Feature no. | Android (BlueStacks) | iOS (Simulator) |
 |---|---|---|---|
 | Create account and sign in | 1 | Pass | Pass |
@@ -376,9 +391,9 @@ On the Overview page, an administrator sees how many zones have a current score,
 
 ## 11.3 Status of the core features
 
-The design has 9 core features. All 9 were built and shown in the final demo on 3 December 2026. The team also records a stricter status for each layer in the feature catalogue `docs/features/README.md`, where a feature counts as done only when its acceptance criteria pass on the staging environment. Table 8 shows the demo status and the checks that are still open in version 0.5.8.
+The design has 9 core features. All 9 were built and shown in the final demo on 3 December 2026. The team also records a stricter status for each layer in the feature catalogue `docs/features/README.md`, where a feature counts as done only when its acceptance criteria pass on the staging environment. Table 9 shows the demo status and the checks that are still open in version 0.5.8.
 
-TABLE: Table 8: Status of the 9 core features in version 0.5.8. ✅ delivered and shown in the final demo on 3 December 2026.
+TABLE: Table 9: Status of the 9 core features in version 0.5.8. ✅ delivered and shown in the final demo on 3 December 2026.
 | No. | Feature | Works in the app (demo, 3 Dec) | Staging sign-off and open checks |
 |---|---|---|---|
 | 1 | Accounts and roles | ✅ Delivered | App screens and secure session built, not all checked on staging. API done for auth, roles and consent. Reset mail built but off until the mail service is set. |
@@ -391,7 +406,7 @@ TABLE: Table 8: Status of the 9 core features in version 0.5.8. ✅ delivered an
 | 8 | Analytics | ✅ Delivered | App cards and API done. Not yet run on staging. |
 | 9 | Offline mode and privacy | ✅ Delivered | App outbox, privacy screens and offline map download built. API export, delete and 12-month purge done. Backup workflow merged, not yet run. |
 
-In the final demo, we showed all 9 features in the app with an API behind each of them, so Table 8 marks all 9 as delivered. The catalogue is stricter than the demo, because it also counts the checks on staging and the parts that wait for secrets or a device test. These open checks are listed in the last column of the table. Three parts are narrower than the design: photos replace video, iOS uses an inbox instead of push, and visits are detected only while the app is open.
+In the final demo, we showed all 9 features in the app with an API behind each of them, so Table 9 marks all 9 as delivered. The catalogue is stricter than the demo, because it also counts the checks on staging and the parts that wait for secrets or a device test. These open checks are listed in the last column of the table. Three parts are narrower than the design: photos replace video, iOS uses an inbox instead of push, and visits are detected only while the app is open.
 
 # 12. Core Algorithms and Calculation Methods
 
@@ -444,9 +459,9 @@ The berry detector is a YOLO11n model, the smallest model of the YOLO11 family. 
 
 FIG: fig/train-results.png | Figure 11: Training and validation curves of the YOLO11n berry detector. | 16
 
-Table 9 shows the accuracy on 312 test photos that were not used in training, taken from `handoff/metrics.json` of the ML handoff. The mean average precision at an overlap of 50% (mAP50) is 0.798 for all classes. Lingonberry is the weakest class with 0.551, because the berries are small, red and often hidden under leaves. This is also the reason why a photo does not lower the trust of a picker (Section 12.4).
+Table 10 shows the accuracy on 312 test photos that were not used in training, taken from `handoff/metrics.json` of the ML handoff. The mean average precision at an overlap of 50% (mAP50) is 0.798 for all classes. Lingonberry is the weakest class with 0.551, because the berries are small, red and often hidden under leaves. This is also the reason why a photo does not lower the trust of a picker (Section 12.4).
 
-TABLE: Table 9: Accuracy of the berry detector on 312 unseen test photos.
+TABLE: Table 10: Accuracy of the berry detector on 312 unseen test photos.
 | Class and metric | Value |
 |---|---|
 | Bilberry, mAP50 | 0.943 |
@@ -460,9 +475,9 @@ TABLE: Table 9: Accuracy of the berry detector on 312 unseen test photos.
 
 ## 12.6 Season-quality model
 
-We also tried to predict whether a season would be better or worse than normal. The model predicts a year index for a region and a species from weather data and harvest statistics. We compared 4 methods with leave-one-year-out validation, where each year in turn is hidden from training and predicted. Table 10 shows the mean absolute error (MAE) of each method, from `yield_handoff/metrics.json` of the ML handoff.
+We also tried to predict whether a season would be better or worse than normal. The model predicts a year index for a region and a species from weather data and harvest statistics. We compared 4 methods with leave-one-year-out validation, where each year in turn is hidden from training and predicted. Table 11 shows the mean absolute error (MAE) of each method, from `yield_handoff/metrics.json` of the ML handoff.
 
-TABLE: Table 10: Mean absolute error of the season-quality methods in leave-one-year-out validation. Lower is better.
+TABLE: Table 11: Mean absolute error of the season-quality methods in leave-one-year-out validation. Lower is better.
 | Species | Rows | Normal-year baseline | Frost rule | Ridge regression | Gradient boosting |
 |---|---|---|---|---|---|
 | Bilberry | 44 | 0.777 | 0.792 | 0.889 | 1.358 |
@@ -492,9 +507,9 @@ MapLibre was chosen for the map, because it is free, needs no API key with billi
 
 ## 13.2 Backend and API
 
-Our architecture document planned one FastAPI application with a database on one virtual machine. During the project we changed this plan, and Table 11 lists the main changes with their reasons. The API became a NestJS application on Vercel with the database on Supabase. These free managed services meant that the team did not need to run and patch its own server.
+Our architecture document planned one FastAPI application with a database on one virtual machine. During the project we changed this plan, and Table 12 lists the main changes with their reasons. The API became a NestJS application on Vercel with the database on Supabase. These free managed services meant that the team did not need to run and patch its own server.
 
-TABLE: Table 11: Main changes from the original plan and their reasons.
+TABLE: Table 12: Main changes from the original plan and their reasons.
 | Planned | Built instead | Reason |
 |---|---|---|
 | Flutter app | React Native with Expo | One TypeScript codebase for Android and iOS, EAS builds (ADR 0002) |
@@ -676,9 +691,9 @@ The project showed me that qualitative logic can be useful in a real service whe
 
 # 17. Individual Contribution
 
-The work of the project is divided into 4 categories: Organisational, Business Idea, Technology and Documentation. In each category, 70 points are shared among the 7 members. The shares are different in each category, and the totals differ between members, from 37 to 47 points, as the members took on different amounts of work in the 4 categories. Table 12 shows the points, and Figures 12 to 15 show the shares of each category as percentages.
+The work of the project is divided into 4 categories: Organisational, Business Idea, Technology and Documentation. In each category, 70 points are shared among the 7 members. The shares are different in each category, and the totals differ between members, from 37 to 47 points, as the members took on different amounts of work in the 4 categories. Table 13 shows the points, and Figures 12 to 15 show the shares of each category as percentages.
 
-TABLE: Table 12: Contribution points of each member. Each category has 70 points.
+TABLE: Table 13: Contribution points of each member. Each category has 70 points.
 | Member | Organisational | Business Idea | Technology | Documentation | Total |
 |---|---|---|---|---|---|
 | Mohammad Sayeem Sadat Hossain | 12 (17.1%) | 18 (25.7%) | 5 (7.1%) | 12 (17.1%) | 47 |
@@ -702,7 +717,7 @@ FIG: fig/pie-documentation.png | Figure 15: Contribution to the Documentation ca
 
 We built Picky, a mobile service that helps berry pickers in Finland find ripe berries. The service gives each zone in a 60 × 60 km area around Jyväskylä a score, a confidence and a ripeness state for 4 species. The score starts from national forest maps and the ripening season, and it changes with reports and photos from pickers. A berry detector counts berries in photos with a mAP50 of 0.80, and a daily reasoning job sends alerts that explain their reasons. The app runs on Android and iOS from one codebase, and a separate admin console lets operators moderate reports, set trust with an audit record and watch the job queue. In the last full run on 2 December 2026, 2,271 automated tests passed.
 
-The service also has clear limits. Weather data and satellite data are not yet part of the live score, because there was no berry season during the course to test them. Push alerts work on Android, while iOS users see the alerts in the inbox of the app. Visits are detected only while the app is open, and several features still need a check on the staging environment, as Table 8 shows. Also, the licences of the WildBe dataset and of Ultralytics YOLO do not allow a paid launch in the current form.
+The service also has clear limits. Weather data and satellite data are not yet part of the live score, because there was no berry season during the course to test them. Push alerts work on Android, while iOS users see the alerts in the inbox of the app. Visits are detected only while the app is open, and several features still need a check on the staging environment, as Table 9 shows. Also, the licences of the WildBe dataset and of Ultralytics YOLO do not allow a paid launch in the current form.
 
 The project taught the team to work as one group on a service with many parts. We learned to make decisions in writing, to change the plan when the data showed a better way, and to keep the status of each feature honest. The comparison of the season-quality methods showed us that a simple baseline can be the right choice when the data is small.
 
@@ -830,7 +845,7 @@ This guide is for developers who continue the work on Picky. It describes the re
 
 The repository is one monorepository with a folder for each part. The table below lists the folders and their content.
 
-TABLE: Table 13: Folders of the repository.
+TABLE: Table 14: Folders of the repository.
 | Folder | Content |
 |---|---|
 | `app/` | React Native (Expo) mobile app |
@@ -874,7 +889,7 @@ The ML service runs from the `ml` folder with `uvicorn service.app:app --reload 
 
 Each part has its own tests, and the same tests run in CI on each pull request. The app and the API use Jest, the admin console uses Vitest, and the Python parts use pytest.
 
-TABLE: Table 14: Test commands of each part.
+TABLE: Table 15: Test commands of each part.
 | Part | Command |
 |---|---|
 | Mobile app | `cd app && npm test` |
@@ -901,9 +916,9 @@ When a developer changes an endpoint, the contract must change in the same pull 
 
 ## 20.3 Course topics in this report
 
-Table 15 lists the main topics of the course and the sections of this report that cover them. Other sections may also touch a topic, but the table names the sections where it is described in full.
+Table 16 lists the main topics of the course and the sections of this report that cover them. Other sections may also touch a topic, but the table names the sections where it is described in full.
 
-TABLE: Table 15: Course topics and the sections that cover them.
+TABLE: Table 16: Course topics and the sections that cover them.
 | Course topic | Sections |
 |---|---|
 | Business idea, users and benefits | 2 |

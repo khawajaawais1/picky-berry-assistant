@@ -516,6 +516,14 @@
   {%
     \setlength\parskip{0pt}%
     \def\addvspace##1{}%
+    % Local change: the contents come before the lists of figures and tables.
+    {%
+      \clearpage%
+      \@makeschapterhead{\contentsname}%
+      \vspace{-10pt}%
+      \renewcommand{\baselinestretch}{1}\normalfont%
+      \@starttoc{toc}%
+    }%
     \ifthenelse{\gradu@FigureCount = 0 \and \gradu@TableCount = 0}{}{%
       \clearpage%
       \gradu@topvspace{12pt}%
@@ -529,7 +537,8 @@
         \def\numberline##1{\figurename~##1.~}%
         \@starttoc{lof}%
       }%
-      \vspace{24pt}%
+      \clearpage%
+      \gradu@topvspace{12pt}%
     }%
     \ifthenelse{\gradu@TableCount = 0}{%
       \gradu@opentocfile{lot}%
@@ -541,11 +550,6 @@
         \@starttoc{lot}%
       }%
     }%
-    \clearpage%
-    \@makeschapterhead{\contentsname}%
-    \vspace{-10pt}%
-    \renewcommand{\baselinestretch}{1}\normalfont%
-    \@starttoc{toc}%
   }%
   \clearpage%
   \pagenumbering{arabic}%
