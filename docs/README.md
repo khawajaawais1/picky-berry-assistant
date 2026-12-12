@@ -19,6 +19,7 @@
 | [licences.md](licences.md) | Dataset / library licences and attribution | Sayeem |
 | [versions.md](versions.md) | Pinned versions per folder | each folder owner |
 | [business/business-case.md](business/business-case.md) | Business case: market, competitors, customer segments, business model, risks ([Word original](business/Picky_Business_Case.docx)) | Remon |
+| [report/csdp-report.md](report/csdp-report.md) | Source of the final course report; `report/tools/build_latex.py` builds the LaTeX version (JYU gradu3 class) in `report/latex/`, and the compiled PDF is [course/Picky_Berry_Picker_Assistant_Report.pdf](course/Picky_Berry_Picker_Assistant_Report.pdf) | Remon |
 
 External design docs (Claude Docs, team-shared):
 * MVP Architecture & Tech Stack — https://claude.ai/artifact/EnkBHuaL7DENBFutQMPEqw
